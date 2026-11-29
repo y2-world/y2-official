@@ -311,7 +311,7 @@ class ArtistTopics
     // returns：前に演奏したツアー（このライブより前に終わったもの）から1年以上あいて演奏された曲、debuts：このライブで初めて演奏された曲、
     // lateDebuts：このライブが初演で、発売から1年以上たっていた曲（lateDebuts と同じ決まり。あいた年数の長い順）、
     // onlyHere：このライブでしか演奏されていない曲（performedOnlyOnce と同じ。同じライブシリーズはまとめない）、
-    // notPlayedSince：このライブのあと演奏されていない曲（このライブより後のライブがあるときだけ。今日までの年数）、
+    // notPlayedSince：このライブのあと演奏されていない曲（このライブより後のライブがあるときだけ。今日までの年数が3年以上）、
     // releaseYears：このライブで演奏した曲の発売年の年表（Timeline のタブ）。
     // ライブの曲はそのライブのパターン全部（段・パターン番号の順に、初めて出てきた順）。まだ開催していないライブは空
     public function tourStats(int $tourId): array
@@ -353,8 +353,8 @@ class ArtistTopics
             if ($ids === [$tourId]) {
                 $onlyHere[] = $row;
             }
-            if ($hasLater && end($ids) === $tourId) {
-                $notPlayedSince[] = $row + ['years' => self::years(substr($tour->date2 ?? $tour->date1, 0, 10), $today)];
+            if ($hasLater && end($ids) === $tourId && ($years = self::years(substr($tour->date2 ?? $tour->date1, 0, 10), $today)) >= 3) {
+                $notPlayedSince[] = $row + ['years' => $years];
             }
         }
         usort($lateDebuts, fn ($a, $b) => $b['years'] <=> $a['years']);
