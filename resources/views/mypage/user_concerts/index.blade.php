@@ -8,10 +8,17 @@
                 ['label' => 'My Page', 'url' => route('mypage.index')],
                 ['label' => $artist->name],
             ]])
-            <h1 class="database-title" style="text-align: center;">Live</h1>
-            <p class="database-subtitle" style="text-align: center;">{{ $artist->name }} — {{ ['1' => 'ツアー・単発ライブ', '6' => 'ツアー', '5' => '単発ライブ', '2' => 'イベント・フェス'][$type] ?? 'すべてのツアー・ライブ情報' }}</p>
+            {{-- 公式の Database のライブ一覧と同じく、左に見出し、右に検索窓（スマホは虫眼鏡のボタンで開く） --}}
+            <div class="setlists-header-row">
+            <div style="flex-shrink: 0;">
+                <h1 class="database-title" style="white-space: nowrap;">Live</h1>
+                <p class="database-subtitle" style="margin: 4px 0 0;">{{ $artist->name }} — {{ ['1' => 'ツアー・単発ライブ', '6' => 'ツアー', '5' => '単発ライブ', '2' => 'イベント・フェス'][$type] ?? 'すべてのツアー・ライブ情報' }}</p>
+            </div>
             {{-- 公式の Database のライブ一覧と同じ、All / Live / Tours / 単発ライブ / Events の切り替え --}}
-            <div style="display: flex; justify-content: center; gap: 10px; margin-top: 12px;">
+            <div class="header-selects" style="display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%;">
+                <button type="button" class="sp" onclick="var form = document.getElementById('spSearchFormUserConcerts'); var icon = this.querySelector('i'); if (form.style.display === 'none' || form.style.display === '') { form.style.display='block'; icon.className='fa-solid fa-xmark'; } else { form.style.display='none'; icon.className='fa-solid fa-magnifying-glass'; }" style="background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <i class="fa-solid fa-magnifying-glass" style="font-size: 14px;"></i>
+                </button>
                 <select class="year-select" onchange="location.href=this.value;">
                     <option value="{{ route('mypage.user_artists.live', $artist->id) }}" @if (!$type) selected @endif>All</option>
                     <option value="{{ route('mypage.user_artists.live', [$artist->id, 'type' => 1]) }}" @if ($type === '1') selected @endif>Live</option>
@@ -20,6 +27,15 @@
                     <option value="{{ route('mypage.user_artists.live', [$artist->id, 'type' => 2]) }}" @if ($type === '2') selected @endif>Events</option>
                 </select>
                 @include('mypage.user_artists._years_select')
+            </div>
+            <div class="setlists-search-pc" style="min-width: 320px; position: relative; overflow: visible; flex-shrink: 0;">
+                @livewire('user-artist-song-search', ['artistId' => $artist->id])
+            </div>
+            </div>
+
+            {{-- 検索フォーム（SP表示） --}}
+            <div class="sp" id="spSearchFormUserConcerts" style="margin-top: 15px; display: none;">
+                @livewire('user-artist-song-search', ['artistId' => $artist->id])
             </div>
         </div>
     </div>
