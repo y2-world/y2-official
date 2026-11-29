@@ -2710,13 +2710,23 @@ h5.setlist-subtitle-heading {
     margin-top: 20px;
 }
 
+/* 表の枠（overflow: auto）の中にあるとき、ボタンの影が枠の下端で切れて線に見えないよう、影の分だけ下をあける */
+.stats-table-container .show-more-container {
+    padding-bottom: 20px;
+}
+
+/* 影の分の余白で下が空きすぎないよう、枠の外の下を同じだけ詰める */
+.stats-table-container:has(.show-more-container) {
+    margin-bottom: -20px;
+}
+
 .show-more-btn {
     background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     color: white;
     border: none;
-    padding: 12px 30px;
-    border-radius: 25px;
-    font-size: 0.95rem;
+    padding: 8px 22px;
+    border-radius: 20px;
+    font-size: 0.85rem;
     font-weight: 400;
     cursor: pointer;
     transition: all 0.3s ease;
@@ -3381,9 +3391,9 @@ h5.setlist-subtitle-heading {
 
     /* Show more button */
     .show-more-btn {
-        padding: 10px 25px;
-        font-size: 0.9rem;
-        border-radius: 20px;
+        padding: 7px 18px;
+        font-size: 0.8rem;
+        border-radius: 16px;
     }
 
     /* Breadcrumb nav */
