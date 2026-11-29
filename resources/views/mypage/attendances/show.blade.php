@@ -37,7 +37,7 @@
                 <div class="hero-edit-actions @if ($errors->any()) is-editing @endif">
                     <a href="#" id="attendanceEditToggle" class="hero-edit-btn" onclick="event.preventDefault(); attendanceEditButtonPressed();">{{ $errors->any() ? '保存' : '編集' }}</a>
                     {{-- 編集中だけ、「保存」の隣に出す --}}
-                    <a href="#" id="attendanceDeleteButton" class="hero-edit-btn" onclick="event.preventDefault(); if (confirm('このセットリストを削除しますか？')) { document.getElementById('attendanceDeleteForm').submit(); }" @unless ($errors->any()) hidden @endunless>削除</a>
+                    <a href="#" id="attendanceDeleteButton" class="hero-edit-btn" onclick="event.preventDefault(); if (confirm('この参加記録を削除しますか？')) { document.getElementById('attendanceDeleteForm').submit(); }" @unless ($errors->any()) hidden @endunless>削除</a>
                 </div>
             @endif
             @unless ($isOwner)
