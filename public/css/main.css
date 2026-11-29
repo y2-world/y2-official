@@ -1675,7 +1675,7 @@ a.header-link {
 }
 /* タイトルのリンク：クリックできることが分かるように、後ろに小さな矢印 */
 .header-link-arrow {
-    font-size: 0.3em;
+    font-size: 0.4em;
     vertical-align: middle;
     opacity: 0.5;
 }
