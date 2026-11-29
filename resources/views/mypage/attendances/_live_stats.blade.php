@@ -176,7 +176,7 @@ document.addEventListener('change', function (e) {
 
 {{-- Not Played Since（Database のライブのページだけ。stats の Long Time No Play の位置） --}}
 @include('mypage.attendances._live_stats_badges', ['shown' => $liveStatsShown, 'section' => ['rows' => $liveStats['notPlayedSince'] ?? [], 'icon' => 'fa-hourglass-half', 'title' => 'Not Played Since',
-    'desc' => 'このライブのあと演奏されていない曲', 'label' => 'Years', 'badge' => fn ($row) => number_format($row['years'], 1) . '年', 'rankKey' => null]])
+    'desc' => 'このライブのあと演奏されていない曲 (3年以上)', 'label' => 'Years', 'badge' => fn ($row) => number_format($row['years'], 1) . '年', 'rankKey' => null]])
 
 @include('mypage.attendances._live_stats_songs', ['section' => $debutsSection, 'topicSongLink' => $topicSongLink, 'shown' => $liveStatsShown])
 
