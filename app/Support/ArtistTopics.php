@@ -22,6 +22,8 @@ class ArtistTopics
     private array $setlistsByTour = [];
     // [曲ID => [ツアーID => true]]
     private array $toursBySong = [];
+    // シングルの表題曲（singleSongIds の結果。Timeline で何度も使うので取っておく）
+    private ?array $singleIdsCache = null;
 
     // $userArtist = true のときは、マイページで作ったアーティスト（user_songs / user_concerts / user_setlists / user_singles / user_albums）で計算する
     public function __construct(private int $artistId, private bool $userArtist = false)
@@ -310,7 +312,7 @@ class ArtistTopics
     // Database のライブのページの Analyze（アーティストの stats と同じ決まりで、そのライブについて）。
     // returns：前に演奏したツアー（このライブより前に終わったもの）から1年以上あいて演奏された曲、debuts：このライブで初めて演奏された曲、
     // lateDebuts：このライブが初演で、発売から1年以上たっていた曲（lateDebuts と同じ決まり。あいた年数の長い順）、
-    // onlyHere：このライブでしか演奏されていない曲（performedOnlyOnce と同じ。同じライブシリーズはまとめない）、
+    // onlyHere：このライブでしか演奏されていない曲（performedOnlyOnce と同じ。同じライブシリーズはまとめない。このライブから3年以上たっているときだけ）、
     // notPlayedSince：このライブのあと演奏されていない曲（このライブより後のライブがあるときだけ。今日までの年数が3年以上）、
     // releaseYears：このライブで演奏した曲の発売年の年表（Timeline のタブ）。
     // ライブの曲はそのライブのパターン全部（段・パターン番号の順に、初めて出てきた順）。まだ開催していないライブは空
@@ -342,7 +344,8 @@ class ArtistTopics
 
         $this->releaseDates ??= $this->releaseDates();
         $hasLater = (bool) array_filter($this->tours, fn ($other) => $other->date1 > $tour->date1);
-        $today = now()->toDateString();
+        // このライブ（最終日）から今日までの年数。onlyHere・notPlayedSince は3年以上たったライブだけ
+        $sinceYears = self::years(substr($tour->date2 ?? $tour->date1, 0, 10), now()->toDateString());
         $lateDebuts = $onlyHere = $notPlayedSince = [];
         foreach (array_keys($songIds) as $songId) {
             $ids = $this->sortedTours($songId);
@@ -350,11 +353,11 @@ class ArtistTopics
             if (($ids[0] ?? null) === $tourId && isset($this->releaseDates[$songId]) && ($years = self::years($this->releaseDates[$songId], $tourDate)) >= 1) {
                 $lateDebuts[] = $row + ['released' => $this->releaseDates[$songId], 'years' => $years];
             }
-            if ($ids === [$tourId]) {
+            if ($ids === [$tourId] && $sinceYears >= 3) {
                 $onlyHere[] = $row;
             }
-            if ($hasLater && end($ids) === $tourId && ($years = self::years(substr($tour->date2 ?? $tour->date1, 0, 10), $today)) >= 3) {
-                $notPlayedSince[] = $row + ['years' => $years];
+            if ($hasLater && end($ids) === $tourId && $sinceYears >= 3) {
+                $notPlayedSince[] = $row + ['years' => $sinceYears];
             }
         }
         usort($lateDebuts, fn ($a, $b) => $b['years'] <=> $a['years']);
@@ -411,16 +414,31 @@ class ArtistTopics
         }
         usort($mostListened, fn ($a, $b) => [$b['count'], $a['position']] <=> [$a['count'], $b['position']]);
 
-        return compact('firstHeard', 'welcomeBack', 'mostListened');
+        // notListenedSince：この公演で聴いた曲のうち、そのあと参加した公演では聴いていない曲（Not Played Since の自分の版）。
+        // この公演のあとに参加した公演があり、この公演から今日まで3年以上のときだけ。年数はどの曲も同じ。並びはセトリの順
+        $notListenedSince = [];
+        $after = array_filter($heard, fn ($other) => $other['date'] > $show['date']);
+        $sinceYears = self::years($show['date'], now()->toDateString());
+        if ($after && $sinceYears >= 3) {
+            foreach (array_unique($show['song_ids']) as $songId) {
+                if (!isset($songTitles[$songId]) || array_filter($after, fn ($other) => in_array($songId, $other['song_ids'], true))) {
+                    continue;
+                }
+                $version = $show['titles'][$songId] ?? null;
+                $notListenedSince[] = ['song_id' => $songId, 'title' => $version ?: $songTitles[$songId], 'version' => $version ?: null, 'years' => $sinceYears];
+            }
+        }
+
+        return compact('firstHeard', 'welcomeBack', 'mostListened', 'notListenedSince');
     }
 
     // 参加記録のページの、その公演の stats（セトリの下）。$show はその公演（$heard の1件と同じ形。tour_id も付ける）、$heard はその人のそのアーティストの参加記録の全部。
-    // firstHeard・welcomeBack：personalListens
+    // firstHeard・welcomeBack・notListenedSince：personalListens
     // returns：アーティストが前に演奏したツアー（この公演より前に終わったもの）から1年以上あいて演奏した曲（revivals と同じ決まり）。あいた年数の長い順
     // debuts：このツアーで初めて演奏された曲（このツアーより前のツアーで演奏していない曲）。セトリの順
     public function attendanceSummary(array $show, array $heard): array
     {
-        ['firstHeard' => $firstHeard, 'welcomeBack' => $welcomeBack, 'mostListened' => $mostListened] = static::personalListens($show, $heard, $this->songs, fn ($songId, $date) => $this->isNewSong($songId, $date));
+        ['firstHeard' => $firstHeard, 'welcomeBack' => $welcomeBack, 'mostListened' => $mostListened, 'notListenedSince' => $notListenedSince] = static::personalListens($show, $heard, $this->songs, fn ($songId, $date) => $this->isNewSong($songId, $date));
         $returns = $debuts = [];
         foreach (array_unique($show['song_ids']) as $songId) {
             if (!isset($this->songs[$songId])) {
@@ -450,21 +468,23 @@ class ArtistTopics
         usort($returns, fn ($a, $b) => $b['years'] <=> $a['years']);
         $releaseYears = $this->releaseYears($show);
 
-        return compact('mostListened', 'firstHeard', 'welcomeBack', 'returns', 'debuts', 'releaseYears');
+        return compact('mostListened', 'firstHeard', 'welcomeBack', 'notListenedSince', 'returns', 'debuts', 'releaseYears');
     }
 
     // その公演で演奏した曲を、発売年（シングル・アルバムでいちばん早く出た日の年）ごとに、新しい年から（参加記録のページの Analyze の下の年表）。
-    // まだ発売されていない曲（シングル・アルバムに入っていない曲）は 'Unreleased' としていちばん上に。年の中はセトリの順
+    // まだ発売されていない曲（シングル・アルバムに入っていない曲）は 'Unreleased' としていちばん上に。年の中はセトリの順。
+    // single：シングルの表題曲か（Timeline で太字にする）
     private function releaseYears(array $show): array
     {
         $this->releaseDates ??= $this->releaseDates();
+        $this->singleIdsCache ??= $this->singleSongIds();
         $years = [];
         foreach (array_unique($show['song_ids']) as $songId) {
             if (!isset($this->songs[$songId])) {
                 continue;
             }
             $date = $this->releaseDates[$songId] ?? null;
-            $years[$date ? substr($date, 0, 4) : 'Unreleased'][] = ['song_id' => $songId] + $this->heardTitle($show, $songId);
+            $years[$date ? substr($date, 0, 4) : 'Unreleased'][] = ['song_id' => $songId, 'single' => isset($this->singleIdsCache[$songId])] + $this->heardTitle($show, $songId);
         }
         uksort($years, fn ($a, $b) => $a === 'Unreleased' ? -1 : ($b === 'Unreleased' ? 1 : strcmp($b, $a)));
 

@@ -1673,10 +1673,11 @@ a.header-link {
     color: white;
     text-decoration: none;
 }
-/* タイトルのリンク：クリックできることが分かるように、後ろに小さな矢印 */
+/* タイトルのリンク：クリックできることが分かるように、後ろに太めの小さな矢印（マクドナルドのアプリのポイントの「›」のように、文字と同じ色） */
 .header-link-arrow {
-    font-size: 0.4em;
-    vertical-align: middle;
+    /* 高さは数字の約0.44倍、下の線（ベースライン）に揃える（アプリのポイントの「679pt ›」を測った比率） */
+    font-size: 0.375em;
+    vertical-align: baseline;
     opacity: 0.5;
 }
 a.plain-link {
@@ -2738,14 +2739,17 @@ h5.setlist-subtitle-heading {
     box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
 }
 
+/* 文字（Show More / Show Less）は見せず、矢印だけのボタンにする。文字は読み上げ用に残す */
+.show-more-btn {
+    font-size: 0 !important;
+}
+
 .show-more-btn i {
-    margin-left: 8px;
+    font-size: 0.85rem;
     transition: transform 0.3s ease;
 }
 
-.show-more-btn.expanded i {
-    transform: rotate(180deg);
-}
+/* 開いたとき（.expanded）は、どのボタンも矢印を上向き（chevron-up）に差し替えるので、ここで回さない（回すと下向きに戻る） */
 
 /* Statistics Sections */
 /* Statistics の Map のタブのいちばん上：地図のページへのリンク */

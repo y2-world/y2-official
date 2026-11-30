@@ -1,4 +1,4 @@
-{{-- 参加した公演・ライブの stats のうち、曲名と右端のバッジの2列の表（スマホも同じ表）。Database のライブのページの Late Live Debuts・Not Played Since で使う。
+{{-- 参加した公演・ライブの stats のうち、曲名と右端のバッジの2列の表（スマホも同じ表）。Database のライブのページの Late Live Debuts で使う。
      必要な変数：$section（rows・icon・title・desc・label（バッジの列の見出し）・badge（行 => バッジの文字）・rankKey（順位を付ける値。null なら順位なし）・detail（任意。行 => 曲名の下の小さい文字））、
      $topicSongLink・$topicRank（_live_stats の）、$shown（最初に出す曲数）。曲が無ければ出さない --}}
 @if (count($section['rows']))

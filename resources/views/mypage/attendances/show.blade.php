@@ -24,7 +24,7 @@
                 // ツアー名からライブのページへ（公式は Database、ユーザー登録はそのライブのページ）
                 $tourLink = $tour ? ($isOfficial ? route('live.show', $tour->id) : route('mypage.user_concerts.show', $tour->id)) : null;
             @endphp
-            <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ $tour->title }} <i class="fa-solid fa-angle-right header-link-arrow" aria-hidden="true"></i></a>@else{{ $tour->title ?? '' }}@endif</h1>
+            <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ $tour->title }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a>@else{{ $tour->title ?? '' }}@endif</h1>
             <p class="database-subtitle" id="attendanceDisplay" style="@if ($errors->any()) display: none; @endif">
                 @if ($attendance->attended_date)
                     {{ $attendance->attended_date->format('Y.m.d') }}

@@ -143,6 +143,10 @@ document.addEventListener('change', function (e) {
 </div>
 @endif
 
+{{-- Not Listened Since（参加記録のページ・Yuki's Setlists のページ。Not Played Since の自分の版）：この公演のあと参加した公演で聴いていない曲 --}}
+@include('mypage.attendances._live_stats_since', ['rows' => $liveStats['notListenedSince'] ?? [], 'icon' => 'fa-hourglass-half', 'title' => 'Not Listened Since',
+    'desc' => 'この公演のあと聴いていない曲 (3年以上)', 'topicSongLink' => $topicSongLink])
+
 @if (count($liveStats['returns']))
 <div class="stats-section visible">
     <h2 class="section-title"><i class="fas fa-rotate-left"></i> Long-Awaited Returns
@@ -175,8 +179,8 @@ document.addEventListener('change', function (e) {
 @endif
 
 {{-- Not Played Since（Database のライブのページだけ。stats の Long Time No Play の位置） --}}
-@include('mypage.attendances._live_stats_badges', ['shown' => $liveStatsShown, 'section' => ['rows' => $liveStats['notPlayedSince'] ?? [], 'icon' => 'fa-hourglass-half', 'title' => 'Not Played Since',
-    'desc' => 'このライブのあと演奏されていない曲 (3年以上)', 'label' => 'Years', 'badge' => fn ($row) => number_format($row['years'], 1) . '年', 'rankKey' => null]])
+@include('mypage.attendances._live_stats_since', ['rows' => $liveStats['notPlayedSince'] ?? [], 'icon' => 'fa-hourglass-half', 'title' => 'Not Played Since',
+    'desc' => 'このライブのあと演奏されていない曲 (3年以上)', 'topicSongLink' => $topicSongLink])
 
 @include('mypage.attendances._live_stats_songs', ['section' => $debutsSection, 'topicSongLink' => $topicSongLink, 'shown' => $liveStatsShown])
 
@@ -184,7 +188,7 @@ document.addEventListener('change', function (e) {
 @include('mypage.attendances._live_stats_badges', ['shown' => $liveStatsShown, 'section' => ['rows' => $liveStats['lateDebuts'] ?? [], 'icon' => 'fa-hourglass-start', 'title' => 'Late Live Debuts',
     'desc' => 'このライブが初演で、発売から1年以上たっていた曲', 'label' => 'Years', 'badge' => fn ($row) => number_format($row['years'], 1) . '年', 'rankKey' => 'years',
     'detail' => fn ($row) => date('Y.m.d', strtotime($row['released']))]])
-@include('mypage.attendances._live_stats_songs', ['section' => ['rows' => $liveStats['onlyHere'] ?? [], 'icon' => 'fa-1', 'title' => 'Performed Only Once', 'desc' => 'このライブでしか演奏されていない曲'], 'topicSongLink' => $topicSongLink, 'shown' => $liveStatsShown])
+@include('mypage.attendances._live_stats_songs', ['section' => ['rows' => $liveStats['onlyHere'] ?? [], 'icon' => 'fa-1', 'title' => 'Performed Only Once', 'desc' => 'このライブでしか演奏されていない曲 (3年以上)'], 'topicSongLink' => $topicSongLink, 'shown' => $liveStatsShown])
 
 
 

@@ -9,7 +9,8 @@
         if (!empty($row['version'])) {
             $href .= (str_contains($href, '?') ? '&' : '?') . http_build_query(['title' => $row['version']]);
         }
-        return '<a href="' . e($href) . '" class="stats-link">' . e($row['title']) . '</a>';
+        // シングルの表題曲は太字
+        return '<a href="' . e($href) . '" class="stats-link"' . (!empty($row['single']) ? ' style="font-weight: 700;"' : '') . '>' . e($row['title']) . '</a>';
     };
 @endphp
 @if (!empty($releaseYears))
