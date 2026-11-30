@@ -40,7 +40,8 @@
                                     @elseif ($rowTitleList->count() === 1 && $summaryRows->count() > 1)
                                         {{-- 表示するrowが複数ある場合は、rowごとのグループ名を見出しにする。 --}}
                                         <div class="setlist-subtitle-area">
-                                            <h5 class="setlist-subtitle-heading setlist-summary-group-title">{{ $rowTitleList->first() }}</h5>
+                                            {{-- 段のタイトルは、Setlists のパターンの見出しと同じ灰色の小さい1行 --}}
+                                            <h5 class="setlist-subtitle-heading setlist-summary-group-title"><span class="setlist-schedule-date-line" style="display: block; font-size: 0.5em; line-height: 1.5; color: #999; font-weight: normal;">{{ $rowTitleList->first() }}</span></h5>
                                         </div>
                                     @elseif ($rowTitleList->count() >= 2)
                                         {{-- rowの途中でグループタイトルが切り替わる場合（例:
@@ -48,7 +49,7 @@
                                              1つだけを見出しにすると残りのグループの存在が分からなく
                                              なるため、全タイトルを列挙する。 --}}
                                         <div class="setlist-subtitle-area">
-                                            <h5 class="setlist-subtitle-heading setlist-summary-group-title">{!! $rowTitleList->map(fn ($title) => e($title))->implode(' / ') !!}</h5>
+                                            <h5 class="setlist-subtitle-heading setlist-summary-group-title"><span class="setlist-schedule-date-line" style="display: block; font-size: 0.5em; line-height: 1.5; color: #999; font-weight: normal;">{!! $rowTitleList->map(fn ($title) => e($title))->implode(' / ') !!}</span></h5>
                                         </div>
                                     @else
                                         {{-- rowにDbSetlistRowのグループ名が設定されていない場合、代わりに

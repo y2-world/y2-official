@@ -440,8 +440,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     };
 
-    // PC：段の並び（Setlists のパターン・Summary の段）を見た目で中央に寄せる。列の間隔は今までどおり（350px・450px の列）で、
-    // いちばん右の列だけを、その段でいちばん長い曲名の幅にする（決まった幅のままだと右の列の右側が空いて、全体が左に寄って見えるため）。
+    // PC：段の並び（Setlists のパターン・Summary の段）を見た目で中央に寄せる。列の幅・間隔は今までどおり（350px・450px の列）で、
+    // いちばん右の列の右の空き（列の幅と、その段でいちばん長い曲名の幅の差）だけ、右の余白を詰める（決まった幅のままだと右の列の右側が空いて、全体が左に寄って見えるため）。
     // スマホは今までどおり。隠れている段は開いたときに測る
     function fitColumnWidths() {
         var isPc = window.matchMedia('(min-width: 768px)').matches;
@@ -453,7 +453,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!cols.length) return;
             if (!isPc) {
                 cols.forEach(function (col) {
-                    col.style.width = ''; col.style.minWidth = '';
+                    col.style.width = ''; col.style.minWidth = ''; col.style.marginRight = '';
                     var list = col.querySelector('ol.live-column');
                     if (list) list.style.minWidth = '';
                 });
@@ -470,14 +470,19 @@ document.addEventListener('DOMContentLoaded', function () {
                 maxWidth = Math.max(maxWidth, (list || col).getBoundingClientRect().width);
                 if (list) list.style.width = '';
             });
-            cols.forEach(function (col, i) {
-                var isLast = i === cols.length - 1;
+            cols.forEach(function (col) {
                 var list = col.querySelector('ol.live-column');
-                col.style.minWidth = isLast ? '0' : '';
-                col.style.width = isLast ? Math.ceil(maxWidth) + 'px' : '';
-                if (list) list.style.minWidth = isLast ? '0' : '';
+                col.style.minWidth = ''; col.style.width = ''; col.style.marginRight = '';
+                if (list) list.style.minWidth = '';
             });
-            row.style.justifyContent = row.scrollWidth > row.clientWidth ? 'flex-start' : 'safe center';
+            var last = cols[cols.length - 1];
+            var overflows = row.scrollWidth > row.clientWidth;
+            var gap = last.getBoundingClientRect().width - Math.ceil(maxWidth);
+            // はみ出す段（左から並べる）は詰めない
+            if (!overflows && gap > 0) {
+                last.style.marginRight = (parseFloat(getComputedStyle(last).marginLeft) - gap) + 'px';
+            }
+            row.style.justifyContent = overflows ? 'flex-start' : 'safe center';
         });
     }
 

@@ -29,13 +29,33 @@
         $encoreArtistId = $tourSetlists->first() instanceof \App\Models\DbSetlist
             ? \App\Models\DbConcert::whereKey($tourSetlists->first()->tour_id)->value('artist_id')
             : null;
-        // 段のタブ：見出しは段のタイトル（いくつかあれば「 / 」でつなぐ）。タイトルが無ければ、段のパターンの公演日の最初と最後（「9.26 - 10.26」）
-        $useRowTabs = $rowTabs && $setlistsByRow->count() > 1;
-        $rowTabLabel = function ($rowNum, $rowSetlists) use ($groupTitlesByRowAndOrderNo) {
-            $titles = ($groupTitlesByRowAndOrderNo[$rowNum] ?? collect())->sortKeys()->filter()->values();
-            if ($titles->count()) {
-                return $titles->implode(' / ');
+        // order_noにグループタイトルが設定されているパターンから、次にタイトルが
+        // 設定されているパターンの手前までを1つのグループとしてまとめる（段ごと）
+        $groupsByRow = [];
+        foreach ($setlistsByRow as $rowNum => $rowSetlists) {
+            $rowTitles = $groupTitlesByRowAndOrderNo[$rowNum] ?? collect();
+            $groups = [];
+            foreach ($rowSetlists->sortBy('order_no') as $setlistModel) {
+                if ($rowTitles->has($setlistModel->order_no) || empty($groups)) {
+                    $groups[] = ['title' => $rowTitles[$setlistModel->order_no] ?? null, 'items' => collect()];
+                }
+                $groups[array_key_last($groups)]['items']->push($setlistModel);
             }
+            $groupsByRow[$rowNum] = $groups;
+        }
+        // 段のタブ（段が2つ以上のときだけ。段の中のグループではタブにしない）。
+        // 見出しは段のタイトル（いくつかあれば「 / 」でつなぐ）。タイトルが無ければ、段のパターンの公演日の最初と最後（「9.26 - 10.26」）
+        $rowSegments = [];
+        foreach ($groupsByRow as $rowNum => $groups) {
+            $rowSegments[] = ['key' => (string) $rowNum, 'rowNum' => $rowNum, 'groups' => $groups, 'label' => collect($groups)->pluck('title')->filter()->implode(' / ') ?: null, 'setlists' => $setlistsByRow[$rowNum]];
+        }
+        $useRowTabs = $rowTabs && count($rowSegments) > 1;
+        $rowTabLabel = function ($segment) {
+            if ($segment['label']) {
+                return $segment['label'];
+            }
+            $rowNum = $segment['rowNum'];
+            $rowSetlists = $segment['setlists'];
             $dates = $rowSetlists->flatMap(fn ($p) => (array) ($p->schedule_dates ?? []))
                 ->map(fn ($key) => substr((string) $key, 0, 10))
                 ->filter(fn ($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d))
@@ -51,15 +71,12 @@
     @endphp
     @if ($useRowTabs)
         <div class="setlist-row-tabs">
-            @foreach ($setlistsByRow as $rowNum => $rowSetlists)
-                <button type="button" class="setlist-row-tab-btn{{ $loop->first ? ' is-active' : '' }}" data-setlist-row-tab="{{ $rowNum }}">{{ $rowTabLabel($rowNum, $rowSetlists) }}</button>
+            @foreach ($rowSegments as $segment)
+                <button type="button" class="setlist-row-tab-btn{{ $loop->first ? ' is-active' : '' }}" data-setlist-row-tab="{{ $segment['key'] }}">{{ $rowTabLabel($segment) }}</button>
             @endforeach
         </div>
     @endif
     @foreach ($setlistsByRow as $rowNum => $rowSetlists)
-        @if ($useRowTabs)
-            <div class="setlist-row-panel" data-setlist-row-panel="{{ $rowNum }}" @unless ($loop->first) hidden @endunless>
-        @endif
         @php
             // この行（同時に見比べる列同士）に共通する曲IDを計算
             $commonSongs = null;
@@ -84,23 +101,23 @@
             // 設定されているパターンの手前までを1つのグループとしてまとめる。
             // .setlist-row自体は分割せず、その内側に小さな横並びラッパーを並べることで
             // 段（row）を変えずにグループの見出しだけをグループの中央に出す。
-            $rowTitles = $groupTitlesByRowAndOrderNo[$rowNum] ?? collect();
-            $groups = [];
-            foreach ($rowSetlists->sortBy('order_no') as $setlistModel) {
-                if ($rowTitles->has($setlistModel->order_no) || empty($groups)) {
-                    $groups[] = ['title' => $rowTitles[$setlistModel->order_no] ?? null, 'items' => collect()];
-                }
-                $groups[array_key_last($groups)]['items']->push($setlistModel);
-            }
+            // ライブのページ（$rowTabs）で、1つの段がグループの見出しで2つ以上に分けてある（B'z の「ホール公演 | ドーム公演」など）ときは、
+            // グループの見出しを出さずに、パターンの見出しの灰色の1行目にグループのタイトルを入れる
+            $groupTitleInLine = $rowTabs && !$noGroupTitles && collect($groupsByRow[$rowNum])->filter(fn ($g) => filled($g['title']))->count() >= 2;
             // 段のタブがあるときは、段のタイトルはタブに出しているので出さない
-            $showGroupTitles = !$noGroupTitles && !$useRowTabs;
-            $rowHasGroupTitle = $showGroupTitles && collect($groups)->contains(fn($g) => !empty($g['title']));
+            $showGroupTitles = !$noGroupTitles && !$useRowTabs && !$groupTitleInLine;
+            $rowHasGroupTitle = $showGroupTitles && collect($groupsByRow[$rowNum])->contains(fn($g) => !empty($g['title']));
         @endphp
+        {{-- タブ1つぶん（段、またはグループ）ごとに .setlist-row を作る。タブが無いときは段に1つ --}}
+        @foreach (collect($rowSegments)->where('rowNum', $rowNum)->values()->all() ?: [['key' => (string) $rowNum, 'groups' => $groupsByRow[$rowNum]]] as $segment)
+        @if ($useRowTabs)
+            <div class="setlist-row-panel" data-setlist-row-panel="{{ $segment['key'] }}" @unless ($segment['key'] === $rowSegments[0]['key']) hidden @endunless>
+        @endif
         @if ($rowHasGroupTitle)
             <h4 class="setlist-group-title-sticky"></h4>
         @endif
         <div class="setlist-row" data-row-num="{{ $rowNum }}" style="justify-content: safe center;">
-            @foreach ($groups as $group)
+            @foreach ($segment['groups'] as $group)
                 <div class="setlist-group-wrap" data-group-title="{{ $group['title'] }}">
                     @if ($group['title'] && $showGroupTitles)
                         <h4 class="setlist-group-title">{{ $group['title'] }}</h4>
@@ -116,6 +133,17 @@
                             @php
                                 // 公演日（1公演1行の小さいグレー）とタイトル
                                 $subtitleHtml = implode(' ', \App\Support\PatternTitle::htmlLines($setlistModel));
+                                // グループのタイトルを、グループの1つ目のパターンの見出しの灰色の1行目に（たたんでも隠さない。パターンのタイトルの行と同じ形）
+                                if ($groupTitleInLine && filled($group['title']) && $loop->first) {
+                                    // グループのパターンが1つだけ（そのタイトルの全公演）なら、1公演目の行（「4.17 釧路 他4公演」）は出さない。
+                                    // 公演日の行はたたんだときに隠す行にして残す（見出しを押すと全部出る。会場のページから来たときの目立たせにも使う）
+                                    if ($group['items']->count() === 1) {
+                                        $subtitleHtml = preg_replace('/<span class="setlist-subtitle-more">[^<]*<\/span>/u', '', $subtitleHtml);
+                                        $subtitleHtml = preg_replace('/<span class="setlist-schedule-date-text">([^<]*)<\/span>/u', '$1', $subtitleHtml);
+                                        $subtitleHtml = preg_replace('/class="setlist-schedule-date-line"(?= data-show-key)/u', 'class="setlist-schedule-date-line setlist-schedule-date-line--rest"', $subtitleHtml);
+                                    }
+                                    $subtitleHtml = '<span class="setlist-schedule-date-line setlist-schedule-date-line--title" style="display: block; font-size: 0.5em; line-height: 1.5; color: #999; font-weight: normal;">' . e($group['title']) . '</span> ' . $subtitleHtml;
+                                }
                                 // プルダウンは、最初の公演（会場名はフル）と「他 N 公演」（「12.16 北海道立総合体育センター 北海きたえーる 他1公演」）。地名の短い形は shortText
                                 $patternLabel = \App\Support\PatternTitle::oneLine($setlistModel) ?: 'パターン' . $loop->iteration;
                             @endphp
@@ -274,6 +302,7 @@
         @if ($useRowTabs)
             </div>{{-- setlist-row-panel --}}
         @endif
+        @endforeach
     @endforeach
     @if ($useRowTabs)
         @once
