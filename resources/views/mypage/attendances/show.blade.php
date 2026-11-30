@@ -119,7 +119,7 @@
                     {{-- Setlist / Analyze / Timeline / Comments のタブで切り替える。Analyze はその公演の stats（初めて聴いた曲・久しぶりに聴いた曲・久しぶりに演奏された曲・初披露の曲）があるときだけ、
                          Timeline は演奏した曲の発売年の年表があるときだけ。Comments は評価の星・投稿日時・コメントの枠ごと --}}
                     @php
-                        $hasLiveStats = $liveStats && collect($liveStats)->only(['firstHeard', 'welcomeBack', 'returns', 'debuts'])->contains(fn ($rows) => count($rows));
+                        $hasLiveStats = $liveStats && collect($liveStats)->only(['firstHeard', 'welcomeBack', 'notListenedSince', 'returns', 'debuts'])->contains(fn ($rows) => count($rows));
                         $hasTimeline = !empty($liveStats['releaseYears'] ?? []);
                     @endphp
                     @include('mypage.attendances._live_tabs', [

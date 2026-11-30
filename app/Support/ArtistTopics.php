@@ -391,8 +391,11 @@ class ArtistTopics
                 // 新曲（そのライブの1年前以降に発売された曲と、発売前だった曲）かどうか。「新曲を除く」で使う（Recent First Listens と同じ）
                 $firstHeard[] = ['song_id' => $songId] + $title + ['new' => $isNew ? $isNew($songId, $show['date']) : false];
             } else {
-                // 1年未満でも出す（参加記録のページの Welcome Back。2026-11-29 ユーザー。stats のページの Welcome Back は1年以上のまま）
+                // 1年以上だけ（stats のページの Welcome Back と同じ。11-29 に1年未満も出したが、11-30 ユーザーが1年に戻した）
                 $years = self::years($lastHeard['date'], $show['date']);
+                if ($years < 1) {
+                    continue;
+                }
                 // 1年未満は月数（暦の月）、1ヶ月未満は日数で出す（「0.0年」にならないよう）。並びは日数で
                 $days = (int) round((strtotime($show['date']) - strtotime($lastHeard['date'])) / 86400);
                 $months = (int) \Illuminate\Support\Carbon::parse($lastHeard['date'])->diffInMonths(\Illuminate\Support\Carbon::parse($show['date']));

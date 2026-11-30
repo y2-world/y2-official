@@ -111,8 +111,20 @@ document.addEventListener('change', function (e) {
 @php
     // Welcome Back のあいた期間：1年以上は「x.x年」、1年未満は「Nヶ月」、1ヶ月未満は「N日」
     $welcomeBackBadge = fn ($row) => $row['years'] >= 1 ? number_format($row['years'], 1) . '年' : ($row['months'] >= 1 ? $row['months'] . 'ヶ月' : $row['days'] . '日');
+    // Welcome Back・Long-Awaited Returns は、前の公演・ツアーが同じ曲は年数も同じなので、Timeline のように1つの段にまとめる。
+    // 段の並び・順位は今までと同じ（長い順）。段の値（順位に使う）は最初の曲のもの。$key：行 => まとめる単位
+    $groupByPrevious = function (array $rows, callable $key) {
+        $groups = [];
+        foreach ($rows as $row) {
+            $groups[$key($row)] ??= $row + ['songs' => []];
+            $groups[$key($row)]['songs'][] = $row;
+        }
+        return array_values($groups);
+    };
+    $groupSongs = fn ($group) => implode('', array_map(fn ($row) => '<div>' . $topicSongLink($row) . '</div>', $group['songs']));
+    $welcomeBackGroups = $groupByPrevious($liveStats['welcomeBack'], fn ($row) => $row['from']['date'] . '|' . $row['from']['title']);
 @endphp
-@if (count($liveStats['welcomeBack']))
+@if (count($welcomeBackGroups))
 <div class="stats-section visible">
     <h2 class="section-title"><i class="fas fa-hand-sparkles"></i> Welcome Back
     <span class="section-title-desc">前に聴いてから何年ぶりに、この公演で聴いたか</span></h2>
@@ -120,25 +132,25 @@ document.addEventListener('change', function (e) {
         <table class="stats-table topic-pc">
             <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Tour Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
-                @foreach ($liveStats['welcomeBack'] as $index => $row)
+                @foreach ($welcomeBackGroups as $index => $group)
                 <tr @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>
-                    <td class="rank-col">{!! $topicRank($liveStats['welcomeBack'], $index, 'days') !!}</td>
-                    <td class="song-title">{!! $topicSongLink($row) !!}</td>
+                    <td class="rank-col">{!! $topicRank($welcomeBackGroups, $index, 'days') !!}</td>
+                    <td class="song-title" style="line-height: 1.8;">{!! $groupSongs($group) !!}</td>
                     {{-- 前に聴いた公演だけ（「→ この公演」はこのページそのものなので出さない） --}}
-                    <td style="font-size: 0.85em;">{!! $topicShowLink($row['from']['date'], $row['from']['title'], $row['from']['url'] ?? null) !!}</td>
-                    <td class="count-col"><span class="count-badge">{{ $welcomeBackBadge($row) }}</span></td>
+                    <td style="font-size: 0.85em;">{!! $topicShowLink($group['from']['date'], $group['from']['title'], $group['from']['url'] ?? null) !!}</td>
+                    <td class="count-col"><span class="count-badge">{{ $welcomeBackBadge($group) }}</span></td>
                 </tr>
                 @endforeach
             </tbody>
         </table>
         <table class="stats-table stats-table-stacked topic-sp">
             @include('stats._stacked_head', ['hasRank' => true, 'badgeLabel' => 'Years', 'showArtist' => false])
-            @foreach ($liveStats['welcomeBack'] as $index => $row)
-                @include('stats._stacked_row', ['rank' => $topicRank($liveStats['welcomeBack'], $index, 'days'), 'song' => $topicSongLink($row), 'artist' => null, 'showArtist' => false,
-                    'lines' => [['tour' => $topicShowLink($row['from']['date'], $row['from']['title'], $row['from']['url'] ?? null)]], 'badge' => $welcomeBackBadge($row), 'more' => $index >= $liveStatsShown])
+            @foreach ($welcomeBackGroups as $index => $group)
+                @include('stats._stacked_row', ['rank' => $topicRank($welcomeBackGroups, $index, 'days'), 'song' => $groupSongs($group), 'artist' => null, 'showArtist' => false,
+                    'lines' => [['tour' => $topicShowLink($group['from']['date'], $group['from']['title'], $group['from']['url'] ?? null)]], 'badge' => $welcomeBackBadge($group), 'more' => $index >= $liveStatsShown])
             @endforeach
         </table>
-        @include('stats._show_more', ['count' => count($liveStats['welcomeBack']), 'limit' => $liveStatsShown])
+        @include('stats._show_more', ['count' => count($welcomeBackGroups), 'limit' => $liveStatsShown])
     </div>
 </div>
 @endif
@@ -147,7 +159,8 @@ document.addEventListener('change', function (e) {
 @include('mypage.attendances._live_stats_since', ['rows' => $liveStats['notListenedSince'] ?? [], 'icon' => 'fa-hourglass-half', 'title' => 'Not Listened Since',
     'desc' => 'この公演のあと聴いていない曲 (3年以上)', 'topicSongLink' => $topicSongLink])
 
-@if (count($liveStats['returns']))
+@php $returnsGroups = $groupByPrevious($liveStats['returns'], fn ($row) => $row['previous']['id']); @endphp
+@if (count($returnsGroups))
 <div class="stats-section visible">
     <h2 class="section-title"><i class="fas fa-rotate-left"></i> Long-Awaited Returns
     <span class="section-title-desc">この公演で演奏された曲が、前のツアーから何年ぶりの演奏だったか</span></h2>
@@ -155,25 +168,25 @@ document.addEventListener('change', function (e) {
         <table class="stats-table topic-pc">
             <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Tour Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
-                @foreach ($liveStats['returns'] as $index => $row)
+                @foreach ($returnsGroups as $index => $group)
                 <tr @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>
-                    <td class="rank-col">{!! $topicRank($liveStats['returns'], $index, 'years') !!}</td>
-                    <td class="song-title">{!! $topicSongLink($row) !!}</td>
+                    <td class="rank-col">{!! $topicRank($returnsGroups, $index, 'years') !!}</td>
+                    <td class="song-title" style="line-height: 1.8;">{!! $groupSongs($group) !!}</td>
                     {{-- 前回のツアーだけ（「→ この公演・ライブ」はこのページそのものなので出さない） --}}
-                    <td style="font-size: 0.85em;">{{ substr($row['previous']['date'], 0, 4) }} / <a href="{{ $liveStatsTourUrl($row['previous']['id']) }}" class="stats-link">{{ $row['previous']['title'] }}</a></td>
-                    <td class="count-col"><span class="count-badge">{{ number_format($row['years'], 1) }}年</span></td>
+                    <td style="font-size: 0.85em;">{{ substr($group['previous']['date'], 0, 4) }} / <a href="{{ $liveStatsTourUrl($group['previous']['id']) }}" class="stats-link">{{ $group['previous']['title'] }}</a></td>
+                    <td class="count-col"><span class="count-badge">{{ number_format($group['years'], 1) }}年</span></td>
                 </tr>
                 @endforeach
             </tbody>
         </table>
         <table class="stats-table stats-table-stacked topic-sp">
             @include('stats._stacked_head', ['hasRank' => true, 'badgeLabel' => 'Years', 'showArtist' => false])
-            @foreach ($liveStats['returns'] as $index => $row)
-                @include('stats._stacked_row', ['rank' => $topicRank($liveStats['returns'], $index, 'years'), 'song' => $topicSongLink($row), 'artist' => null, 'showArtist' => false,
-                    'lines' => [['tour' => $topicShowLink($row['previous']['date'], $row['previous']['title'], $liveStatsTourUrl($row['previous']['id']))]], 'badge' => number_format($row['years'], 1) . '年', 'more' => $index >= $liveStatsShown])
+            @foreach ($returnsGroups as $index => $group)
+                @include('stats._stacked_row', ['rank' => $topicRank($returnsGroups, $index, 'years'), 'song' => $groupSongs($group), 'artist' => null, 'showArtist' => false,
+                    'lines' => [['tour' => $topicShowLink($group['previous']['date'], $group['previous']['title'], $liveStatsTourUrl($group['previous']['id']))]], 'badge' => number_format($group['years'], 1) . '年', 'more' => $index >= $liveStatsShown])
             @endforeach
         </table>
-        @include('stats._show_more', ['count' => count($liveStats['returns']), 'limit' => $liveStatsShown])
+        @include('stats._show_more', ['count' => count($returnsGroups), 'limit' => $liveStatsShown])
     </div>
 </div>
 @endif
