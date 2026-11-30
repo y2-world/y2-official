@@ -24,6 +24,18 @@ class TypedDate
             }]);
     }
 
+    // 終了日の欄の決まり：開始日（$startName の欄）より後の日だけ。同じ日もだめ（1日だけのライブは終了日を空にする）
+    public static function afterStart(string $startName = 'date1'): \Closure
+    {
+        return fn (\Filament\Forms\Get $get) => function (string $attribute, $value, \Closure $fail) use ($get, $startName) {
+            $end = self::parse($value);
+            $start = self::parse($get($startName));
+            if ($end !== null && $start !== null && $end <= $start) {
+                $fail('終了日は開始日より後の日にしてください。1日だけのときは空にしてください。');
+            }
+        };
+    }
+
     // 打った日付・保存してある日付を「2026-10-25」にする。読めなければ null
     public static function parse($value): ?string
     {

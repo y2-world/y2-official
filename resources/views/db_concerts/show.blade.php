@@ -147,7 +147,7 @@
             <div class="row justify-content-center">
                 <div class="{{ $colClass }}">
                     <div class="setlist" style="width: 100%;">
-                        @include('db_concerts._setlist_rows', ['tourSetlists' => $tourSetlists, 'songs' => $songs, 'songLinkResolver' => $songLinkResolver])
+                        @include('db_concerts._setlist_rows', ['tourSetlists' => $tourSetlists, 'songs' => $songs, 'songLinkResolver' => $songLinkResolver, 'rowTabs' => true])
                     </div>
                 </div>
             </div>
@@ -748,6 +748,8 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 function scrollToPatternWrap(wrap, behavior) {
+    // 段のタブで隠れている段なら、先に開く
+    if (typeof openSetlistRowOf === 'function') openSetlistRowOf(wrap);
     var header = document.querySelector('nav.fixed-top');
     var headerBottom = header ? header.getBoundingClientRect().bottom : 0;
     var wrapRect = wrap.getBoundingClientRect();
@@ -826,6 +828,7 @@ function highlightShowLine(showKey, scope) {
         return el.getAttribute('data-show-key') === showKey;
     });
     if (!line) return null;
+    if (typeof openSetlistRowOf === 'function') openSetlistRowOf(line);
     if (line.classList.contains('setlist-schedule-date-line--rest')) {
         var heading = line.closest('.setlist-subtitle-heading');
         if (heading) heading.classList.add('is-expanded');
@@ -879,6 +882,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.querySelectorAll('.schedule-show-link').forEach(function (link) {
         link.addEventListener('click', function (e) {
             var wrap = document.getElementById(link.getAttribute('data-pattern'));
+            if (wrap && typeof openSetlistRowOf === 'function') openSetlistRowOf(wrap);
             if (!wrap || wrap.offsetParent === null) return;
             e.preventDefault();
             highlightShowLine(link.getAttribute('data-show-key'), wrap);

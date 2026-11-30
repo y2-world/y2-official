@@ -294,9 +294,9 @@ class AttendanceController extends Controller
         $validator = Validator::make($request->all(), [
             'title' => ['required', 'string', 'max:255'],
             'date1' => ['nullable', 'date'],
-            'date2' => ['nullable', 'date', 'after_or_equal:date1'],
+            'date2' => ['nullable', 'date', 'after:date1'],
             'schedule' => ['nullable', 'string', 'max:10000'],
-        ]);
+        ], ['date2.after' => '終了日は開始日より後の日にしてください。1日だけのときは空にしてください。']);
 
         if ($validator->fails()) {
             return back()->withErrors($validator)->withInput();

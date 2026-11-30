@@ -1984,7 +1984,9 @@ class SlSetlistResource extends Resource
                         \App\Filament\Forms\TypedDate::make('date1', '開始日')
                             ->required(),
 
-                        \App\Filament\Forms\TypedDate::make('date2', '終了日'),
+                        // 終了日は開始日より後の日だけ（1日だけのときは空）
+                        \App\Filament\Forms\TypedDate::make('date2', '終了日')
+                            ->rules([\App\Filament\Forms\TypedDate::afterStart()]),
 
                         Forms\Components\TextInput::make('venue')
                             ->label('会場')

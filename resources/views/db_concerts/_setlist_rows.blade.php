@@ -5,11 +5,13 @@
      渡すと呼び出し元でリンク先を差し替えられる（mypageでは自分の参加履歴一覧へ誘導するため）。
      $noSongLinks = true のときは曲名にリンクを付けない（参加登録のパターン選択画面など、選ぶための画面）。
      パターンの見出しは PatternTitle（スケジュールから選んだ公演日を「5.30 大阪城ホール」と1日1行、その下にタイトル）。
-     $noGroupTitles = true のときは段のタイトル（グループの見出し）を出さない（パターン選択画面はカードの上に出しているので、プレビューには出さない）。 --}}
+     $noGroupTitles = true のときは段のタイトル（グループの見出し）を出さない（パターン選択画面はカードの上に出しているので、プレビューには出さない）。
+     $rowTabs = true のときは、段が2つ以上あれば段ごとのタブで切り替える（ライブのページの Setlists）。 --}}
 @php
     $songLinkResolver = $songLinkResolver ?? null;
     $noSongLinks = $noSongLinks ?? false;
     $noGroupTitles = $noGroupTitles ?? false;
+    $rowTabs = $rowTabs ?? false;
 @endphp
 @if ($tourSetlists->count())
     @php
@@ -27,8 +29,37 @@
         $encoreArtistId = $tourSetlists->first() instanceof \App\Models\DbSetlist
             ? \App\Models\DbConcert::whereKey($tourSetlists->first()->tour_id)->value('artist_id')
             : null;
+        // 段のタブ：見出しは段のタイトル（いくつかあれば「 / 」でつなぐ）。タイトルが無ければ、段のパターンの公演日の最初と最後（「9.26 - 10.26」）
+        $useRowTabs = $rowTabs && $setlistsByRow->count() > 1;
+        $rowTabLabel = function ($rowNum, $rowSetlists) use ($groupTitlesByRowAndOrderNo) {
+            $titles = ($groupTitlesByRowAndOrderNo[$rowNum] ?? collect())->sortKeys()->filter()->values();
+            if ($titles->count()) {
+                return $titles->implode(' / ');
+            }
+            $dates = $rowSetlists->flatMap(fn ($p) => (array) ($p->schedule_dates ?? []))
+                ->map(fn ($key) => substr((string) $key, 0, 10))
+                ->filter(fn ($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d))
+                ->sort()->values();
+            if ($dates->isEmpty()) {
+                return 'Row ' . $rowNum;
+            }
+            $first = \Illuminate\Support\Carbon::parse($dates->first())->format('n.j');
+            $last = \Illuminate\Support\Carbon::parse($dates->last())->format('n.j');
+
+            return $first === $last ? $first : $first . ' - ' . $last;
+        };
     @endphp
+    @if ($useRowTabs)
+        <div class="setlist-row-tabs">
+            @foreach ($setlistsByRow as $rowNum => $rowSetlists)
+                <button type="button" class="setlist-row-tab-btn{{ $loop->first ? ' is-active' : '' }}" data-setlist-row-tab="{{ $rowNum }}">{{ $rowTabLabel($rowNum, $rowSetlists) }}</button>
+            @endforeach
+        </div>
+    @endif
     @foreach ($setlistsByRow as $rowNum => $rowSetlists)
+        @if ($useRowTabs)
+            <div class="setlist-row-panel" data-setlist-row-panel="{{ $rowNum }}" @unless ($loop->first) hidden @endunless>
+        @endif
         @php
             // この行（同時に見比べる列同士）に共通する曲IDを計算
             $commonSongs = null;
@@ -61,7 +92,9 @@
                 }
                 $groups[array_key_last($groups)]['items']->push($setlistModel);
             }
-            $rowHasGroupTitle = !$noGroupTitles && collect($groups)->contains(fn($g) => !empty($g['title']));
+            // 段のタブがあるときは、段のタイトルはタブに出しているので出さない
+            $showGroupTitles = !$noGroupTitles && !$useRowTabs;
+            $rowHasGroupTitle = $showGroupTitles && collect($groups)->contains(fn($g) => !empty($g['title']));
         @endphp
         @if ($rowHasGroupTitle)
             <h4 class="setlist-group-title-sticky"></h4>
@@ -69,10 +102,10 @@
         <div class="setlist-row" data-row-num="{{ $rowNum }}" style="justify-content: safe center;">
             @foreach ($groups as $group)
                 <div class="setlist-group-wrap" data-group-title="{{ $group['title'] }}">
-                    @if ($group['title'] && !$noGroupTitles)
+                    @if ($group['title'] && $showGroupTitles)
                         <h4 class="setlist-group-title">{{ $group['title'] }}</h4>
                     @endif
-                    <div class="setlist-group-columns {{ $group['title'] && $group['items']->count() === 1 ? 'setlist-row-single' : '' }}" style="display: flex; justify-content: safe center;">
+                    <div class="setlist-group-columns {{ $group['title'] && $showGroupTitles && $group['items']->count() === 1 ? 'setlist-row-single' : '' }}" style="display: flex; justify-content: safe center;">
                         @foreach ($group['items'] as $setlistModel)
                             @php
                                 $setlist = is_array($setlistModel->setlist) ? $setlistModel->setlist : [];
@@ -238,5 +271,43 @@
                 </div>
             @endforeach
         </div>
+        @if ($useRowTabs)
+            </div>{{-- setlist-row-panel --}}
+        @endif
     @endforeach
+    @if ($useRowTabs)
+        @once
+        <style>
+        .setlist-row-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: -12px 0 6px; }
+        .setlist-row-tab-btn { padding: 5px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 500; cursor: pointer; border: 1px solid #c3cbf3; background: white; color: #667eea; }
+        .setlist-row-tab-btn.is-active { border-color: #667eea; background: #eef0fd; }
+        .setlist-row-panel[hidden] { display: none !important; }
+        </style>
+        <script>
+        // 段のタブ。開いた段の中身は隠れていた間に測れていないので、開いたあとに測り直す（見出しの高さ・横並びの寄せ）
+        function openSetlistRow(rowNum) {
+            var panel = document.querySelector('.setlist-row-panel[data-setlist-row-panel="' + rowNum + '"]');
+            if (!panel || !panel.hidden) return;
+            document.querySelectorAll('.setlist-row-panel').forEach(function (p) { p.hidden = p !== panel; });
+            document.querySelectorAll('.setlist-row-tab-btn').forEach(function (btn) {
+                btn.classList.toggle('is-active', btn.getAttribute('data-setlist-row-tab') === String(rowNum));
+            });
+            panel.querySelectorAll('.setlist-row').forEach(function (row) {
+                row.style.justifyContent = row.scrollWidth > row.clientWidth ? 'flex-start' : 'safe center';
+                row.dispatchEvent(new Event('scroll'));
+            });
+            document.dispatchEvent(new CustomEvent('live-tab-opened', { detail: 'setlist' }));
+        }
+        // パターン・公演の行へ移るとき（パターンのプルダウン・SCHEDULE の日付・?pattern=）、その段が隠れていれば先に開く
+        function openSetlistRowOf(el) {
+            var panel = el && el.closest ? el.closest('.setlist-row-panel') : null;
+            if (panel) openSetlistRow(panel.getAttribute('data-setlist-row-panel'));
+        }
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('.setlist-row-tab-btn');
+            if (btn) openSetlistRow(btn.getAttribute('data-setlist-row-tab'));
+        });
+        </script>
+        @endonce
+    @endif
 @endif
