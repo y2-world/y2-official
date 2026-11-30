@@ -440,13 +440,59 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     };
 
+    // PC：段の並び（Setlists のパターン・Summary の段）を見た目で中央に寄せる。列の間隔は今までどおり（350px・450px の列）で、
+    // いちばん右の列だけを、その段でいちばん長い曲名の幅にする（決まった幅のままだと右の列の右側が空いて、全体が左に寄って見えるため）。
+    // スマホは今までどおり。隠れている段は開いたときに測る
+    function fitColumnWidths() {
+        var isPc = window.matchMedia('(min-width: 768px)').matches;
+        document.querySelectorAll('.setlist-row').forEach(function (row) {
+            if (row.closest('.is-single-pattern')) return;
+            var cols = Array.prototype.filter.call(row.querySelectorAll('.setlist-pattern-wrap, .setlist-summary-wrap'), function (col) {
+                return col.closest('.setlist-row') === row;
+            });
+            if (!cols.length) return;
+            if (!isPc) {
+                cols.forEach(function (col) {
+                    col.style.width = ''; col.style.minWidth = '';
+                    var list = col.querySelector('ol.live-column');
+                    if (list) list.style.minWidth = '';
+                });
+                return;
+            }
+            if (row.offsetParent === null) return;
+            cols.forEach(function (col) { col.style.minWidth = '0'; col.style.width = 'max-content'; });
+            // Setlists のパターンは曲目（ol）の幅で測る（公演日の見出しは、その幅の中でたたむ）。Summary は段のタイトルも含めた列の幅
+            var maxWidth = 0;
+            cols.forEach(function (col) {
+                var list = col.classList.contains('setlist-pattern-wrap') ? col.querySelector('ol.live-column') : null;
+                // 曲目の欄にも最小幅（350px）があるので、PC では外す
+                if (list) { list.style.minWidth = '0'; list.style.width = 'max-content'; }
+                maxWidth = Math.max(maxWidth, (list || col).getBoundingClientRect().width);
+                if (list) list.style.width = '';
+            });
+            cols.forEach(function (col, i) {
+                var isLast = i === cols.length - 1;
+                var list = col.querySelector('ol.live-column');
+                col.style.minWidth = isLast ? '0' : '';
+                col.style.width = isLast ? Math.ceil(maxWidth) + 'px' : '';
+                if (list) list.style.minWidth = isLast ? '0' : '';
+            });
+            row.style.justifyContent = row.scrollWidth > row.clientWidth ? 'flex-start' : 'safe center';
+        });
+    }
+
     updateSongFeaturingWrap();
+    fitColumnWidths();
     updatePatternSubtitleAccordions();
+    // タブ（Setlists / Summary・段のタブ）を開いたら測り直す（見出しの高さをそろえる処理より先に）
+    document.addEventListener('live-tab-opened', fitColumnWidths);
+    onWidthResize(fitColumnWidths);
     onWidthResize(updateSongFeaturingWrap);
     onWidthResize(updatePatternSubtitleAccordions);
     if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(function () {
             updateSongFeaturingWrap();
+            fitColumnWidths();
             updatePatternSubtitleAccordions();
         });
     }
