@@ -246,7 +246,6 @@ class AttendanceController extends Controller
         // Yuki 本人のアカウントは、Yuki's Setlists の公演（まだ登録していない日）からも選べる
         $user = Auth::guard('external')->user();
         $yukiCandidates = $user?->is_yuki ? \App\Support\YukiSetlistCandidates::for($user) : null;
-
         return view('mypage.attendances.create', compact('officialArtists', 'myArtists', 'yukiCandidates'));
     }
 
@@ -841,6 +840,15 @@ class AttendanceController extends Controller
                 ->with('success', 'セットリストを追加しました。');
         }
 
+        // 同じ公演（同じツアーの同じ日）の参加予定がすでにあれば、新しく作らずにその記録にセットリストを付ける（同じ公演を2つ登録しない）
+        $planned = ExternalUserAttendance::where('external_user_id', $userId)->whereDate('attended_date', $data['attended_date'])
+            ->where($kind === 'official' ? 'db_concert_id' : 'user_concert_id', $tour->id)->orderBy('id')->first();
+        if ($planned) {
+            $planned->update($data + ['db_concert_id' => null, 'user_concert_id' => null]);
+            return redirect()->route('mypage.attendances.show', $planned)
+                ->with('success', '参加予定の記録にセットリストを追加しました。');
+        }
+
         $attendance = Auth::guard('external')->user()->attendances()->create($data);
 
         return redirect()->route('mypage.attendances.show', $attendance)
@@ -860,6 +868,12 @@ class AttendanceController extends Controller
         $defaultAttendedDate = !$tour->date2 ? $tour->date1 : null;
         // 候補は今日以降の公演だけ
         $scheduleOptions = array_values(array_filter($tour->parseScheduleEntries(), fn ($option) => $option['date'] >= now()->toDateString()));
+        // 参加日を決めて開いたとき（Yuki's Setlists のこれからの公演から選んだとき ?date=&venue=）は、その日付・会場のまま登録する（form と同じ）
+        $wantedDate = (string) request('date', '');
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $wantedDate)) {
+            $onDate = array_values(array_filter($scheduleOptions, fn ($option) => substr((string) $option['date'], 0, 10) === $wantedDate));
+            $scheduleOptions = $onDate ?: [['date' => $wantedDate, 'venue' => trim((string) request('venue', ''))]];
+        }
         $selectedDailySongs = [];
         $attachTarget = null;
 
@@ -885,6 +899,14 @@ class AttendanceController extends Controller
             'attended_date.unique' => 'この公演はすでに参加予定に登録されています。',
         ]);
 
+        // 同じ公演（同じツアーの同じ日）を、パターンを選んですでに登録していても止める
+        $validator->after(function ($validator) use ($request, $userId, $kind, $tour) {
+            if (!$validator->errors()->has('attended_date') && $request->filled('attended_date')
+                && $this->sameShow((int) $userId, $kind, (int) $tour->id, (string) $request->input('attended_date'), null)) {
+                $validator->errors()->add('attended_date', 'この公演はすでに登録されています。');
+            }
+        });
+
         if ($validator->fails()) {
             return redirect()->route('mypage.attendances.planned', $tourId)->withErrors($validator)->withInput();
         }
@@ -906,6 +928,26 @@ class AttendanceController extends Controller
         $tourRef = ($attendance->is_official ? 'official-' : 'user-') . ($attendance->db_concert_id ?: $attendance->user_concert_id);
 
         return redirect()->route('mypage.attendances.setlists', $tourRef);
+    }
+
+    // 同じ公演（同じツアーの同じ日）の、その人の記録。参加予定（パターンなし）と、パターンを選んだ記録の両方を見る。
+    // 同じ日に昼・夜など別のパターンの公演に行くことはあるので、パターンを選んだ記録どうしは、同じパターンのときだけ同じ公演とみなす
+    // （$setlistId：これから登録するパターン。参加予定なら null）。$exceptId の記録は除く（参加日の変更）
+    private function sameShow(int $userId, string $kind, int $tourId, string $date, ?int $setlistId, ?int $exceptId = null): ?ExternalUserAttendance
+    {
+        $official = $kind === 'official';
+
+        return ExternalUserAttendance::where('external_user_id', $userId)
+            ->whereDate('attended_date', $date)
+            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+            ->where(fn ($q) => $q
+                // 同じツアーの参加予定
+                ->where($official ? 'db_concert_id' : 'user_concert_id', $tourId)
+                // 同じツアーのパターンを選んだ記録（これから登録するのが参加予定なら全部、パターンなら同じパターンだけ）
+                ->orWhereHas($official ? 'dbSetlist' : 'userSetlist', fn ($s) => $s->where($official ? 'tour_id' : 'user_concert_id', $tourId)
+                    ->when($setlistId, fn ($s2) => $s2->where('id', $setlistId))))
+            ->orderBy('id')
+            ->first();
     }
 
     // セットリストを付けている途中の参加予定の記録（本人のもので、選んでいるツアーと同じときだけ）
@@ -1061,6 +1103,20 @@ class AttendanceController extends Controller
         ], [
             'attended_date.unique' => 'この公演はすでに登録されています。',
         ]);
+        // 参加日を変えて、同じ公演（同じツアーの同じ日）のほかの記録と重なるときも止める（参加予定とパターンを選んだ記録のあいだも）
+        $validator->after(function ($validator) use ($request, $attendance) {
+            if ($validator->errors()->has('attended_date') || !$request->filled('attended_date')) {
+                return;
+            }
+            $kind = $attendance->is_official ? 'official' : 'user';
+            $tourId = $attendance->is_planned
+                ? ($attendance->db_concert_id ?: $attendance->user_concert_id)
+                : ($attendance->is_official ? $attendance->dbSetlist?->tour_id : $attendance->userSetlist?->user_concert_id);
+            $setlistId = $attendance->is_planned ? null : ($attendance->db_setlist_id ?: $attendance->user_setlist_id);
+            if ($tourId && $this->sameShow((int) $attendance->external_user_id, $kind, (int) $tourId, (string) $request->input('attended_date'), $setlistId, $attendance->id)) {
+                $validator->errors()->add('attended_date', 'この公演はすでに登録されています。');
+            }
+        });
 
         if ($validator->fails()) {
             return back()->withErrors($validator)->withInput();

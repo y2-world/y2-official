@@ -20,6 +20,7 @@ class YukiSetlistCandidates
      * @return array{matched: array<int, array>, unmatched: array<int, array>}
      *   matched：['date', 'title', 'artist', 'venue', 'tour' => DbConcert, 'patterns' => [['pattern' => DbSetlist, 'daily' => [_uuid, ...]], ...]]
      *   unmatched：['date', 'title', 'artist']（Database のライブ・パターンが見つからない公演）
+     *   planned：['date', 'title', 'artist', 'venue', 'tour' => DbConcert]（これからの公演。参加予定として登録する。日付の近い順）
      */
     public static function for(ExternalUser $yuki): array
     {
@@ -56,7 +57,28 @@ class YukiSetlistCandidates
             }
         }
 
-        return compact('matched', 'unmatched');
+        // これからの公演（Yuki's Setlists に日付・会場を入れてあるもの）は、参加予定として選べるようにする。ライブの決め方は上と同じ
+        $planned = [];
+        foreach (SlSetlist::where('date', '>', now()->toDateString())->orderBy('date')->orderBy('id')->get() as $setlist) {
+            $date = substr((string) $setlist->date, 0, 10);
+            if (isset($registeredDates[$date])) {
+                continue;
+            }
+            foreach (array_keys(static::stages($setlist)) ?: array_filter([(int) $setlist->artist_id]) as $artistId) {
+                $tour = ($setlist->db_concert_id && !$setlist->fes ? DbConcert::find($setlist->db_concert_id) : null)
+                    ?? DbConcert::where('artist_id', $artistId)->whereDate('date1', '<=', $date)
+                        ->where(fn ($q) => $q->whereDate('date2', '>=', $date)->orWhere(fn ($q2) => $q2->whereNull('date2')->whereDate('date1', $date)))
+                        ->orderByDesc('date1')->first();
+                if (!$tour) {
+                    continue;
+                }
+                $scheduled = collect($tour->parseScheduleEntries())->firstWhere('date', $date);
+                $planned[] = ['date' => $date, 'title' => $setlist->title, 'artist' => $artists[$artistId] ?? '', 'tour' => $tour,
+                    'venue' => trim((string) ($scheduled['venue'] ?? '')) ?: trim((string) $setlist->venue)];
+            }
+        }
+
+        return compact('matched', 'unmatched', 'planned');
     }
 
     // その公演の出演アーティストと、その曲（[アーティストの id => 曲目]）。フェスはステージごと

@@ -10,7 +10,7 @@
             ]])
             <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">セットリスト登録</p>
             {{-- Yuki 本人のアカウントは Yuki's Setlists の公演から選ぶので「セットリストを選択」 --}}
-            <h1 class="database-title" style="text-align: center;">{{ !empty($yukiCandidates['matched']) ? 'セットリストを選択' : 'アーティストを選択' }}</h1>
+            <h1 class="database-title" style="text-align: center;">{{ !empty($yukiCandidates['matched']) || !empty($yukiCandidates['planned']) ? 'セットリストを選択' : 'アーティストを選択' }}</h1>
         </div>
     </div>
 
@@ -29,10 +29,21 @@
 
                 {{-- Yuki 本人のアカウントだけ：Yuki's Setlists の公演（まだ登録していない日）から選ぶ。選ぶと、パターン・参加日・日替わりの曲を入れた状態で
                      参加日・会場の入力画面へ（パターンが2つ以上ある公演は、パターンごとに出す） --}}
-                @if (!empty($yukiCandidates['matched']))
+                @if (!empty($yukiCandidates['matched']) || !empty($yukiCandidates['planned']))
                     {{-- 一覧はツアーを選ぶ画面と同じ形（1行ずつ縦に並べる）。1行目はアーティスト、2行目はツアータイトル、3行目は会場と日付 --}}
                     <div data-hide-while-adding style="margin-bottom: 40px;">
                         <div class="select-card-list">
+                            {{-- これからの公演（Yuki's Setlists に日付・会場があるもの）は、いちばん上に。押すと、その日付・会場の参加予定の登録へ --}}
+                            @foreach ($yukiCandidates['planned'] ?? [] as $candidate)
+                                <a href="{{ route('mypage.attendances.planned', ['tourId' => 'official-' . $candidate['tour']->id, 'date' => $candidate['date'], 'venue' => $candidate['venue']]) }}" class="select-card">
+                                    <span class="select-card-body">
+                                        <span class="select-card-meta">{{ $candidate['artist'] }}・参加予定</span>
+                                        <span class="select-card-title">{{ $candidate['tour']->title }}</span>
+                                        <span class="select-card-meta">{{ $candidate['venue'] }}・{{ \Illuminate\Support\Carbon::parse($candidate['date'])->format('Y.m.d') }}</span>
+                                    </span>
+                                    <i class="fa-solid fa-chevron-right select-card-arrow"></i>
+                                </a>
+                            @endforeach
                             @foreach ($yukiCandidates['matched'] as $candidate)
                                 @foreach ($candidate['patterns'] as $choice)
                                     <a href="{{ route('mypage.attendances.form', ['setlistId' => 'official-' . $choice['pattern']->id, 'date' => $candidate['date'], 'venue' => $candidate['venue'], 'selected_daily_songs' => $choice['daily']]) }}" class="select-card">
