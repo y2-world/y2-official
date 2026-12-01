@@ -4,7 +4,7 @@
                   'keepTab' => true なら、その Previous/Next のリンクにもこのタブの ?tab= を付ける（同じ Previous/Next を使うタブどうしで、移った先も同じタブで開くため）,
                   'filters' => false なら表記・DOUBLE ENCORE の絞り込み（.song-list-filters）を隠す], ...]
      $openTab：開いているタブの key。中身・#・Previous/Next の最初の表示は、ページの側で開いているタブに合わせておく --}}
-<div class="song-performance-tabs" data-song-tabs='@json($songTabs)' style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px;">
+<div class="song-performance-tabs song-tabs-bar" data-song-tabs='@json($songTabs)' style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px;">
     @foreach ($songTabs as $tab)
         <button type="button" class="song-performance-tab-btn @if($openTab === $tab['key']) is-active @endif" data-tab-key="{{ $tab['key'] }}" data-tab-target="{{ $tab['target'] }}"
             style="padding: 8px 16px; border-radius: 20px; font-weight: 500; cursor: pointer; {{ $openTab === $tab['key'] ? 'border: none; background: #667eea; color: white;' : 'border: 1px solid #667eea; background: white; color: #667eea;' }}">
@@ -13,6 +13,25 @@
     @endforeach
 </div>
 @once
+<style>
+/* スマホでは、タブを1行に収める（文字と余白を小さくし、折り返さない。名前が長くて入りきらないときだけ横にスクロール） */
+@media (max-width: 768px) {
+    .song-tabs-bar {
+        flex-wrap: nowrap !important;
+        gap: 6px !important;
+        justify-content: safe center;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .song-tabs-bar::-webkit-scrollbar { display: none; }
+    .song-tabs-bar .song-performance-tab-btn {
+        flex: 0 0 auto;
+        padding: 6px 10px !important;
+        font-size: 0.72rem;
+        white-space: nowrap;
+    }
+}
+</style>
 <script>
 document.addEventListener('click', function (e) {
     var btn = e.target.closest('.song-performance-tab-btn');

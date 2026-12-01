@@ -1061,6 +1061,24 @@ class AttendanceController extends Controller
             }
         }
 
+        // 同じ公演（同じツアーの同じ日）に参加した・参加予定のほかの人の記録（見出しの下に名前を並べ、その人の記録へリンクする）
+        $sameShowAttendances = collect();
+        $showTourId = $attendance->is_planned
+            ? ($attendance->db_concert_id ?: $attendance->user_concert_id)
+            : ($isOfficial ? $attendance->dbSetlist?->tour_id : $attendance->userSetlist?->user_concert_id);
+        if ($showTourId && $attendance->attended_date) {
+            $sameShowAttendances = ExternalUserAttendance::with('externalUser')
+                ->where('external_user_id', '!=', $attendance->external_user_id)
+                ->whereDate('attended_date', $attendance->attended_date)
+                ->where(fn ($q) => $isOfficial
+                    ? $q->where('db_concert_id', $showTourId)->orWhereHas('dbSetlist', fn ($s) => $s->where('tour_id', $showTourId))
+                    : $q->where('user_concert_id', $showTourId)->orWhereHas('userSetlist', fn ($s) => $s->where('user_concert_id', $showTourId)))
+                ->orderBy('id')
+                ->get()
+                ->unique('external_user_id')
+                ->values();
+        }
+
         // ほかの人の参加記録を見ているときは、曲・アーティストのリンクもその人（投稿者）の記録で開く（?user= / ?user_id=）
         $posterParam = $isOwner ? [] : ['user' => $attendance->external_user_id];
         if (!$isOwner) {
@@ -1069,7 +1087,7 @@ class AttendanceController extends Controller
                 : fn ($id) => route('mypage.user_songs.show', ['id' => $id, 'tab' => 'mine'] + $posterParam);
         }
 
-        return view('mypage.attendances.show', compact('attendance', 'tourSetlists', 'tour', 'artist', 'isOfficial', 'songs', 'previous', 'next', 'isOwner', 'backUrl', 'isFromTimeline', 'liveStats', 'liveStatsSongUrl', 'liveStatsTourUrl', 'posterParam'));
+        return view('mypage.attendances.show', compact('attendance', 'tourSetlists', 'tour', 'artist', 'isOfficial', 'songs', 'previous', 'next', 'isOwner', 'backUrl', 'isFromTimeline', 'liveStats', 'liveStatsSongUrl', 'liveStatsTourUrl', 'posterParam', 'sameShowAttendances'));
     }
 
     public function edit(ExternalUserAttendance $attendance)
@@ -1078,7 +1096,20 @@ class AttendanceController extends Controller
 
         $attendance->load(['dbSetlist.tour.artist', 'userSetlist.concert.artist']);
 
-        return view('mypage.attendances.edit', compact('attendance'));
+        // 参加日・会場は、登録のときと同じく公演日のプルダウンから選び直す（パターンの公演日。参加予定はツアーのスケジュール）。
+        // スケジュールが無いときは今までどおり手入力。今の参加日・会場がプルダウンに無ければ、いちばん上に足しておく
+        $tour = $attendance->attendedTour;
+        $setlist = $attendance->attendedSetlist;
+        $scheduleOptions = [];
+        if ($tour) {
+            $scheduleOptions = $setlist ? $this->patternScheduleOptions($tour, $setlist) : $tour->parseScheduleEntries();
+        }
+        $current = $attendance->attended_date?->format('Y-m-d');
+        if ($scheduleOptions && $current && !collect($scheduleOptions)->contains(fn ($option) => substr((string) $option['date'], 0, 10) === $current && trim((string) $option['venue']) === trim((string) $attendance->venue))) {
+            array_unshift($scheduleOptions, ['date' => $current, 'venue' => (string) $attendance->venue]);
+        }
+
+        return view('mypage.attendances.edit', compact('attendance', 'scheduleOptions'));
     }
 
     public function update(Request $request, ExternalUserAttendance $attendance)

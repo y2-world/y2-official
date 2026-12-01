@@ -168,6 +168,20 @@ class PatternTitle
         return trim(implode(' ', $dates) . ' ' . $title);
     }
 
+    // 最初と最後の公演日だけ（「6.13-12.3」。1公演なら「6.13」）と、タイトル（あれば）の行。
+    // 参加日・会場の入力画面の見出しだけで使う（すぐ下で公演日を選ぶので、全部は並べない。2026-12-01 ユーザー）
+    public static function rangeLines($pattern): array
+    {
+        $keys = (array) ($pattern?->schedule_dates ?? []);
+        $entries = $keys === [] ? [] : static::entries($keys, static::schedule($pattern));
+        $dates = array_values(array_unique(array_map(fn ($entry) => substr((string) $entry['date'], 0, 10), $entries)));
+        sort($dates);
+        $range = $dates ? Carbon::parse($dates[0])->format('n.j') . (count($dates) > 1 ? '-' . Carbon::parse(end($dates))->format('n.j') : '') : '';
+        $title = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $pattern?->subtitle)));
+
+        return array_values(array_filter([$range, $title], fn ($line) => $line !== ''));
+    }
+
     // プルダウン（改行できない）用の1行。最初の公演（会場名はフル）と「他 N 公演」、タイトルがあればそのうしろ
     public static function oneLine($pattern): string
     {

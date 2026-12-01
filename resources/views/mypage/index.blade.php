@@ -349,7 +349,7 @@
                     </div>
 
                     <div class="stats-tab-panel" data-stats-panel="stamps" style="display: none;">
-                    @if ($artistSongStats->isNotEmpty())
+                    {{-- 参加記録が無くても、ほかのタブと同じく見出しと「まだ参加したライブが記録されていません。」を出す --}}
                         <!-- Live Stamp Book Section -->
                         <div class="stats-section visible">
                             <div class="section-title-wrapper">
@@ -364,6 +364,9 @@
                                     }
                                 }
                             </style>
+                            @if ($stampBookArtists->isEmpty())
+                                <p style="margin: 0;">まだ参加したライブが記録されていません。</p>
+                            @endif
                             <div class="stamp-book-link-wrapper" style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-start;">
                                 @foreach ($stampBookArtists as $artistStat)
                                     <a href="{{ $stampsUrl($artistStat['id']) }}" class="stamp-book-link">
@@ -372,9 +375,7 @@
                                 @endforeach
                             </div>
                         </div>
-                    @endif
 
-                    @if ($artistSongStats->isNotEmpty())
                         <!-- Unique Songs by Artist Section -->
                         <div class="stats-section visible">
                             <h2 class="section-title">
@@ -391,7 +392,7 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach ($artistSongStats as $index => $artistStat)
+                                        @forelse ($artistSongStats as $index => $artistStat)
                                         @php
                                             $showRank = $index === 0 || $artistSongStats[$index - 1]['percentage'] !== $artistStat['percentage'];
                                             $actualRank = $index + 1;
@@ -418,7 +419,11 @@
                                                 <span class="count-badge">{{ $artistStat['percentage'] }}%</span>
                                             </td>
                                         </tr>
-                                        @endforeach
+                                        @empty
+                                        <tr>
+                                            <td colspan="4">まだ参加したライブが記録されていません。</td>
+                                        </tr>
+                                        @endforelse
                                     </tbody>
                                 </table>
                                 @if (count($artistSongStats) > 10)
@@ -430,7 +435,6 @@
                                 @endif
                             </div>
                         </div>
-                    @endif
                     </div>
 
                 </div>

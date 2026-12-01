@@ -14,9 +14,9 @@
             <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">セットリスト登録</p>
             <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">{{ $tour->artist->name }}</p>
             <h1 class="database-title" style="text-align: center;">{{ $tour->title }}</h1>
-            {{-- パターンの公演日（「5.30 大阪城ホール」）とタイトル --}}
-            @if ($setlist && \App\Support\PatternTitle::text($setlist) !== '')
-                <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">{!! \App\Support\PatternTitle::textHtml($setlist) !!}</p>
+            {{-- パターンの最初と最後の公演日（「6.13-12.3」）とタイトル。公演日はすぐ下で選ぶので、全部は並べない --}}
+            @if ($setlist && \App\Support\PatternTitle::rangeLines($setlist))
+                <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">{!! implode('<br>', array_map('e', \App\Support\PatternTitle::rangeLines($setlist))) !!}</p>
             @endif
             <p class="database-subtitle" style="text-align: center;">{{ !empty($planned) ? '参加予定：参加日・会場を入力' : ($attachTarget ? '参加予定にセットリストを追加' : '参加日・会場を入力') }}</p>
         </div>

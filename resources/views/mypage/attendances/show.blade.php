@@ -2,7 +2,7 @@
 @section('title', 'Yuki Official - ' . ($tour->title ?? 'セットリスト'))
 
 @section('content')
-    <div class="database-hero database-hero--detail has-hero-edit @if ($errors->any()) is-hero-editing @endif">
+    <div class="database-hero database-hero--detail has-hero-edit">
         <div class="container">
             @include('database._breadcrumb', ['breadcrumbs' => [
                 ['label' => 'My Page', 'url' => route('mypage.index')],
@@ -25,7 +25,7 @@
                 $tourLink = $tour ? ($isOfficial ? route('live.show', $tour->id) : route('mypage.user_concerts.show', $tour->id)) : null;
             @endphp
             <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ $tour->title }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a>@else{{ $tour->title ?? '' }}@endif</h1>
-            <p class="database-subtitle" id="attendanceDisplay" style="@if ($errors->any()) display: none; @endif">
+            <p class="database-subtitle" id="attendanceDisplay">
                 @if ($attendance->attended_date)
                     {{ $attendance->attended_date->format('Y.m.d') }}
                 @endif
@@ -33,11 +33,9 @@
                 {{ $attendance->venue }}
             </p>
             @if ($isOwner)
-                {{-- 参加日・会場の編集。アーティストの管理画面と同じく、押すと入力欄を出して「保存」に変わり、もう一度押すと保存する --}}
-                <div class="hero-edit-actions @if ($errors->any()) is-editing @endif">
-                    <a href="#" id="attendanceEditToggle" class="hero-edit-btn" onclick="event.preventDefault(); attendanceEditButtonPressed();">{{ $errors->any() ? '保存' : '編集' }}</a>
-                    {{-- 編集中だけ、「保存」の隣に出す --}}
-                    <a href="#" id="attendanceDeleteButton" class="hero-edit-btn" onclick="event.preventDefault(); if (confirm('この参加記録を削除しますか？')) { document.getElementById('attendanceDeleteForm').submit(); }" @unless ($errors->any()) hidden @endunless>削除</a>
+                {{-- 参加日・会場の編集と削除は、編集の画面（attendances.edit）で --}}
+                <div class="hero-edit-actions">
+                    <a href="{{ route('mypage.attendances.edit', $attendance) }}" class="hero-edit-btn">編集</a>
                 </div>
             @endif
             @unless ($isOwner)
@@ -45,58 +43,37 @@
                     by <a href="{{ route('mypage.users.stats', $attendance->external_user_id) }}" style="color: white; text-decoration: underline;">{{ $attendance->externalUser->name ?: 'ゲスト' }}</a>
                 </p>
             @endunless
-
-            @if ($isOwner)
-                @if ($errors->any())
-                    <div class="alert alert-danger" style="max-width: 400px; margin: 10px auto 0; text-align: center;">
-                        <ul style="margin-bottom: 0; padding-left: 20px; text-align: left;">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-
-                <form method="POST" action="{{ route('mypage.attendances.update', $attendance) }}" id="attendanceEditForm" style="{{ $errors->any() ? 'display: block;' : 'display: none;' }} text-align: center;">
-                    @csrf
-                    @method('PUT')
-                    <div style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;">
-                        <input type="date" name="attended_date" value="{{ old('attended_date', $attendance->attended_date?->format('Y-m-d')) }}" style="border-radius: 6px; border: none; padding: 4px 8px; font-size: 0.85rem;" required>
-                        <input type="text" name="venue" value="{{ old('venue', $attendance->venue) }}" placeholder="会場" style="border-radius: 6px; border: none; padding: 4px 8px; font-size: 0.85rem;" required>
-                    </div>
-                    {{-- 保存せずに閉じる（ツアーの編集フォームと同じ×を、下の真ん中に） --}}
-                    <div style="height: 26px; margin-top: 14px; display: flex; align-items: center; justify-content: center;">
-                        <button type="button" style="background: none; border: none; color: white; cursor: pointer; padding: 0 4px; line-height: 1;" title="閉じる" onclick="toggleAttendanceEdit(false);">
-                            <span class="close-x-thin" style="font-size: 18px;"></span>
-                        </button>
-                    </div>
-                </form>
-
-                <form method="POST" action="{{ route('mypage.attendances.destroy', $attendance) }}" id="attendanceDeleteForm" style="display: none;">
-                    @csrf
-                    @method('DELETE')
-                </form>
-
-                <script>
-                // 編集中はボタンを「保存」にし、閉じたら「編集」に戻す
-                function toggleAttendanceEdit(editing) {
-                    document.getElementById('attendanceDisplay').style.display = editing ? 'none' : '';
-                    document.getElementById('attendanceEditForm').style.display = editing ? 'block' : 'none';
-                    document.getElementById('attendanceEditToggle').textContent = editing ? '保存' : '編集';
-                    document.getElementById('attendanceDeleteButton').hidden = !editing;
-                    document.querySelector('.hero-edit-actions').classList.toggle('is-editing', editing);
-                    document.querySelector('.database-hero').classList.toggle('is-hero-editing', editing);
-                }
-                function attendanceEditButtonPressed() {
-                    const form = document.getElementById('attendanceEditForm');
-                    if (form.style.display === 'block') {
-                        form.requestSubmit();
-                    } else {
-                        toggleAttendanceEdit(true);
-                    }
-                }
-                </script>
+            {{-- 同じ公演（同じツアーの同じ日）に参加した・参加予定のほかの人を、アイコン（プロフィール画像。無ければ名前の頭文字）で並べる。
+                 押すとその人の参加記録へ。名前はアイコンに重ねると出る（title） --}}
+            @if ($sameShowAttendances->isNotEmpty())
+                <div class="same-show-users">
+                    <span class="same-show-users-label">同じ公演に参加</span>
+                    @foreach ($sameShowAttendances as $other)
+                        <a href="{{ route('mypage.attendances.show', $other) }}" class="same-show-user" title="{{ $other->externalUser->name ?: 'ゲスト' }}" aria-label="{{ $other->externalUser->name ?: 'ゲスト' }}">
+                            @if ($other->externalUser->avatar_url)
+                                <img src="{{ $other->externalUser->avatar_url }}" alt="">
+                            @else
+                                {{-- 画像が無い人は、名前の頭文字（名前も無ければ人の印） --}}
+                                @if (filled($other->externalUser->name))
+                                    <span class="same-show-user-initial">{{ mb_strtoupper(mb_substr($other->externalUser->name, 0, 1)) }}</span>
+                                @else
+                                    <i class="fa-solid fa-user"></i>
+                                @endif
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
+                <style>
+                    .same-show-users { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; }
+                    .same-show-users-label { color: rgba(255, 255, 255, 0.85); font-size: 0.75rem; margin-right: 2px; }
+                    .same-show-user { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center;
+                        border: 2px solid rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.15); color: rgba(255, 255, 255, 0.8); font-size: 0.75rem; text-decoration: none; }
+                    .same-show-user img { width: 100%; height: 100%; object-fit: cover; }
+                    .same-show-user-initial { font-size: 0.8rem; font-weight: 600; color: white; line-height: 1; }
+                    .same-show-user:hover { border-color: white; color: white; }
+                </style>
             @endif
+
         </div>
     </div>
 
