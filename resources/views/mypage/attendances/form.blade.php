@@ -6,12 +6,12 @@
         <div class="container">
             @include('database._breadcrumb', ['breadcrumbs' => [
                 ['label' => 'My Page', 'url' => route('mypage.index')],
-                ['label' => 'セットリスト登録', 'url' => route('mypage.attendances.create')],
+                ['label' => '参加記録を追加', 'url' => route('mypage.attendances.create')],
                 ['label' => $tour->artist->name, 'url' => route('mypage.attendances.tours', $kind . '-' . $tour->artist->id)],
                 ['label' => $tour->title, 'url' => route('mypage.attendances.setlists', $kind . '-' . $tour->id)],
                 ['label' => '参加日・会場を入力'],
             ]])
-            <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">セットリスト登録</p>
+            <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">参加記録を追加</p>
             <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">{{ $tour->artist->name }}</p>
             <h1 class="database-title" style="text-align: center;">{{ $tour->title }}</h1>
             {{-- パターンの最初と最後の公演日（「6.13-12.3」）とタイトル。公演日はすぐ下で選ぶので、全部は並べない --}}

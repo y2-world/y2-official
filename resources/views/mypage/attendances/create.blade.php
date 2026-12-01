@@ -1,14 +1,14 @@
 @extends('layouts.app')
-@section('title', 'Yuki Official - セットリスト登録')
+@section('title', 'Yuki Official - 参加記録を追加')
 
 @section('content')
     <div class="database-hero database-hero--detail manage-page">
         <div class="container">
             @include('database._breadcrumb', ['breadcrumbs' => [
                 ['label' => 'My Page', 'url' => route('mypage.index')],
-                ['label' => 'セットリスト登録'],
+                ['label' => '参加記録を追加'],
             ]])
-            <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">セットリスト登録</p>
+            <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">参加記録を追加</p>
             {{-- Yuki 本人のアカウントは Yuki's Setlists の公演から選ぶので「セットリストを選択」 --}}
             <h1 class="database-title" style="text-align: center;">{{ !empty($yukiCandidates['matched']) || !empty($yukiCandidates['planned']) ? 'セットリストを選択' : 'アーティストを選択' }}</h1>
         </div>

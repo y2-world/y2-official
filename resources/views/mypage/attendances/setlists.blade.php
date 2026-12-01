@@ -9,11 +9,11 @@
             @endphp
             @include('database._breadcrumb', ['breadcrumbs' => [
                 ['label' => 'My Page', 'url' => route('mypage.index')],
-                ['label' => 'セットリスト登録', 'url' => route('mypage.attendances.create')],
+                ['label' => '参加記録を追加', 'url' => route('mypage.attendances.create')],
                 ['label' => $tour->artist->name, 'url' => route('mypage.attendances.tours', $artistRef)],
                 ['label' => $tour->title],
             ]])
-            <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">セットリスト登録</p>
+            <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">参加記録を追加</p>
             <h1 class="database-title" style="text-align: center; overflow-wrap: break-word; word-break: break-word;">{{ $tour->title }}</h1>
             <p class="database-subtitle" style="text-align: center;">{{ $attachTarget ? '参加予定にセットリストを追加：パターンを選択' : '参加したセットリストパターンを選択' }}</p>
         </div>

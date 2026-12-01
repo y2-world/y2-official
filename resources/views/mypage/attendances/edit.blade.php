@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', 'Yuki Official - セットリストを編集')
+@section('title', 'Yuki Official - 参加記録を編集')
 
 @section('content')
     <div class="database-hero database-hero--detail">
@@ -7,13 +7,13 @@
             @include('database._breadcrumb', ['breadcrumbs' => [
                 ['label' => 'My Page', 'url' => route('mypage.index')],
                 ['label' => $attendance->attendedTour->title ?? '-', 'url' => route('mypage.attendances.show', $attendance)],
-                ['label' => 'セットリストを編集'],
+                ['label' => '参加記録を編集'],
             ]])
             @php
                 $editSetlist = $attendance->attendedSetlist;
                 $editTour = $attendance->attendedTour;
             @endphp
-            <h1 class="database-title" style="text-align: center;">セットリストを編集</h1>
+            <h1 class="database-title" style="text-align: center;">参加記録を編集</h1>
             <p class="database-subtitle" style="text-align: center;">
                 {{ $editTour->title ?? '-' }}
                 {{-- パターンは、最初と最後の公演日（「6.13-12.3」）とタイトルだけ（参加日・会場の入力画面と同じ） --}}

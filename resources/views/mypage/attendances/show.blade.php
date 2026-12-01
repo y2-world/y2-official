@@ -1,12 +1,12 @@
 @extends('layouts.app')
-@section('title', 'Yuki Official - ' . ($tour->title ?? 'セットリスト'))
+@section('title', 'Yuki Official - ' . ($tour->title ?? '参加記録'))
 
 @section('content')
     <div class="database-hero database-hero--detail has-hero-edit">
         <div class="container">
             @include('database._breadcrumb', ['breadcrumbs' => [
                 ['label' => 'My Page', 'url' => route('mypage.index')],
-                ['label' => $tour->title ?? 'セットリスト'],
+                ['label' => $tour->title ?? '参加記録'],
             ]])
             <p class="database-subtitle" style="">
                 {{-- type=0（ツアー）・1（単発ライブ）以外は複数アーティスト出演のフェス等のため、単独アーティスト名は表示しない --}}

@@ -18,12 +18,12 @@
             @endphp
             @include('database._breadcrumb', ['breadcrumbs' => [
                 ['label' => 'My Page', 'url' => route('mypage.index')],
-                ['label' => 'セットリスト登録', 'url' => route('mypage.attendances.create')],
+                ['label' => '参加記録を追加', 'url' => route('mypage.attendances.create')],
                 ['label' => $artistName, 'url' => route('mypage.attendances.tours', $artistId === 'new' ? ['artistId' => 'new', 'name' => $artistName] : $artistId)],
                 ['label' => $tourTitle, 'url' => route('mypage.attendances.setlist_create', $setlistCreateParams)],
                 ['label' => '参加日・会場を入力'],
             ]])
-            <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">セットリスト登録</p>
+            <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">参加記録を追加</p>
             <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">{{ $artistName }}</p>
             <h1 class="database-title" style="text-align: center;">{{ $tourTitle }}</h1>
             <p class="database-subtitle" style="text-align: center;">参加日・会場を入力</p>
