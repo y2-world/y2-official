@@ -27,7 +27,7 @@
         'Live Debut' => $tourLink($overview['first']),
         'Last Performed' => $overview['count'] > 1 ? $tourLink($overview['last']) : null,
         'Performances' => e($overview['shows']['count']) . '回 <span style="font-size: 0.8em; color: #888;">(' . e($rankText($overview['shows'])) . ')</span>',
-        ($overview['released'] ? 'Since Release' : 'Since Debut') => $overview['own_total'] ? e($overview['own_played'] . ' / ' . $overview['own_total'] . '本') . ' <span style="font-size: 0.8em; color: #888;">(' . e($rankText($overview['own_rank']) . '・' . $percent($overview['own_played'], $overview['own_total'])) . ')</span>' : null,
+        ($overview['since_debut'] ? 'Since Debut' : 'Since Release') => $overview['own_total'] ? e($overview['own_played'] . ' / ' . $overview['own_total'] . '本') . ' <span style="font-size: 0.8em; color: #888;">(' . e($rankText($overview['own_rank']) . '・' . $percent($overview['own_played'], $overview['own_total'])) . ')</span>' : null,
         // 最後に演奏したライブ（の最終日）から今日まで。1年以上あいているときだけ
         'Not Played For' => $overview['since_years'] >= 1 ? e($years($overview['since_years'])) : null,
     ]) : [];
@@ -62,6 +62,29 @@
     </div>
     @endif
 @endforeach
+
+@php $listenGaps = $songListens['gaps'] ?? []; @endphp
+@if (count($listenGaps))
+<div class="stats-section visible">
+    <h2 class="section-title"><i class="fas fa-hand-sparkles"></i> Welcome Back
+    <span class="section-title-desc">前に聴いてから何年ぶりに聴いたか (1年以上)</span></h2>
+    <div class="stats-table-container">
+        <table class="stats-table">
+            <thead><tr><th class="rank-col">Rank</th><th>Tour Title</th><th class="count-col">Years</th></tr></thead>
+            <tbody>
+                @foreach ($listenGaps as $index => $gap)
+                <tr @if ($index >= $shown) data-more="1" style="display: none;" @endif>
+                    <td class="rank-col">{!! $topicRank($listenGaps, $index, 'years') !!}</td>
+                    <td style="font-size: 0.85em; line-height: 1.8;"><div>{!! $showLink($gap['from']) !!}</div><div>→ {!! $showLink($gap['to']) !!}</div></td>
+                    <td class="count-col"><span class="count-badge">{{ $years($gap['years']) }}</span></td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+        @include('stats._show_more', ['count' => count($listenGaps), 'limit' => $shown])
+    </div>
+</div>
+@endif
 
 @if (count($songStats['gaps']))
 <div class="stats-section visible">

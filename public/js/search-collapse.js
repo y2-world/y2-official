@@ -57,6 +57,10 @@
             collapsed = true;
             search.style.display = 'none';
             form.classList.remove('sp');
+            // 開いた検索窓は、PC では右上のときと同じ幅にして真ん中に出す（スマホ用の窓は幅の上限が無く、横いっぱいに広がるため）
+            form.style.maxWidth = search.style.maxWidth || '320px';
+            form.style.marginLeft = 'auto';
+            form.style.marginRight = 'auto';
             button.classList.remove('sp');
             if (created || form.style.display !== 'block') button.style.display = 'flex';
         }
@@ -66,6 +70,7 @@
             search.style.display = '';
             form.classList.add('sp');
             form.style.display = 'none';
+            form.style.maxWidth = form.style.marginLeft = form.style.marginRight = '';
             if (created) {
                 button.style.display = 'none';
             } else {

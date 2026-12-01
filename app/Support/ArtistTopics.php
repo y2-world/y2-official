@@ -381,10 +381,12 @@ class ArtistTopics
         $this->releaseDates ??= $this->releaseDates();
         $released = $this->releaseDates[$songId] ?? null;
 
-        // 発売後（発売日が分からなければ初演から）の、セトリのある自分のライブのうち、その曲を演奏したライブ。順位は演奏した割合で（演奏したことのある曲の中で）
+        // 発売日と初演の早いほう（発売日が分からなければ初演）から後の、セトリのある自分のライブのうち、その曲を演奏したライブ。
+        // 発売前にライブで先に演奏した曲も、その演奏から数える。順位は演奏した割合で（演奏したことのある曲の中で）
         $sinceRelease = function (int $id) {
             $tourIds = $this->sortedTours($id);
-            $from = $this->releaseDates[$id] ?? substr($this->tours[$tourIds[0]]->date1, 0, 10);
+            $debut = substr($this->tours[$tourIds[0]]->date1, 0, 10);
+            $from = min($this->releaseDates[$id] ?? $debut, $debut);
             $since = array_filter($this->ownTourIds, fn ($tourId) => substr($this->tours[$tourId]->date1, 0, 10) >= $from && !empty($this->setlistsByTour[$tourId]));
             $played = count(array_filter($since, fn ($tourId) => isset($this->toursBySong[$id][$tourId])));
             return ['played' => $played, 'total' => count($since), 'rate' => count($since) ? $played / count($since) : 0];
@@ -397,6 +399,8 @@ class ArtistTopics
         $last = end($ids);
         $overview = [
             'released' => $released,
+            // Since Release / Since Debut のどちらから数えたか（発売前に初演した曲・発売日が分からない曲は初演から）
+            'since_debut' => !$released || substr($this->tours[$ids[0]]->date1, 0, 10) < $released,
             'first' => $this->tourInfo($ids[0]),
             'last' => $this->tourInfo($last),
             'count' => count($ids),
@@ -442,7 +446,8 @@ class ArtistTopics
     }
 
     // 曲のページの Analyze の、その人が聴いた記録（$heard はその人のそのアーティストの参加記録）。
-    // count：聴いた公演の数、first / last：初めて・最後に聴いた公演、since_years：最後に聴いてから今日まで。聴いていなければ null
+    // count：聴いた公演の数、first / last：初めて・最後に聴いた公演、since_years：最後に聴いてから今日まで、
+    // gaps：前に聴いた公演から次に聴いた公演まで1年以上あいたところ（長い順。stats の Welcome Back と同じ1年以上）。聴いていなければ null
     public static function songListens(int $songId, array $heard): ?array
     {
         $today = now()->toDateString();
@@ -454,7 +459,16 @@ class ArtistTopics
         $info = fn ($show) => ['date' => $show['date'], 'title' => $show['title'] ?? '', 'url' => $show['url'] ?? null];
         $last = end($shows);
 
-        return ['count' => count($shows), 'first' => $info($shows[0]), 'last' => $info($last), 'since_years' => self::years($last['date'], $today)];
+        $gaps = [];
+        for ($i = 1; $i < count($shows); $i++) {
+            $years = self::years($shows[$i - 1]['date'], $shows[$i]['date']);
+            if ($years >= 1) {
+                $gaps[] = ['years' => $years, 'from' => $info($shows[$i - 1]), 'to' => $info($shows[$i])];
+            }
+        }
+        usort($gaps, fn ($a, $b) => $b['years'] <=> $a['years']);
+
+        return ['count' => count($shows), 'first' => $info($shows[0]), 'last' => $info($last), 'since_years' => self::years($last['date'], $today), 'gaps' => $gaps];
     }
 
     // 参加記録のページの、その公演の stats のうち、その人の参加記録だけで決まるもの（Database に曲が無いアーティストでも出せる）。
