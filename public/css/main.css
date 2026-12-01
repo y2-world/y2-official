@@ -5755,6 +5755,17 @@ a.setlist-card:hover {
     .database-hero.database-hero--detail.has-hero-edit:not(.is-hero-editing) {
         padding-bottom: 44px;
     }
+    /* スマホでは、編集ボタンを下の真ん中に置く */
+    .hero-edit-actions {
+        left: 0;
+        right: 0;
+        justify-content: center;
+    }
+    .hero-edit-btn:not(.hero-edit-actions .hero-edit-btn) {
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+    }
 }
 
 /* 「＋」の追加ボタン。マイページのトップ（セットリストを追加）と同じく、右寄せで文字の右に置く */
