@@ -5243,6 +5243,13 @@ a.setlist-card:hover {
     margin-bottom: 2px;
 }
 
+/* コメントの日時（名前の右に小さく灰色で） */
+.timeline-comment-posted-at {
+    margin-left: 6px;
+    font-size: 0.65rem;
+    color: #999;
+}
+
 .timeline-comment-body {
     display: block;
     color: #333;

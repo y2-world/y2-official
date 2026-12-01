@@ -386,7 +386,12 @@ function initTimelineCard(card) {
                         + '<textarea class="form-control timeline-comment-body-input" maxlength="1000" rows="1" hidden></textarea>'
                         + '<button type="button" class="timeline-comment-edit" data-update-url="' + data.comment.update_url + '" title="編集"><i class="fa-solid fa-pen"></i><span class="timeline-comment-edit-save" hidden>更新</span></button>'
                         + '<button type="button" class="timeline-comment-delete" data-delete-url="' + data.comment.delete_url + '" title="削除"><i class="fa-solid fa-trash"></i></button>';
-                    item.querySelector('.timeline-comment-user').textContent = data.comment.user_name;
+                    item.querySelector('.timeline-comment-user').textContent = data.comment.user_name + ' ';
+                    // 投稿の日時（名前の右に小さく。ページに最初から出ているコメントと同じ）
+                    const postedAt = document.createElement('span');
+                    postedAt.className = 'timeline-comment-posted-at';
+                    postedAt.textContent = data.comment.posted_at;
+                    item.querySelector('.timeline-comment-user').appendChild(postedAt);
                     item.querySelector('.timeline-comment-body').textContent = data.comment.body;
                     item.querySelector('.timeline-comment-body-input').value = data.comment.body;
                     commentsContainer.appendChild(item);

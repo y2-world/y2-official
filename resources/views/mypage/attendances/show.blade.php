@@ -160,7 +160,7 @@
                     <div class="timeline-comments">
                         @forelse ($attendance->comments as $comment)
                             <div class="timeline-comment-item" data-comment-id="{{ $comment->id }}">
-                                <span class="timeline-comment-user">{{ $comment->externalUser->name ?: 'ゲスト' }}</span>
+                                <span class="timeline-comment-user">{{ $comment->externalUser->name ?: 'ゲスト' }} <span class="timeline-comment-posted-at">{{ $comment->created_at->format('Y.m.d H:i') }}</span></span>
                                 <span class="timeline-comment-body">{{ $comment->body }}</span>
                                 <textarea class="form-control timeline-comment-body-input" maxlength="1000" rows="1" hidden>{{ $comment->body }}</textarea>
                                 @if ($comment->external_user_id === Auth::guard('external')->id())
