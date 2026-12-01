@@ -123,7 +123,12 @@ class DbSongController extends Controller
         // 設定）なら「Yuki's Live Attendances」（セットリストサイト全体＝運営者本人の記録）、
         // それ以外の一般ユーザーなら「My Live Attendances」（自分の参加記録）。未ログインの場合は
         // どちらの参加記録も表示する意味が無いため、2つ目のタブ自体を出さずLive Performancesのみにする。
+        // ほかの人のプロフィール（stats）から ?user= で来たときは、その人の参加記録で出す（アーティスト別の stats と同じく、ログインしている人なら誰でも見られる）
         $externalUser = Auth::guard('external')->user();
+        $viewedUser = null;
+        if ($externalUser && $request->query('user') && (int) $request->query('user') !== (int) $externalUser->id) {
+            $externalUser = $viewedUser = \App\Models\ExternalUser::findOrFail((int) $request->query('user'));
+        }
         if (!$externalUser) {
             $secondTab = null;
             $secondTabSetlists = collect();
@@ -132,14 +137,35 @@ class DbSongController extends Controller
             $secondTabSetlists = $songs->performedSlSetlists();
         } else {
             $secondTab = 'mine';
-            $secondTabSetlists = $songs->myAttendedTours($tourSetlists);
+            $secondTabSetlists = $songs->myAttendedTours($tourSetlists, $externalUser);
         }
+        // 2つ目のタブ・聴いた記録の見出しは、その人のユーザー名（「J's Live Attendances」。名前が無ければ My）
+        $ownerName = $secondTab === 'yuki' ? 'Yuki' : (filled($externalUser?->name) ? $externalUser->name : null);
+        $secondTabLabel = $ownerName ? $ownerName . "'s Live Attendances" : 'My Live Attendances';
+        $listensLabel = $ownerName ? $ownerName . "'s Listens" : 'My Listens';
+        // ほかの人の記録を見ているときは、前後の曲のリンクにも ?user= を付けて、同じ人のまま移る
+        $userParam = $viewedUser ? ['user' => $viewedUser->id] : [];
 
         // Databaseを直接見に来た場合はLive Performancesがデフォルト。Timeline経由の
         // リンクや、自分（またはYukiの）参加記録タブを見ていたところからPrevious/Nextで
         // 移動した場合だけ、?tab=mine を引き継いでそちらを維持する（2つ目のタブの種類は
         // mine/yukiどちらもログイン中ユーザーで決まるため、URL上は常にtab=mineで表す）。
         $initialTab = $secondTab && $request->query('tab') === 'mine' ? $secondTab : 'performances';
+
+        // Analyze のタブ：アーティストの stats と同じ決まりで、この曲の演奏の stats（ArtistTopics::songStats）。
+        // ログイン中は、2つ目のタブと同じ人（Yuki は Yuki's Setlists、ほかの人はマイページの参加記録）の聴いた記録も出す
+        $songStats = (new \App\Support\ArtistTopics((int) $songs->artist_id))->songStats((int) $songs->id);
+        $songListens = null;
+        if ($songStats && $secondTab === 'yuki') {
+            $songListens = \App\Support\ArtistTopics::songListens((int) $songs->id, (new StatsController())
+                ->yukiHeard($songs->artist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get())['heard']);
+        } elseif ($songStats && $secondTab === 'mine') {
+            $songListens = \App\Support\ArtistTopics::songListens((int) $songs->id, \App\Support\ArtistTopics::heardFromAttendances(
+                $externalUser->attendances()->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $songs->artist_id))->get()));
+        }
+        if ($songStats && $request->query('tab') === 'analyze') {
+            $initialTab = 'analyze';
+        }
 
         $secondTabSongNumber = null;
         $secondTabPrevious = null;
@@ -242,6 +268,11 @@ class DbSongController extends Controller
         $initialTitle = \App\Support\PerformanceTitles::pick($performanceTitles, $request->query('title'));
 
         return view('db_songs.show', compact(
+            'songStats',
+            'songListens',
+            'secondTabLabel',
+            'listensLabel',
+            'userParam',
             'tourTitles',
             'partialPatterns',
             'secondTabTitles',

@@ -370,7 +370,8 @@ class MyPageStatsController extends Controller
         $topicRecentFirst = $topics->recentFirstListens($heard);
         $topicRecentFirstAll = $topics->recentFirstListens($heard, false);
         // トピックスの曲・ツアーのリンク先はマイページのページ
-        $topicSongUrl = fn ($songId) => route('mypage.user_songs.show', $songId);
+        // ほかの人の stats を見ているときは、その人の参加記録のタブ（?user=）で開く
+        $topicSongUrl = fn ($songId) => route('mypage.user_songs.show', ['id' => $songId] + ($isOwner ? [] : ['tab' => 'mine', 'user' => $this->statsUser->id]));
         $topicTourUrl = fn ($tourId) => route('mypage.user_concerts.show', $tourId);
 
         return view('mypage.stats.artist', compact(
@@ -485,7 +486,7 @@ class MyPageStatsController extends Controller
                 'performed_count' => $performed[$song->id]['performed_count'] ?? 0,
                 'performed_last_title' => $performed[$song->id]['performed_last_title'] ?? '',
                 'performed_most_title' => $performed[$song->id]['performed_most_title'] ?? '',
-                'song_url' => $this->isOwner() ? route('mypage.attendances.index', ['song_id' => 'official-' . $song->id]) : url('/database/songs/' . $song->id),
+                'song_url' => $this->isOwner() ? route('mypage.attendances.index', ['song_id' => 'official-' . $song->id]) : route('songs.show', ['id' => $song->id, 'tab' => 'mine', 'user' => $this->statsUser->id]),
                 'title' => $song->title,
                 // ほかの人との曲のアーティスト表記（スタンプでは曲名のあとに灰色で出す）
                 'credit' => $song->credit,
@@ -558,7 +559,7 @@ class MyPageStatsController extends Controller
                 'performed_count' => $performed[$song->id]['performed_count'] ?? 0,
                 'performed_last_title' => $performed[$song->id]['performed_last_title'] ?? '',
                 'performed_most_title' => $performed[$song->id]['performed_most_title'] ?? '',
-                'song_url' => $this->isOwner() ? route('mypage.attendances.index', ['song_id' => 'user-' . $song->id]) : null,
+                'song_url' => $this->isOwner() ? route('mypage.attendances.index', ['song_id' => 'user-' . $song->id]) : route('mypage.user_songs.show', ['id' => $song->id, 'tab' => 'mine', 'user' => $this->statsUser->id]),
                 'title' => $song->title,
                 'done' => isset($playedUserSongIds[$song->id]),
                 'never_performed' => $everPerformedUserSongIds !== null && !isset($everPerformedUserSongIds[$song->id]),

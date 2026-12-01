@@ -265,15 +265,17 @@ class DbSong extends Model
     // ログイン中の外部ユーザー本人が「参加した」と記録しているものに対応するツアーを、
     // 開催日（tour.date1）降順で返す（未ログイン時は空）。
     // $tourSetlists を渡せば同じ抽出結果を再利用でき、渡さなければ自前で計算する。
-    public function myAttendedTours($tourSetlists = null)
+    // $user：その人の参加記録（渡さなければログイン中の人。ほかの人のプロフィールから来たとき）
+    public function myAttendedTours($tourSetlists = null, $user = null)
     {
-        if (!Auth::guard('external')->check()) {
+        $user ??= Auth::guard('external')->user();
+        if (!$user) {
             return collect();
         }
 
         $matchingSetlistIds = ($tourSetlists ?? $this->performedTourSetlists())->pluck('id');
 
-        return Auth::guard('external')->user()
+        return $user
             ->attendances()
             ->whereIn('db_setlist_id', $matchingSetlistIds)
             ->with('dbSetlist.tour')

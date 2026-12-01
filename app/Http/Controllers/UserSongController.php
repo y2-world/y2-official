@@ -58,10 +58,28 @@ class UserSongController extends Controller
         // このページは認証必須（mypage配下）なので常にログイン中。「Live Performances」
         // （この曲が演奏された全ライブ）と「My Live Attendances」（自分の参加記録）を
         // 常に2タブ構成で出す。
-        $secondTabSetlists = $song->myAttendedTours($tourSetlists);
+        // ほかの人のプロフィール（stats）から ?user= で来たときは、その人の参加記録で出す（Database の曲のページと同じ）
+        $statsUser = Auth::guard('external')->user();
+        $viewedUser = null;
+        if ($request->query('user') && (int) $request->query('user') !== (int) $statsUser->id) {
+            $statsUser = $viewedUser = \App\Models\ExternalUser::findOrFail((int) $request->query('user'));
+        }
+        // 2つ目のタブの見出しは、その人のユーザー名（名前が無ければ My）
+        $secondTabLabel = filled($statsUser->name) ? $statsUser->name . "'s Live Attendances" : 'My Live Attendances';
+        $userParam = $viewedUser ? ['user' => $viewedUser->id] : [];
+        $secondTabSetlists = $song->myAttendedTours($tourSetlists, $statsUser);
 
         // Previous/Nextで選んだタブをキープしたまま移動できるよう、?tab=mine をURLで引き継ぐ
         $secondTab = $request->query('tab') === 'mine' ? 'mine' : 'performances';
+
+        // Analyze のタブ：Database の曲のページと同じ（そのアーティストに登録されたライブで数える）。聴いた記録は2つ目のタブと同じ人
+        $songStats = (new \App\Support\ArtistTopics((int) $song->user_artist_id, true))->songStats((int) $song->id);
+        $songListens = $songStats ? \App\Support\ArtistTopics::songListens((int) $song->id, \App\Support\ArtistTopics::heardFromAttendances(
+            $statsUser->attendances()->with('userSetlist.concert')->whereHas('userSetlist.concert', fn ($q) => $q->where('user_artist_id', $song->user_artist_id))->get(), true)) : null;
+        $listensLabel = filled($statsUser->name) ? $statsUser->name . "'s Listens" : 'My Listens';
+        if ($songStats && $request->query('tab') === 'analyze') {
+            $secondTab = 'analyze';
+        }
 
         // Live Performancesタブ用：アーティスト内のsort_order順位・前後の曲
         $previous = UserSong::where('user_artist_id', $song->user_artist_id)
@@ -77,7 +95,7 @@ class UserSongController extends Controller
             ->count();
 
         // My Live Attendancesタブ用：自分の参加記録内での初めて聴いた順・前後の曲
-        $firstSeenOrder = UserSong::firstSeenOrderFor(Auth::guard('external')->user(), $song->user_artist_id);
+        $firstSeenOrder = UserSong::firstSeenOrderFor($statsUser, $song->user_artist_id);
         $songNumberMine = $firstSeenOrder[$song->id] ?? null;
         $orderedSongIds = array_keys($firstSeenOrder);
         $currentIndex = array_search($song->id, $orderedSongIds, true);
@@ -100,7 +118,7 @@ class UserSongController extends Controller
         // ツアーの全パターンではやっていない曲は、やったパターンの名前をツアー名の下に出す
         $partialPatterns = \App\Support\PartialPatterns::of(collect($tourSetlists));
         $secondTabTitles = [];
-        $myAttendances = Auth::guard('external')->user()->attendances()
+        $myAttendances = $statsUser->attendances()
             ->whereIn('user_setlist_id', $tourSetlists->pluck('id'))->with('userSetlist')->get();
         foreach ($myAttendances as $attendance) {
             $concertId = $attendance->userSetlist->user_concert_id;
@@ -112,7 +130,7 @@ class UserSongController extends Controller
 
         return view('mypage.user_songs.show', compact(
             'song', 'tours', 'previous', 'next', 'songNumber', 'secondTab', 'secondTabSetlists',
-            'songNumberMine', 'previousMine', 'nextMine', 'tourTitles', 'secondTabTitles', 'performanceTitles', 'initialTitle', 'partialPatterns'
+            'songNumberMine', 'previousMine', 'nextMine', 'tourTitles', 'secondTabTitles', 'performanceTitles', 'initialTitle', 'partialPatterns', 'secondTabLabel', 'userParam', 'songStats', 'songListens', 'listensLabel'
         ));
     }
 }

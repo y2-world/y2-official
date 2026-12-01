@@ -11,13 +11,15 @@ use App\Models\DbConcert;
 // 日替わりの候補も、パターンの公演の全部で演奏したことにする（どの日にどちらをやったか分からないため）
 class PatternShows
 {
-    public static function of(iterable $setlists): array
+    // $userArtist = true のときは、マイページで作ったアーティストのパターン（user_setlists / user_concerts）
+    public static function of(iterable $setlists, bool $userArtist = false): array
     {
+        $tourIdOf = fn ($setlist) => $userArtist ? $setlist->user_concert_id : $setlist->tour_id;
         $byTourRow = [];
         foreach ($setlists as $setlist) {
-            $byTourRow[$setlist->tour_id][(int) ($setlist->row ?? 1)][] = $setlist;
+            $byTourRow[$tourIdOf($setlist)][(int) ($setlist->row ?? 1)][] = $setlist;
         }
-        $tours = DbConcert::whereIn('id', array_keys($byTourRow))->get()->keyBy('id');
+        $tours = ($userArtist ? \App\Models\UserConcert::class : DbConcert::class)::whereIn('id', array_keys($byTourRow))->get()->keyBy('id');
 
         $shows = [];
         foreach ($byTourRow as $tourId => $rows) {
@@ -48,7 +50,7 @@ class PatternShows
         // ツアーをまたいで同じ公演日があっても別の公演なので、ツアーを付けて数える
         foreach ($setlists as $setlist) {
             if (isset($shows[$setlist->id])) {
-                $shows[$setlist->id] = array_map(fn ($key) => $setlist->tour_id . '|' . $key, $shows[$setlist->id]);
+                $shows[$setlist->id] = array_map(fn ($key) => $tourIdOf($setlist) . '|' . $key, $shows[$setlist->id]);
             }
         }
 

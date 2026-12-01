@@ -7,6 +7,8 @@
     $setlist = is_array($setlistModel->setlist) ? $setlistModel->setlist : [];
     $encore = is_array($setlistModel->encore) ? $setlistModel->encore : [];
     $isFromTimeline = $isFromTimeline ?? false;
+    // ほかの人の参加記録のときは、曲のリンクをその人（投稿者）の記録で開く（['user' => id]。本人なら空）
+    $posterParam = $posterParam ?? [];
     $selectedDailySongs = $selectedDailySongs ?? [];
 
     // 日替わり候補グループ（直前の通常曲1つ + is_dailyが連続する曲群）に属するitemの
@@ -66,11 +68,11 @@
                     $title = $alternativeTitle ?: ($songModel->title ?? 'Unknown Song');
                     if ($songModel && $isFromTimeline) {
                         $link = $kind === 'official'
-                            ? route('songs.show', array_filter(['id' => $songModel->id, 'tab' => 'mine', 'title' => $alternativeTitle && $alternativeTitle !== $songModel->title ? $alternativeTitle : null]))
-                            : route('mypage.user_songs.show', array_filter(['id' => $songModel->id, 'tab' => 'mine', 'title' => $alternativeTitle && $alternativeTitle !== $songModel->title ? $alternativeTitle : null]));
+                            ? route('songs.show', array_filter(['id' => $songModel->id, 'tab' => 'mine', 'title' => $alternativeTitle && $alternativeTitle !== $songModel->title ? $alternativeTitle : null]) + $posterParam)
+                            : route('mypage.user_songs.show', array_filter(['id' => $songModel->id, 'tab' => 'mine', 'title' => $alternativeTitle && $alternativeTitle !== $songModel->title ? $alternativeTitle : null]) + $posterParam);
                     } elseif ($songModel) {
                         // 別表記で載っている曲は、曲のページもその表記で開く
-                        $link = route('mypage.attendances.index', array_filter(['song_id' => $kind . '-' . $songModel->id, 'title' => $alternativeTitle && $alternativeTitle !== $songModel->title ? $alternativeTitle : null]));
+                        $link = route('mypage.attendances.index', array_filter(['song_id' => $kind . '-' . $songModel->id, 'title' => $alternativeTitle && $alternativeTitle !== $songModel->title ? $alternativeTitle : null, 'user_id' => $posterParam['user'] ?? null]));
                     } else {
                         $link = null;
                     }

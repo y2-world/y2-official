@@ -150,8 +150,26 @@ class AttendanceController extends Controller
                 // Attendancesをデフォルトにする。Live Performancesを見ていたところから
                 // Previous/Nextで移動した場合だけ、?tab=performances を引き継いで維持する。
                 $secondTab = $request->query('tab') === 'performances' ? 'performances' : 'mine';
+
+                // Analyze のタブ：ほかの曲のページと同じ（db_songs._analyze）。聴いた記録は、このページの参加記録（$targetUser）で数える
+                $isUserArtist = $songKind !== 'official';
+                $songArtistId = (int) ($isUserArtist ? $song->user_artist_id : $song->artist_id);
+                $songStats = (new \App\Support\ArtistTopics($songArtistId, $isUserArtist))->songStats((int) $song->id);
+                if ($songStats) {
+                    $songListens = \App\Support\ArtistTopics::songListens((int) $song->id, \App\Support\ArtistTopics::heardFromAttendances(
+                        $isUserArtist
+                            ? $targetUser->attendances()->with('userSetlist.concert')->whereHas('userSetlist.concert', fn ($q) => $q->where('user_artist_id', $songArtistId))->get()
+                            : $targetUser->attendances()->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $songArtistId))->get(),
+                        $isUserArtist));
+                    if ($request->query('tab') === 'analyze') {
+                        $secondTab = 'analyze';
+                    }
+                }
             }
         }
+        $songStats ??= [];
+        $songListens ??= null;
+        $listensLabel = (filled($targetUser->name) ? $targetUser->name . "'s" : 'My') . ' Listens';
 
         if ($song) {
             $query->orderByDesc('attended_date');
@@ -212,7 +230,7 @@ class AttendanceController extends Controller
             'songNumberMine', 'previousSongMine', 'nextSongMine',
             'songNumberPerformances', 'previousSongPerformances', 'nextSongPerformances',
             'filterArtist', 'years', 'year', 'venue', 'targetUser', 'tours', 'secondTab', 'initialTitle',
-            'performanceTitles', 'tourTitles', 'attendanceTitles', 'partialPatterns'
+            'performanceTitles', 'tourTitles', 'attendanceTitles', 'partialPatterns', 'songStats', 'songListens', 'listensLabel'
         ));
     }
 
@@ -1001,7 +1019,15 @@ class AttendanceController extends Controller
             }
         }
 
-        return view('mypage.attendances.show', compact('attendance', 'tourSetlists', 'tour', 'artist', 'isOfficial', 'songs', 'previous', 'next', 'isOwner', 'backUrl', 'isFromTimeline', 'liveStats', 'liveStatsSongUrl', 'liveStatsTourUrl'));
+        // ほかの人の参加記録を見ているときは、曲・アーティストのリンクもその人（投稿者）の記録で開く（?user= / ?user_id=）
+        $posterParam = $isOwner ? [] : ['user' => $attendance->external_user_id];
+        if (!$isOwner) {
+            $liveStatsSongUrl = $isOfficial
+                ? fn ($id) => route('songs.show', ['id' => $id, 'tab' => 'mine'] + $posterParam)
+                : fn ($id) => route('mypage.user_songs.show', ['id' => $id, 'tab' => 'mine'] + $posterParam);
+        }
+
+        return view('mypage.attendances.show', compact('attendance', 'tourSetlists', 'tour', 'artist', 'isOfficial', 'songs', 'previous', 'next', 'isOwner', 'backUrl', 'isFromTimeline', 'liveStats', 'liveStatsSongUrl', 'liveStatsTourUrl', 'posterParam'));
     }
 
     public function edit(ExternalUserAttendance $attendance)

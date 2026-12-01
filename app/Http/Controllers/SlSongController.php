@@ -38,6 +38,17 @@ class SlSongController extends Controller
         // 引き継ぐ。Live Performancesタブが無い曲では常にmine（唯一のタブ）。
         $initialTab = $hasLivePerformancesTab && $request->query('tab') === 'performances' ? 'performances' : 'mine';
 
+        // Analyze のタブ：Database の曲のページと同じ。演奏の stats は Database の曲に結び付いているときだけ、
+        // Yuki's Listens は Yuki's Live Attendances のタブと同じ公演（今日まで）で数える
+        $songStats = $dbSong ? (new \App\Support\ArtistTopics((int) $dbSong->artist_id))->songStats((int) $dbSong->id) : [];
+        $songListens = \App\Support\ArtistTopics::songListens(0, $setlists->filter(fn ($s) => $s->date)->map(fn ($s) => [
+            'date' => substr((string) $s->date, 0, 10), 'title' => $s->title, 'url' => route('setlists.show', $s->id), 'song_ids' => [0],
+        ])->values()->all());
+        $hasAnalyzeTab = $songStats || $songListens;
+        if ($hasAnalyzeTab && $request->query('tab') === 'analyze') {
+            $initialTab = 'analyze';
+        }
+
         // 前後のSetlistSongとアーティストごとのナンバリング（Yuki's Live Attendancesタブ用：聴いた順）
         $heardOrder = SlSong::heardOrderIds((int) $song->artist_id);
         $position = array_search((int) $song->id, $heardOrder, true);
@@ -137,6 +148,9 @@ class SlSongController extends Controller
         $partialPatterns = \App\Support\PartialPatterns::of(collect($performedTourSetlists));
 
         return view('sl_songs.show', compact(
+            'songStats',
+            'songListens',
+            'hasAnalyzeTab',
             'partialPatterns',
             'song',
             'dbSong',

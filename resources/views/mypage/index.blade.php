@@ -12,7 +12,12 @@
     $asProfile = $asProfile ?? false;
     $refId = fn ($ref) => (int) substr((string) $ref, strpos((string) $ref, '-') + 1);
     $isOfficialRef = fn ($ref) => str_starts_with((string) $ref, 'official-');
-    $songUrl = fn ($ref) => $isOwner ? route('mypage.attendances.index', ['song_id' => $ref]) : ($isOfficialRef($ref) ? url('/database/songs/' . $refId($ref)) : null);
+    // マイページで作ったアーティストの曲は、見ている人に見えるアーティスト（公開か、見ている人が作ったもの）ならその曲のページへ
+    $visibleUserArtistIds = $isOwner ? [] : \App\Models\UserArtist::where('visible', 1)->orWhere('external_user_id', (int) \Illuminate\Support\Facades\Auth::guard('external')->id())->pluck('id')->all();
+    // 本人以外が見るときは、その人の参加記録のタブ（?user=）で開く
+    $statsUserParam = ['tab' => 'mine', 'user' => $statsUser->id];
+    $songUrl = fn ($ref, $artistRef = null) => $isOwner ? route('mypage.attendances.index', ['song_id' => $ref]) : ($isOfficialRef($ref) ? route('songs.show', ['id' => $refId($ref)] + $statsUserParam)
+        : ($artistRef && in_array($refId($artistRef), $visibleUserArtistIds, true) ? route('mypage.user_songs.show', ['id' => $refId($ref)] + $statsUserParam) : null));
     // アーティスト名は、公式ならDatabaseのアーティストのトップ、自分で登録したアーティストならそのアーティストのページへ
     //（アーティスト別のstatsへは、タブの Artists から移動する）
     $artistUrl = fn ($ref) => $isOfficialRef($ref) ? route('database.artist', $refId($ref)) : route('mypage.user_artists.show', $refId($ref));
@@ -151,7 +156,7 @@
                                                 @endif
                                             </td>
                                             <td class="song-title">
-                                                {!! $link($songUrl($song['song_id']), $song['title']) !!}
+                                                {!! $link($songUrl($song['song_id'], $song['artist_id'] ?? null), $song['title']) !!}
                                             </td>
                                             <td class="artist-name">
                                                 @if ($song['artist_id'])
@@ -179,7 +184,8 @@
                         </div>
                     </div>
 
-                    @includeWhen(isset($topicHeardRevivals), 'stats._topics_listener', ['showFirstListens' => false, 'topicArtistUrl' => fn ($id) => $artistUrl('official-' . $id)])
+                    @includeWhen(isset($topicHeardRevivals), 'stats._topics_listener', ['showFirstListens' => false, 'topicArtistUrl' => fn ($id) => $artistUrl('official-' . $id)]
+                        + ($isOwner ? [] : ['topicSongUrl' => fn ($id) => route('songs.show', ['id' => $id] + $statsUserParam)]))
                     </div>
 
                     <div class="stats-tab-panel" data-stats-panel="data" style="display: none;">
@@ -532,10 +538,14 @@ document.getElementById('mypageUniqueTourCheckbox')?.addEventListener('change', 
             }
         }
 
-        // 本人以外が見るときは、公式の曲・アーティストだけDatabaseのページへリンクする（上の表と同じ）
+        // 本人以外が見るときは、公式の曲はDatabaseのページ、マイページで作ったアーティストの曲は見えるアーティストならその曲のページへ（上の表と同じ）
         const isOwner = @json($isOwner);
+        const visibleUserArtistIds = @json($visibleUserArtistIds);
         const officialId = ref => String(ref).startsWith('official-') ? String(ref).slice(9) : null;
-        const songHref = isOwner ? '/mypage/attendances?song_id=' + song.song_id : (officialId(song.song_id) ? '/database/songs/' + officialId(song.song_id) : null);
+        const userId = ref => String(ref).startsWith('user-') ? Number(String(ref).slice(5)) : null;
+        const statsUserQuery = '?tab=mine&user=' + @json($statsUser->id);
+        const songHref = isOwner ? '/mypage/attendances?song_id=' + song.song_id : (officialId(song.song_id) ? '/database/songs/' + officialId(song.song_id) + statsUserQuery
+            : (song.artist_id && visibleUserArtistIds.includes(userId(song.artist_id)) ? @json(url('/mypage/songs')) + '/' + userId(song.song_id) + statsUserQuery : null));
         const artistHref = !song.artist_id ? null : (officialId(song.artist_id) ? '/database/artists/' + officialId(song.artist_id) : '/mypage/artists/' + String(song.artist_id).replace('user-', ''));
         const artistCell = artistHref ? '<a href="' + artistHref + '" class="stats-link">' + song.artist_name + '</a>' : song.artist_name;
         const songCell = songHref ? '<a href="' + songHref + '" class="stats-link">' + song.title + '</a>' : song.title;

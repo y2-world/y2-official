@@ -9,7 +9,16 @@
     // 公式の曲はDatabaseの曲ページにする
     $isOwner = $isOwner ?? true;
     $officialSongId = fn ($ref) => str_starts_with((string) $ref, 'official-') ? (int) substr((string) $ref, 9) : null;
-    $songUrl = fn ($ref) => $isOwner ? route('mypage.attendances.index', ['song_id' => $ref]) : ($officialSongId($ref) ? url('/database/songs/' . $officialSongId($ref)) : null);
+    // 本人以外が見るときは、その人の参加記録のタブ（?user=）で開く。マイページで作ったアーティストの曲は、その曲のページへ
+    $statsUserParam = ['tab' => 'mine', 'user' => $statsUser->id];
+    $userSongId = fn ($ref) => str_starts_with((string) $ref, 'user-') ? (int) substr((string) $ref, 5) : null;
+    $songUrl = fn ($ref) => $isOwner ? route('mypage.attendances.index', ['song_id' => $ref])
+        : ($officialSongId($ref) ? route('songs.show', ['id' => $officialSongId($ref)] + $statsUserParam)
+        : ($userSongId($ref) ? route('mypage.user_songs.show', ['id' => $userSongId($ref)] + $statsUserParam) : null));
+    // Database のアーティストのトピックスの曲も、その人の参加記録のタブで開く
+    if (!$isOwner && !isset($topicSongUrl)) {
+        $topicSongUrl = fn ($id) => route('songs.show', ['id' => $id] + $statsUserParam);
+    }
 @endphp
 <div class="stats-wrapper">
     <div class="container">

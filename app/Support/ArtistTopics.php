@@ -366,6 +366,97 @@ class ArtistTopics
             'notPlayedSince' => $notPlayedSince, 'releaseYears' => $summary['releaseYears']];
     }
 
+    // Database の曲のページの Analyze（その曲について、アーティストの stats と同じ決まりで。回数はどれも演奏したライブ（ツアー）の数）。
+    // overview：初演・最後の演奏・演奏した公演の数（PatternShows で数える。stats の公演数のランキングと同じ）・発売後の自分のライブのうち演奏した数（発売日が分からなければ初演から）・最後の演奏から今日まで、
+    // gaps：前の演奏ライブ（の最終日）から次の演奏ライブまで1年以上あいたところ（長い順）、
+    // 公演の数は、アーティストの曲の中での順位も付ける（['count', 'rank', 'of']）
+    public function songStats(int $songId): array
+    {
+        $ids = $this->sortedTours($songId);
+        if (!$ids) {
+            return [];
+        }
+        $today = now()->toDateString();
+        $endOf = fn ($tourId) => substr($this->tours[$tourId]->date2 ?? $this->tours[$tourId]->date1, 0, 10);
+        $this->releaseDates ??= $this->releaseDates();
+        $released = $this->releaseDates[$songId] ?? null;
+
+        // 発売後（発売日が分からなければ初演から）の、セトリのある自分のライブのうち、その曲を演奏したライブ。順位は演奏した割合で（演奏したことのある曲の中で）
+        $sinceRelease = function (int $id) {
+            $tourIds = $this->sortedTours($id);
+            $from = $this->releaseDates[$id] ?? substr($this->tours[$tourIds[0]]->date1, 0, 10);
+            $since = array_filter($this->ownTourIds, fn ($tourId) => substr($this->tours[$tourId]->date1, 0, 10) >= $from && !empty($this->setlistsByTour[$tourId]));
+            $played = count(array_filter($since, fn ($tourId) => isset($this->toursBySong[$id][$tourId])));
+            return ['played' => $played, 'total' => count($since), 'rate' => count($since) ? $played / count($since) : 0];
+        };
+        $rates = [];
+        foreach (array_keys($this->toursBySong) as $id) {
+            $rates[$id] = $sinceRelease($id)['rate'];
+        }
+        $mine = $sinceRelease($songId);
+        $last = end($ids);
+        $overview = [
+            'released' => $released,
+            'first' => $this->tourInfo($ids[0]),
+            'last' => $this->tourInfo($last),
+            'count' => count($ids),
+            'shows' => null,
+            'own_played' => $mine['played'],
+            'own_total' => $mine['total'],
+            'own_rank' => ['rank' => 1 + count(array_filter($rates, fn ($rate) => $rate > $mine['rate'])), 'of' => count($rates)],
+            'since_years' => $endOf($last) < $today ? self::years($endOf($last), $today) : 0,
+        ];
+
+        $gaps = [];
+        for ($i = 1; $i < count($ids); $i++) {
+            $years = self::years($endOf($ids[$i - 1]), substr($this->tours[$ids[$i]]->date1, 0, 10));
+            if ($years >= 1) {
+                $gaps[] = ['years' => $years, 'from' => $this->tourInfo($ids[$i - 1]), 'to' => $this->tourInfo($ids[$i])];
+            }
+        }
+        usort($gaps, fn ($a, $b) => $b['years'] <=> $a['years']);
+
+        // 演奏した公演の数。順位を出すため、アーティストの曲の全部について数える：演奏したパターンの公演を合わせる
+        // （日替わりの候補も、パターンの公演の全部で演奏したことにする。PatternShows と同じ）
+        $patternShows = $this->patternShowsCache ??= PatternShows::of(array_merge([], ...array_values($this->setlistsByTour)), $this->userArtist);
+        $showsBySong = [];
+        foreach ($this->setlistsByTour as $setlists) {
+            foreach ($setlists as $setlist) {
+                foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $item) {
+                    if ($this->isSong($item)) {
+                        foreach ($patternShows[$setlist->id] ?? ['pattern-' . $setlist->id] as $unit) {
+                            $showsBySong[(int) $item['song']][$unit] = true;
+                        }
+                    }
+                }
+            }
+        }
+        // [回数, 順位（同じ回数は同じ順位）, 曲数（1回以上の曲）]
+        $ranked = function (array $counts) use ($songId) {
+            $mine = $counts[$songId] ?? 0;
+            return ['count' => $mine, 'rank' => 1 + count(array_filter($counts, fn ($c) => $c > $mine)), 'of' => count($counts)];
+        };
+        $overview['shows'] = $ranked(array_map('count', $showsBySong));
+
+        return ['overview' => $overview, 'gaps' => $gaps];
+    }
+
+    // 曲のページの Analyze の、その人が聴いた記録（$heard はその人のそのアーティストの参加記録）。
+    // count：聴いた公演の数、first / last：初めて・最後に聴いた公演、since_years：最後に聴いてから今日まで。聴いていなければ null
+    public static function songListens(int $songId, array $heard): ?array
+    {
+        $today = now()->toDateString();
+        $shows = array_values(array_filter($heard, fn ($show) => $show['date'] <= $today && in_array($songId, $show['song_ids'], true)));
+        if (!$shows) {
+            return null;
+        }
+        usort($shows, fn ($a, $b) => strcmp($a['date'], $b['date']));
+        $info = fn ($show) => ['date' => $show['date'], 'title' => $show['title'] ?? '', 'url' => $show['url'] ?? null];
+        $last = end($shows);
+
+        return ['count' => count($shows), 'first' => $info($shows[0]), 'last' => $info($last), 'since_years' => self::years($last['date'], $today)];
+    }
+
     // 参加記録のページの、その公演の stats のうち、その人の参加記録だけで決まるもの（Database に曲が無いアーティストでも出せる）。
     // $show はその公演（$heard の1件と同じ形）、$heard はその人のそのアーティストの参加記録の全部、$songTitles は [曲の id => 曲名]（ここに無い曲は数えない）。
     // $isNew（任意）：[曲の id, 公演日] => 新曲か（「新曲を除く」用。渡さなければ新曲の印を付けない）。
@@ -618,6 +709,7 @@ class ArtistTopics
     }
 
     private ?array $releaseDates = null;
+    private ?array $patternShowsCache = null;
 
     // 曲ごとの発売日：シングル・アルバム（ベスト盤を含む）の収録曲のうち、いちばん早く出た日
     private function releaseDates(): array

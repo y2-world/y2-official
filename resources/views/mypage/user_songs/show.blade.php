@@ -60,22 +60,26 @@
                 }
             }
         </style>
-        {{-- 別表記で演奏されたことがある曲は、公式の楽曲ページと同じく「All / 表記1 / 表記2」で絞り込む --}}
+        {{-- 別表記で演奏されたことがある曲は、公式の楽曲ページと同じく「All / 表記1 / 表記2」で絞り込む（Analyze では隠す） --}}
+        <div class="song-list-filters" @if ($secondTab === 'analyze') style="display: none;" @endif>
         @include('songs._title_filter', ['songTitle' => $song->title])
-        <div class="song-performance-tabs" style="display: flex; gap: 8px; margin-bottom: 15px;">
-            <button type="button" class="song-performance-tab-btn @if($secondTab === 'performances') is-active @endif" data-tab-target="live-performances-panel"
-                style="padding: 8px 16px; border-radius: 20px; font-weight: 500; cursor: pointer; {{ $secondTab === 'performances' ? 'border: none; background: #667eea; color: white;' : 'border: 1px solid #667eea; background: white; color: #667eea;' }}">
-                Live Performances
-            </button>
-            <button type="button" class="song-performance-tab-btn @if($secondTab === 'mine') is-active @endif" data-tab-target="second-tab-panel"
-                style="padding: 8px 16px; border-radius: 20px; font-weight: 500; cursor: pointer; {{ $secondTab === 'mine' ? 'border: none; background: #667eea; color: white;' : 'border: 1px solid #667eea; background: white; color: #667eea;' }}">
-                My Live Attendances
-            </button>
         </div>
+        {{-- タブは Database の曲のページと共通（songs._tabs）。Analyze の #・Previous/Next は Live Performances と同じ --}}
+        @include('songs._tabs', ['openTab' => $secondTab, 'songTabs' => array_values(array_filter([
+            ['key' => 'performances', 'target' => 'live-performances-panel', 'label' => 'Live Performances', 'query' => null, 'number' => 'song-number-performances', 'nav' => 'song-nav-performances', 'keepTab' => true],
+            ['key' => 'mine', 'target' => 'second-tab-panel', 'label' => $secondTabLabel, 'query' => 'mine', 'number' => 'song-number-mine', 'nav' => 'song-nav-mine'],
+            $songStats ? ['key' => 'analyze', 'target' => 'song-analyze-panel', 'label' => 'Analyze', 'query' => 'analyze', 'number' => 'song-number-performances', 'nav' => 'song-nav-performances', 'keepTab' => true, 'filters' => false] : null,
+        ]))])
 
         <div id="live-performances-panel" style="display: {{ $secondTab === 'performances' ? 'block' : 'none' }};">
             @include('songs._performance_tours', ['tourUrl' => fn ($tour) => route('mypage.user_concerts.show', ['id' => $tour->id, 'from' => 'song-' . $song->id])])
         </div>
+
+        @if ($songStats)
+        <div id="song-analyze-panel" style="display: {{ $secondTab === 'analyze' ? 'block' : 'none' }};">
+            @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => $listensLabel, 'analyzeTourUrl' => fn ($id) => route('mypage.user_concerts.show', $id)])
+        </div>
+        @endif
 
         <div id="second-tab-panel" style="display: {{ $secondTab === 'mine' ? 'block' : 'none' }};">
             @if ($secondTabSetlists->isEmpty())
@@ -112,7 +116,7 @@
              My Live Attendances: 初めて聴いた順）。両パターンを用意しJSで出し分ける。 --}}
         <div class="song-nav-performances" style="display: {{ $secondTab === 'mine' ? 'none' : 'flex' }}; justify-content: space-between; margin-top: 40px; padding-bottom: 40px;">
             @if ($previous)
-                <a href="{{ route('mypage.user_songs.show', ['id' => $previous->id, 'tab' => 'performances']) }}" rel="prev"
+                <a href="{{ route('mypage.user_songs.show', ['id' => $previous->id, 'tab' => $secondTab === 'analyze' ? 'analyze' : 'performances'] + $userParam) }}" rel="prev"
                    style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
                     <i class="fa-solid fa-arrow-left" style="margin-right: 8px;"></i>
                     Previous
@@ -121,7 +125,7 @@
                 <div></div>
             @endif
             @if ($next)
-                <a href="{{ route('mypage.user_songs.show', ['id' => $next->id, 'tab' => 'performances']) }}" rel="next"
+                <a href="{{ route('mypage.user_songs.show', ['id' => $next->id, 'tab' => $secondTab === 'analyze' ? 'analyze' : 'performances'] + $userParam) }}" rel="next"
                    style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
                     Next
                     <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
@@ -130,7 +134,7 @@
         </div>
         <div class="song-nav-mine" style="display: {{ $secondTab === 'mine' ? 'flex' : 'none' }}; justify-content: space-between; margin-top: 40px; padding-bottom: 40px;">
             @if ($previousMine)
-                <a href="{{ route('mypage.user_songs.show', ['id' => $previousMine->id, 'tab' => 'mine']) }}" rel="prev"
+                <a href="{{ route('mypage.user_songs.show', ['id' => $previousMine->id, 'tab' => 'mine'] + $userParam) }}" rel="prev"
                    style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
                     <i class="fa-solid fa-arrow-left" style="margin-right: 8px;"></i>
                     Previous
@@ -139,7 +143,7 @@
                 <div></div>
             @endif
             @if ($nextMine)
-                <a href="{{ route('mypage.user_songs.show', ['id' => $nextMine->id, 'tab' => 'mine']) }}" rel="next"
+                <a href="{{ route('mypage.user_songs.show', ['id' => $nextMine->id, 'tab' => 'mine'] + $userParam) }}" rel="next"
                    style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
                     Next
                     <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
@@ -149,52 +153,4 @@
         </div>
         </div>
     </div>
-@endsection
-
-@section('page-script')
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            var buttons = document.querySelectorAll('.song-performance-tab-btn');
-            buttons.forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    buttons.forEach(function (b) {
-                        b.classList.remove('is-active');
-                        b.style.background = 'white';
-                        b.style.color = '#667eea';
-                        b.style.border = '1px solid #667eea';
-                    });
-                    btn.classList.add('is-active');
-                    btn.style.background = '#667eea';
-                    btn.style.color = 'white';
-                    btn.style.border = 'none';
-
-                    document.getElementById('live-performances-panel').style.display = 'none';
-                    document.getElementById('second-tab-panel').style.display = 'none';
-                    document.getElementById(btn.dataset.tabTarget).style.display = 'block';
-
-                    // #（曲番）とPrevious/Nextも選んだタブに応じて意味が変わるため、
-                    // 同じタイミングで表示を切り替える
-                    var isMine = btn.dataset.tabTarget === 'second-tab-panel';
-                    var songNumberPerformances = document.querySelector('.song-number-performances');
-                    var songNumberMine = document.querySelector('.song-number-mine');
-                    if (songNumberPerformances) songNumberPerformances.style.display = isMine ? 'none' : '';
-                    if (songNumberMine) songNumberMine.style.display = isMine ? '' : 'none';
-
-                    var navPerformances = document.querySelector('.song-nav-performances');
-                    var navMine = document.querySelector('.song-nav-mine');
-                    if (navPerformances) navPerformances.style.display = isMine ? 'none' : 'flex';
-                    if (navMine) navMine.style.display = isMine ? 'flex' : 'none';
-
-                    // Previous/Nextで移動した先でも選んだタブをキープできるよう、URLに反映する
-                    var url = new URL(window.location.href);
-                    if (isMine) {
-                        url.searchParams.set('tab', 'mine');
-                    } else {
-                        url.searchParams.delete('tab');
-                    }
-                    history.replaceState(null, '', url);
-                });
-            });
-        });
-    </script>
 @endsection

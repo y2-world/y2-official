@@ -13,7 +13,7 @@
                 @if ($artist && !in_array((int) $tour->type, [2, 3, 4], true))
                     @php
                         // アーティスト名は常に自分の参加記録一覧（フィルタ済み）へのリンクにする。
-                        $artistLink = route('mypage.attendances.index', ['artist_id' => ($isOfficial ? 'official-' : 'user-') . $artist->id]);
+                        $artistLink = route('mypage.attendances.index', ['artist_id' => ($isOfficial ? 'official-' : 'user-') . $artist->id] + (isset($posterParam['user']) ? ['user_id' => $posterParam['user']] : []));
                     @endphp
                     <a href="{{ $artistLink }}" class="header-link">
                         {{ $artist->name }}
@@ -128,7 +128,7 @@
                         'liveCommentCount' => $attendance->comments->count(),
                     ])
                     <div class="setlist" data-live-tab-panel="setlist" style="width: 100%;">
-                        @include('mypage.attendances._setlist_cards', ['setlistModel' => $isOfficial ? $attendance->dbSetlist : $attendance->userSetlist, 'songs' => $songs, 'kind' => $isOfficial ? 'official' : 'user', 'isFromTimeline' => $isFromTimeline, 'selectedDailySongs' => $attendance->selected_daily_songs ?? []])
+                        @include('mypage.attendances._setlist_cards', ['setlistModel' => $isOfficial ? $attendance->dbSetlist : $attendance->userSetlist, 'songs' => $songs, 'kind' => $isOfficial ? 'official' : 'user', 'isFromTimeline' => $isFromTimeline, 'posterParam' => $posterParam, 'selectedDailySongs' => $attendance->selected_daily_songs ?? []])
                     </div>
                     @if ($hasLiveStats)
                         <div data-live-tab-panel="analyze" hidden>
