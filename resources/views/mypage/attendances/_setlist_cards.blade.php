@@ -27,14 +27,15 @@
     }
 @endphp
 
-{{-- アンコールの見出しは、公式データ（DbSetlist）ならツアーのアーティストで決める（福山雅治は ENCORE / DOUBLE ENCORE） --}}
+{{-- アンコールの見出しは、公式データ（DbSetlist）ならツアーのアーティストで決める（福山雅治は ENCORE / DOUBLE ENCORE）。
+     曲の番号は、アンコールも本編から続けて数える --}}
+@php $number = 0; @endphp
 @foreach (\App\Support\EncoreBlocks::sections($setlist, $encore, $setlistModel instanceof \App\Models\DbSetlist ? $setlistModel->tour?->artist_id : null) as $section)
     @continue(empty($section['items']))
     @if ($section['label'])
         <div class="setlist-card-section-label">{{ $section['label'] }}</div>
     @endif
     <div class="setlist-card-grid">
-        @php $number = 0; @endphp
         @foreach ($section['items'] as $data)
             @php
                 $itemUuid = $data['_uuid'] ?? null;
@@ -86,7 +87,7 @@
             @else
                 <div class="setlist-card">
             @endif
-                <span class="setlist-card-number" @if ($isSkipped) style="visibility: hidden;" @endif>{{ $isSkipped ? '' : $number }}</span>
+                <span class="setlist-card-number" @if ($isSkipped) style="visibility: hidden;" @endif>{{ $isSkipped ? '' : sprintf('%02d', $number) }}</span>
                 <span class="setlist-card-title">{{ $title }}</span>
                 @if (!empty($featuring))
                     <span class="setlist-card-meta">{{ $featuringDisplay }}</span>
