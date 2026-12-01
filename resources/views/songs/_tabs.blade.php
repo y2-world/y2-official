@@ -24,10 +24,11 @@
         scrollbar-width: none;
     }
     .song-tabs-bar::-webkit-scrollbar { display: none; }
+    /* 大きさは上の表記の絞り込みのボタン（.song-title-filter-btn）と同じ（文字14px・余白 上下6px 左右14px） */
     .song-tabs-bar .song-performance-tab-btn {
         flex: 0 0 auto;
-        padding: 6px 10px !important;
-        font-size: 0.72rem;
+        padding: 6px 14px !important;
+        font-size: 14px;
         white-space: nowrap;
     }
 }
