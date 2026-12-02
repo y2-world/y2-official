@@ -62,7 +62,7 @@
                                         @if ($comment->externalUser?->avatar_url)
                                             <img src="{{ $comment->externalUser->avatar_url }}" alt="" class="timeline-card-avatar">
                                         @else
-                                            <span class="timeline-card-avatar timeline-card-avatar--placeholder"><i class="fa-solid fa-user"></i></span>
+                                            <span class="timeline-card-avatar timeline-card-avatar--placeholder">@if ($comment->externalUser?->initial){{ $comment->externalUser->initial }}@else<i class="fa-solid fa-user"></i>@endif</span>
                                         @endif{{ $comment->externalUser?->name ?: 'ゲスト' }}</span>
                                     <span class="timeline-comment-card-label"><i class="fa-regular fa-comment"></i> {{ $target->externalUser?->name ?: 'ゲスト' }}さんの投稿にコメント</span>
                                 </div>
@@ -103,12 +103,12 @@
                         <a href="{{ route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'timeline']) }}" class="timeline-card{{ $attendance->is_planned ? ' is-planned' : '' }}" data-attendance-id="{{ $attendance->id }}">
                             <div class="timeline-card-header">
                                 <div class="timeline-card-meta">
-                                    {{-- ユーザー名の左にユーザーの画像（無ければ人のアイコン） --}}
+                                    {{-- ユーザー名の左にユーザーの画像（無ければ名前の頭文字。名前も無ければ人のアイコン） --}}
                                     <span class="timeline-card-user" data-nav-url="{{ route('mypage.users.stats', $attendance->external_user_id) }}">
                                         @if ($attendance->externalUser->avatar_url)
                                             <img src="{{ $attendance->externalUser->avatar_url }}" alt="" class="timeline-card-avatar">
                                         @else
-                                            <span class="timeline-card-avatar timeline-card-avatar--placeholder"><i class="fa-solid fa-user"></i></span>
+                                            <span class="timeline-card-avatar timeline-card-avatar--placeholder">@if ($attendance->externalUser->initial){{ $attendance->externalUser->initial }}@else<i class="fa-solid fa-user"></i>@endif</span>
                                         @endif{{ $attendance->externalUser->name ?: 'ゲスト' }}</span>
                                     @if ($tour?->artist)
                                         <span class="timeline-card-artist" data-nav-url="{{ $artistNavUrl }}">{{ $tour->artist->name }}</span>
@@ -234,6 +234,8 @@
         background: #ede7f6;
         color: #764ba2;
         font-size: 0.65rem;
+        font-weight: 600;
+        line-height: 1;
     }
     .timeline-card-artist {
         display: inline-block;

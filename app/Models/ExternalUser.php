@@ -29,6 +29,14 @@ class ExternalUser extends Authenticatable
         'is_yuki' => 'boolean',
     ];
 
+    // 写真が無いときのアイコンに出す、名前の頭文字（英字は大文字）。名前が無ければ null（人の印を出す）
+    public function getInitialAttribute(): ?string
+    {
+        $name = trim((string) $this->name);
+
+        return $name === '' ? null : mb_strtoupper(mb_substr($name, 0, 1));
+    }
+
     public function attendances()
     {
         return $this->hasMany(ExternalUserAttendance::class);

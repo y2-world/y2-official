@@ -54,8 +54,8 @@
                                 <img src="{{ $other->externalUser->avatar_url }}" alt="">
                             @else
                                 {{-- 画像が無い人は、名前の頭文字（名前も無ければ人の印） --}}
-                                @if (filled($other->externalUser->name))
-                                    <span class="same-show-user-initial">{{ mb_strtoupper(mb_substr($other->externalUser->name, 0, 1)) }}</span>
+                                @if ($other->externalUser->initial)
+                                    <span class="same-show-user-initial">{{ $other->externalUser->initial }}</span>
                                 @else
                                     <i class="fa-solid fa-user"></i>
                                 @endif

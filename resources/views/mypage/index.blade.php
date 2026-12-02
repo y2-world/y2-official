@@ -35,7 +35,7 @@
                             @if ($statsUser->avatar_url)
                                 <img src="{{ $statsUser->avatar_url }}" alt="" class="profile-avatar">
                             @else
-                                <div class="profile-avatar profile-avatar--placeholder"><i class="fa-solid fa-user"></i></div>
+                                <div class="profile-avatar profile-avatar--placeholder">@if ($statsUser->initial)<span class="profile-avatar-initial">{{ $statsUser->initial }}</span>@else<i class="fa-solid fa-user"></i>@endif</div>
                             @endif
                             <h1 class="stats-title" style="margin: 12px 0 0; font-size: 1.8rem;">{{ $statsUser->name ?: 'ゲスト' }}</h1>
                             @if ($statsUser->bio)

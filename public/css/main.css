@@ -5585,6 +5585,13 @@ a.setlist-card:hover {
     font-size: 2.2rem;
 }
 
+/* 写真が無いときの名前の頭文字 */
+.profile-avatar-initial {
+    color: white;
+    font-weight: 600;
+    line-height: 1;
+}
+
 .profile-bio {
     color: rgba(255, 255, 255, 0.85);
     font-size: 0.9rem;
