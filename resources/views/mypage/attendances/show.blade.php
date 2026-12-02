@@ -2,7 +2,8 @@
 @section('title', 'Yuki Official - ' . ($tour->title ?? '参加記録'))
 
 @section('content')
-    <div class="database-hero database-hero--detail has-hero-edit">
+    {{-- 編集ボタンの分の下の余白（has-hero-edit）は、ボタンが出る本人の記録だけ --}}
+    <div class="database-hero database-hero--detail{{ $isOwner ? ' has-hero-edit' : '' }}">
         <div class="container">
             @include('database._breadcrumb', ['breadcrumbs' => [
                 ['label' => 'My Page', 'url' => route('mypage.index')],
@@ -159,6 +160,33 @@
                         <textarea class="form-control timeline-comment-form-input" placeholder="コメント" maxlength="1000" rows="5"></textarea>
                         <button type="submit" class="timeline-comment-form-submit">送信</button>
                     </form>
+
+                    {{-- 同じ公演（同じツアーの同じ日）に参加したほかの人の記録に付いたコメント（読むだけ。古い順）。押すとその記録へ --}}
+                    @php
+                        $sameShowComments = $sameShowAttendances
+                            ->flatMap(fn ($other) => $other->comments->map(fn ($comment) => ['comment' => $comment, 'record' => $other]))
+                            ->sortBy(fn ($row) => $row['comment']->created_at)
+                            ->values();
+                    @endphp
+                    @if ($sameShowComments->isNotEmpty())
+                        <div class="same-show-comments">
+                            <div class="same-show-comments-label">同じ公演に参加したユーザーのコメント</div>
+                            @foreach ($sameShowComments as $row)
+                                <a href="{{ route('mypage.attendances.show', $row['record']) }}" class="timeline-comment-item same-show-comment">
+                                    <span class="timeline-comment-user">{{ $row['comment']->externalUser->name ?: 'ゲスト' }} <span class="timeline-comment-posted-at">{{ $row['comment']->created_at->format('Y.m.d H:i') }}</span></span>
+                                    <span class="timeline-comment-body">{{ $row['comment']->body }}</span>
+                                    <span class="same-show-comment-record">{{ $row['record']->externalUser->name ?: 'ゲスト' }}さんの記録</span>
+                                </a>
+                            @endforeach
+                        </div>
+                        <style>
+                            .same-show-comments { margin-top: 24px; display: flex; flex-direction: column; gap: 8px; }
+                            .same-show-comments-label { color: #999; font-size: 0.75rem; letter-spacing: 1px; }
+                            a.same-show-comment { display: block; text-decoration: none; color: inherit; }
+                            a.same-show-comment:hover { background: #f1eefa; }
+                            .same-show-comment-record { display: block; margin-top: 4px; font-size: 0.65rem; color: #999; text-align: right; }
+                        </style>
+                    @endif
                 </div>
 
                 {{-- 前後リンク --}}

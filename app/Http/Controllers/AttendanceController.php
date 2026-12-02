@@ -1067,7 +1067,7 @@ class AttendanceController extends Controller
             ? ($attendance->db_concert_id ?: $attendance->user_concert_id)
             : ($isOfficial ? $attendance->dbSetlist?->tour_id : $attendance->userSetlist?->user_concert_id);
         if ($showTourId && $attendance->attended_date) {
-            $sameShowAttendances = ExternalUserAttendance::with('externalUser')
+            $sameShowAttendances = ExternalUserAttendance::with(['externalUser', 'comments.externalUser'])
                 ->where('external_user_id', '!=', $attendance->external_user_id)
                 ->whereDate('attended_date', $attendance->attended_date)
                 ->where(fn ($q) => $isOfficial
