@@ -1014,6 +1014,26 @@ class SlSetlistResource extends Resource
         return array_values(array_filter(array_keys($options), fn ($k) => str_starts_with($k, $date . '|')));
     }
 
+    // ツアーのスケジュールを直したとき、結び付いた Yuki's Setlists の会場・備考もスケジュールに合わせる（作ったときに写した会場が残らないように）。
+    // 公演は matchScheduleKey で決める（決まらないセットリストはそのまま）。直した数を返す
+    public static function syncVenuesFromSchedule(DbConcert $concert): int
+    {
+        $options = self::scheduleOptions($concert->id);
+        if (!$options) return 0;
+        $updated = 0;
+        foreach (\App\Models\SlSetlist::where('db_concert_id', $concert->id)->get() as $setlist) {
+            $key = self::matchScheduleKey($options, self::dateOf($setlist->date), $setlist->venue, $setlist->note);
+            if ($key === null) continue;
+            [, $venue, $note] = explode('|', $key, 3) + [2 => ''];
+            $note = $note !== '' ? $note : null;
+            if ($setlist->venue !== $venue || $setlist->note !== $note) {
+                $setlist->update(['venue' => $venue, 'note' => $note]);
+                $updated++;
+            }
+        }
+        return $updated;
+    }
+
     // 今あるセットリストに合う公演。公演日・会場・備考が同じもの → 同じ日が1公演だけならそれ → 同じ日で備考が同じもの → 同じ日で会場が同じものが1つ。
     // 決まらなければ null（同じ日の 1部・2部 で備考が無いときなど）
     private static function matchScheduleKey(array $options, string $date, ?string $venue, ?string $note): ?string

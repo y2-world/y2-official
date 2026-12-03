@@ -367,7 +367,7 @@ class ArtistTopics
     }
 
     // Database の曲のページの Analyze（その曲について、アーティストの stats と同じ決まりで。回数はどれも演奏したライブ（ツアー）の数）。
-    // overview：初演・最後の演奏・演奏した公演の数（PatternShows で数える。stats の公演数のランキングと同じ）・発売後の自分のライブのうち演奏した数（発売日が分からなければ初演から）・最後の演奏から今日まで、
+    // overview：初演・最後の演奏・演奏した公演の数（PatternShows で数える。stats の公演数のランキングと同じ）・演奏したツアー・ライブの数（とその順位）・最後の演奏から今日まで、
     // gaps：前の演奏ライブ（の最終日）から次の演奏ライブまで1年以上あいたところ（長い順）、
     // 公演の数は、アーティストの曲の中での順位も付ける（['count', 'rank', 'of']）
     public function songStats(int $songId): array
@@ -381,33 +381,16 @@ class ArtistTopics
         $this->releaseDates ??= $this->releaseDates();
         $released = $this->releaseDates[$songId] ?? null;
 
-        // 発売日と初演の早いほう（発売日が分からなければ初演）から後の、セトリのある自分のライブのうち、その曲を演奏したライブ。
-        // 発売前にライブで先に演奏した曲も、その演奏から数える。順位は演奏した割合で（演奏したことのある曲の中で）
-        $sinceRelease = function (int $id) {
-            $tourIds = $this->sortedTours($id);
-            $debut = substr($this->tours[$tourIds[0]]->date1, 0, 10);
-            $from = min($this->releaseDates[$id] ?? $debut, $debut);
-            $since = array_filter($this->ownTourIds, fn ($tourId) => substr($this->tours[$tourId]->date1, 0, 10) >= $from && !empty($this->setlistsByTour[$tourId]));
-            $played = count(array_filter($since, fn ($tourId) => isset($this->toursBySong[$id][$tourId])));
-            return ['played' => $played, 'total' => count($since), 'rate' => count($since) ? $played / count($since) : 0];
-        };
-        $rates = [];
-        foreach (array_keys($this->toursBySong) as $id) {
-            $rates[$id] = $sinceRelease($id)['rate'];
-        }
-        $mine = $sinceRelease($songId);
+        // 演奏したツアー・ライブの数の順位（演奏したことのある曲の中で）
+        $tourCounts = array_map('count', $this->toursBySong);
         $last = end($ids);
         $overview = [
             'released' => $released,
-            // Since Release / Since Debut のどちらから数えたか（発売前に初演した曲・発売日が分からない曲は初演から）
-            'since_debut' => !$released || substr($this->tours[$ids[0]]->date1, 0, 10) < $released,
             'first' => $this->tourInfo($ids[0]),
             'last' => $this->tourInfo($last),
             'count' => count($ids),
+            'count_rank' => ['rank' => 1 + count(array_filter($tourCounts, fn ($count) => $count > count($ids))), 'of' => count($tourCounts)],
             'shows' => null,
-            'own_played' => $mine['played'],
-            'own_total' => $mine['total'],
-            'own_rank' => ['rank' => 1 + count(array_filter($rates, fn ($rate) => $rate > $mine['rate'])), 'of' => count($rates)],
             'since_years' => $endOf($last) < $today ? self::years($endOf($last), $today) : 0,
         ];
 

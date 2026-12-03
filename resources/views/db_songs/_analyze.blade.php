@@ -19,7 +19,6 @@
     $tourLink = fn ($tour) => e(substr($tour['date'], 0, 4)) . ' - <a href="' . e($analyzeTourUrl($tour['id'])) . '" class="stats-link">' . e($tour['title']) . '</a>';
     $showLink = fn ($show) => e(date('Y.m.d', strtotime($show['date']))) . ' - ' . ($show['url'] ? '<a href="' . e($show['url']) . '" class="stats-link">' . e($show['title']) . '</a>' : e($show['title']));
     $years = fn ($value) => number_format($value, 1) . '年';
-    $percent = fn ($count, $total) => $total ? round($count / $total * 100) . '%' : '';
     // アーティストの曲の中での順位（多いか少ないかが分かるように）
     $rankText = fn ($ranked) => $ranked['rank'] . '/' . $ranked['of'] . '位';
 
@@ -27,7 +26,7 @@
         'Live Debut' => $tourLink($overview['first']),
         'Last Performed' => $overview['count'] > 1 ? $tourLink($overview['last']) : null,
         'Performances' => e($overview['shows']['count']) . '回 <span style="font-size: 0.8em; color: #888;">(' . e($rankText($overview['shows'])) . ')</span>',
-        ($overview['since_debut'] ? 'Since Debut' : 'Since Release') => $overview['own_total'] ? e($overview['own_played'] . ' / ' . $overview['own_total'] . '本') . ' <span style="font-size: 0.8em; color: #888;">(' . e($rankText($overview['own_rank']) . '・' . $percent($overview['own_played'], $overview['own_total'])) . ')</span>' : null,
+        'Tours / Lives' => e($overview['count']) . '本 <span style="font-size: 0.8em; color: #888;">(' . e($rankText($overview['count_rank'])) . ')</span>',
         // 最後に演奏したライブ（の最終日）から今日まで。1年以上あいているときだけ
         'Not Played For' => $overview['since_years'] >= 1 ? e($years($overview['since_years'])) : null,
     ]) : [];

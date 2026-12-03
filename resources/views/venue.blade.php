@@ -9,7 +9,7 @@
             ]])
             <div class="setlists-header-row">
                 <div style="flex-shrink: 0;">
-                    <h1 class="database-title" style="white-space: nowrap;">{{ $keyword }}</h1>
+                    <h1 class="database-title venue-title">{{ $keyword }}</h1>
                     <p class="database-subtitle" style="margin: 4px 0 0;">
                         @if ($data->isEmpty())
                             この会場のセットリストはありません

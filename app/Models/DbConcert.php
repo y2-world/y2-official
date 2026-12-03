@@ -17,6 +17,13 @@ class DbConcert extends Model
             }
         });
 
+        // スケジュールを直したら、結び付いた Yuki's Setlists の会場・備考も合わせる
+        static::saved(function (self $concert) {
+            if ($concert->wasChanged('schedule') || $concert->wasChanged('date1') || $concert->wasChanged('date2')) {
+                \App\Filament\Resources\SlSetlistResource::syncVenuesFromSchedule($concert);
+            }
+        });
+
         // ツアーを消したら、パターン・Summary の段も消す（パターンを消すと、付いている参加記録も DB の cascade で消える）。
         // db_setlists・db_setlist_rows にはツアーへの外部キーが無く、消さないとパターンと参加記録だけが残って一覧や詳細がエラーになる。
         // Yuki's Setlists（sl_setlists）は Yuki の記録なので消さず、ツアーとの結び付けだけ外す

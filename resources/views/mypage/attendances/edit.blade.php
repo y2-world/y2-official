@@ -45,26 +45,35 @@
                         @php
                             $selectedDate = old('attended_date', $attendance->attended_date?->format('Y-m-d'));
                             $selectedVenue = old('venue', $attendance->venue);
+                            // 今の参加日・会場と同じ公演（無ければ選び直してもらう）
+                            $selectedIndex = collect($scheduleOptions)->search(fn ($option) => substr((string) $option['date'], 0, 10) === $selectedDate && trim((string) $option['venue']) === trim((string) $selectedVenue));
                         @endphp
                         <input type="hidden" id="attended_date" name="attended_date" value="{{ $selectedDate }}">
                         <input type="hidden" id="venue" name="venue" value="{{ $selectedVenue }}">
                         <div class="mb-3">
                             <label for="schedule_select" class="form-label">参加日・会場を選択</label>
                             <select class="form-control" id="schedule_select" required>
+                                <option value="" disabled @selected($selectedIndex === false)>-- 選択してください --</option>
                                 @foreach ($scheduleOptions as $index => $option)
-                                    <option value="{{ $index }}" data-date="{{ $option['date'] }}" data-venue="{{ $option['venue'] }}"
-                                        @selected(substr((string) $option['date'], 0, 10) === $selectedDate && trim((string) $option['venue']) === trim((string) $selectedVenue))>
+                                    <option value="{{ $index }}" data-date="{{ $option['date'] }}" data-venue="{{ $option['venue'] }}" @selected($selectedIndex === $index)>
                                         {{ \Carbon\Carbon::parse($option['date'])->format('Y.m.d') }} {{ $option['venue'] }} {{ \App\Support\PatternTitle::partLabel($option['part'] ?? null) }}
                                     </option>
                                 @endforeach
                             </select>
                         </div>
                         <script>
-                        document.getElementById('schedule_select').addEventListener('change', function (e) {
-                            const selected = e.target.options[e.target.selectedIndex];
-                            document.getElementById('attended_date').value = selected.getAttribute('data-date') || '';
-                            document.getElementById('venue').value = selected.getAttribute('data-venue') || '';
-                        });
+                        // 送る参加日・会場は、いつもプルダウンで選ばれている公演のもの（ページを開いたときも）
+                        (function () {
+                            const select = document.getElementById('schedule_select');
+                            const sync = function () {
+                                const selected = select.options[select.selectedIndex];
+                                if (!selected || selected.value === '') return;
+                                document.getElementById('attended_date').value = selected.getAttribute('data-date') || '';
+                                document.getElementById('venue').value = selected.getAttribute('data-venue') || '';
+                            };
+                            select.addEventListener('change', sync);
+                            sync();
+                        })();
                         </script>
                     @else
                         <div class="mb-3">
