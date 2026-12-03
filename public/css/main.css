@@ -33,7 +33,7 @@ a {
 svg,
 video {
     display: block;
-    vertical-align: 0.5em;
+    vertical-align: middle;
 }
 video {
     max-width: 100%;
@@ -312,7 +312,7 @@ video {
 .footer-wrapper {
     background-color: rgb(53, 52, 52);
     height: 100px;
-    vertical-align: 0.5em;
+    vertical-align: middle;
     color: white;
     padding: 10px;
 }
@@ -2464,7 +2464,7 @@ h5.setlist-subtitle-heading {
 
 .database-year-content .table tbody td {
     padding: 12px 15px;
-    vertical-align: 0.5em;
+    vertical-align: middle;
 }
 
 .database-year-content .table tbody td.td_title {
@@ -2921,7 +2921,7 @@ h5.setlist-subtitle-heading {
     min-width: 70px;
     text-align: right;
     padding-right: 20px !important;
-    vertical-align: 0.5em;
+    vertical-align: middle;
 }
 
 /* Wider column for tables with bar indicators */
@@ -2940,7 +2940,7 @@ h5.setlist-subtitle-heading {
     min-width: 70px;
     text-align: right;
     padding-right: 20px !important;
-    vertical-align: 0.5em;
+    vertical-align: middle;
 }
 
 .rank-badge {
@@ -3009,7 +3009,7 @@ h5.setlist-subtitle-heading {
     font-weight: 400;
     font-size: 0.95rem;
     display: inline-block;
-    vertical-align: 0.5em;
+    vertical-align: middle;
 }
 
 .detail-link-col {
@@ -5715,7 +5715,7 @@ a.setlist-card:hover {
 .stats-table-stacked .stacked-right {
     white-space: nowrap;
     text-align: right;
-    vertical-align: 0.5em;
+    vertical-align: middle;
     font-size: 0.6rem !important;
     color: #718096;
     padding-right: 6px !important;

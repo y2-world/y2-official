@@ -281,7 +281,7 @@
         document.querySelector('#venueMapPanel .stats-table-container').scrollTop = 0;
         var hasCountry = pref.venues.some(function (v) { return v.country; });
         document.getElementById('venueMapCountryHead').style.display = hasCountry ? '' : 'none';
-        rows.innerHTML = pref.venues.length ? '' : '<tr><td colspan="3" style="color: #999; text-align: center;">まだ行っていません</td></tr>';
+        rows.innerHTML = pref.venues.length ? '' : '<tr><td colspan="3" style="color: #999; text-align: center;">まだ訪れていません</td></tr>';
         rows.innerHTML += pref.venues.map(function (v) {
             var country = document.createElement('td');
             country.textContent = v.country || '';
