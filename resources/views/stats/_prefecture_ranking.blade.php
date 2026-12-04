@@ -1,4 +1,5 @@
-{{-- Map のタブ：都道府県ランキング（行ったライブの回数）。$prefectureStats は VenueMap::build の prefectures。都道府県を押すと地図のページでその県を開く --}}
+{{-- Map のタブ：都道府県ランキング（行ったライブの回数）。$prefectureStats は VenueMap::build の prefectures。都道府県を押すと地図のページでその県を開く。
+     最初は10件だけ出し、残りは Show More で --}}
 <div class="stats-section visible">
     <h2 class="section-title">
         <i class="fas fa-map"></i> Prefectures
@@ -16,7 +17,7 @@
                 @php $prefectureRows = array_values($prefectureStats); @endphp
                 @forelse ($prefectureRows as $index => $prefecture)
                     @php $showRank = $index === 0 || $prefectureRows[$index - 1]['count'] !== $prefecture['count']; @endphp
-                    <tr>
+                    <tr @if ($index >= 10) data-more style="display: none;" @endif>
                         <td class="rank-col">
                             @if ($showRank)
                                 @if ($index === 0)
@@ -45,4 +46,5 @@
             </tbody>
         </table>
     </div>
+    @include('stats._show_more', ['count' => count($prefectureRows)])
 </div>

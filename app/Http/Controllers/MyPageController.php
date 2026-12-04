@@ -52,8 +52,8 @@ class MyPageController extends Controller
             'map' => \App\Support\VenueMap::build(static::venueCounts($attendances)),
             'shapes' => \App\Support\VenueMap::shapes(),
             'title' => ($isOwner ? 'My' : $user->name . "'s") . ' Venue Map',
-            // 会場の参加記録の一覧は本人だけが開ける
-            'venueUrl' => $isOwner ? fn ($venue) => route('mypage.attendances.index', ['venue' => $venue]) : null,
+            // 会場はその人の My Setlists の会場の一覧へ（ほかの人なら user_id 付き）
+            'venueUrl' => fn ($venue) => route('mypage.attendances.index', ($isOwner ? [] : ['user_id' => $user->id]) + ['venue' => $venue]),
         ]);
     }
 

@@ -328,7 +328,7 @@
                                                 @endif
                                             </td>
                                             <td class="venue-name">
-                                                {!! $link($isOwner ? route('mypage.attendances.index', ['venue' => $venue->venue]) : null, $venue->venue) !!}
+                                                {!! $link(route('mypage.attendances.index', ($isOwner ? [] : ['user_id' => $statsUser->id]) + ['venue' => $venue->venue]), $venue->venue) !!}
                                             </td>
                                             <td class="count-col">
                                                 <span class="count-badge">{{ $venue->count }}</span>

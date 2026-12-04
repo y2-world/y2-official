@@ -154,7 +154,7 @@
     #venueMapPanel:not([style*="none"]) { display: flex; flex-direction: column; }
     /* カードの見出しは下の紫の線なし */
     .venue-map-panel .section-title { flex: none; margin-bottom: 8px !important; border-bottom: none; padding-bottom: 0; }
-    .venue-map-panel .stats-table-container { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .venue-map-panel .stats-table-container { flex: 1; min-height: 0; margin-bottom: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     /* 表の overflow: hidden（角を丸めるため）があると止まらないので外し、角は見出しのセルで丸める */
     .venue-map-panel .stats-table { overflow: visible; }
     .venue-map-panel .stats-table thead th { position: sticky; top: 0; z-index: 1; background: #6f72dc; }
