@@ -1,6 +1,6 @@
-{{-- フェスの Analyze / Timeline：アーティストごとのタブ（上の Setlists / Analyze / Timeline のタブと同じ形）。1組だけなら出さない。
+{{-- フェスの Analyze / Timeline：アーティストごとのタブ（上の Setlists / Analyze / Timeline のタブと同じ形）。フェスは1組でも出す（フェスでないライブは出さない）。
      選んだアーティストは Analyze と Timeline で共通（片方に無いアーティストなら、その方は最初のアーティストのまま） --}}
-@if ($artistTabs->count() > 1)
+@if ($setlists->fes ? $artistTabs->isNotEmpty() : $artistTabs->count() > 1)
     <div class="live-artist-tabs" style="display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;">
         @foreach ($artistTabs as $artistStats)
             <button type="button" class="live-artist-tab-btn" data-artist="{{ $artistStats['artist']->id }}"
