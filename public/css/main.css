@@ -2725,6 +2725,11 @@ h5.setlist-subtitle-heading {
     margin-bottom: -20px;
 }
 
+/* 参加記録の「参加日・会場を選択」の見出し：スマホは中央 */
+@media (max-width: 768px) {
+    .schedule-select-label { display: block; text-align: center; }
+}
+
 /* Show More を隠しているとき（曲数が少ないとき）は詰めない（表がカードの下にはみ出すので） */
 .stats-table-container:has(.show-more-container[style*="display: none"]),
 .stats-table-container:has([style*="display: none"] .show-more-container) {

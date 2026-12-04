@@ -51,7 +51,7 @@
                         <input type="hidden" id="attended_date" name="attended_date" value="{{ $selectedDate }}">
                         <input type="hidden" id="venue" name="venue" value="{{ $selectedVenue }}">
                         <div class="mb-3">
-                            <label for="schedule_select" class="form-label">参加日・会場を選択</label>
+                            <label for="schedule_select" class="form-label schedule-select-label">参加日・会場を選択</label>
                             <select class="form-control" id="schedule_select" required>
                                 <option value="" disabled @selected($selectedIndex === false)>-- 選択してください --</option>
                                 @foreach ($scheduleOptions as $index => $option)
@@ -95,6 +95,13 @@
                     @method('DELETE')
                     <button type="submit" class="btn btn-outline-danger w-100">削除</button>
                 </form>
+
+                {{-- 参加記録のページへ戻る（参加記録のページの Back と同じ見た目） --}}
+                <div style="text-align: center; margin-top: 1.5rem;">
+                    <a href="{{ route('mypage.attendances.show', $attendance) }}" style="color: #888; font-size: 0.9rem;">
+                        <i class="fa-solid fa-arrow-left"></i> Back
+                    </a>
+                </div>
             </div>
         </div>
     </div>

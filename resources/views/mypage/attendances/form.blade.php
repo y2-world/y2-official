@@ -92,7 +92,7 @@
                             <input type="hidden" name="selected_daily_songs[]" value="{{ $songUuid }}">
                         @endforeach
                         <div class="mb-3">
-                            <label for="schedule_select" class="form-label">参加日・会場を選択</label>
+                            <label for="schedule_select" class="form-label schedule-select-label">参加日・会場を選択</label>
                             <select class="form-control" id="schedule_select" required>
                                 <option value="" selected disabled>-- 選択してください --</option>
                                 @foreach ($scheduleOptions as $index => $option)
