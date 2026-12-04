@@ -456,22 +456,24 @@
                 {{-- その公演の stats（アーティストごと。フェスで2組以上なら、アーティスト名を見出しに） --}}
                 @if ($hasLiveStats)
                     <div data-live-tab-panel="analyze" hidden>
-                        @foreach (collect($liveStatsByArtist)->filter($artistHasAnalyze)->values() as $artistStats)
-                            @if (count($liveStatsByArtist) > 1)
-                                <h3 style="text-align: center; margin: {{ $loop->first ? '0' : '40px' }} 0 16px;">{{ $artistStats['artist']->name }}</h3>
-                            @endif
-                            @include('mypage.attendances._live_stats', ['liveStats' => $artistStats['stats'], 'liveStatsSongUrl' => $artistStats['songUrl'], 'liveStatsTourUrl' => $artistStats['tourUrl'], 'showMostListened' => true])
+                        @php $analyzeArtists = collect($liveStatsByArtist)->filter($artistHasAnalyze)->values(); @endphp
+                        @include('sl_setlists._artist_tabs', ['artistTabs' => $analyzeArtists])
+                        @foreach ($analyzeArtists as $artistStats)
+                            <div data-artist-panel="{{ $artistStats['artist']->id }}" @if ($analyzeArtists->count() > 1 && !$loop->first) hidden @endif>
+                                @include('mypage.attendances._live_stats', ['liveStats' => $artistStats['stats'], 'liveStatsSongUrl' => $artistStats['songUrl'], 'liveStatsTourUrl' => $artistStats['tourUrl'], 'showMostListened' => true])
+                            </div>
                         @endforeach
                     </div>
                 @endif
                 {{-- 演奏した曲の発売年の年表（アーティストごと） --}}
                 @if ($hasTimeline)
                     <div data-live-tab-panel="timeline" hidden>
-                        @foreach (collect($liveStatsByArtist)->filter($artistHasTimeline)->values() as $artistStats)
-                            @if (count($liveStatsByArtist) > 1)
-                                <h3 style="text-align: center; margin: {{ $loop->first ? '0' : '40px' }} 0 16px;">{{ $artistStats['artist']->name }}</h3>
-                            @endif
-                            @include('mypage.attendances._live_timeline', ['releaseYears' => $artistStats['stats']['releaseYears'], 'liveStatsSongUrl' => $artistStats['songUrl']])
+                        @php $timelineArtists = collect($liveStatsByArtist)->filter($artistHasTimeline)->values(); @endphp
+                        @include('sl_setlists._artist_tabs', ['artistTabs' => $timelineArtists])
+                        @foreach ($timelineArtists as $artistStats)
+                            <div data-artist-panel="{{ $artistStats['artist']->id }}" @if ($timelineArtists->count() > 1 && !$loop->first) hidden @endif>
+                                @include('mypage.attendances._live_timeline', ['releaseYears' => $artistStats['stats']['releaseYears'], 'liveStatsSongUrl' => $artistStats['songUrl']])
+                            </div>
                         @endforeach
                     </div>
                 @endif
