@@ -4,9 +4,8 @@
     // 「アーティストで絞り込んだ瞬間、閲覧者自身のデータに切り替わる」バグになる。
     $isSelf = $targetUser->id === \Illuminate\Support\Facades\Auth::guard('external')->id();
     $userIdParam = $isSelf ? [] : ['user_id' => $targetUser->id];
-    // Yuki の一覧の「投稿済み」の絞り込み（?posted=1）。アーティスト・年・会場などへ移っても続くよう、リンクに引き継ぐ
+    // Yuki の一覧の「投稿あり」の絞り込み（?posted=1。絞り込みはページの JS で行を隠す）。アーティスト・年・会場などへ移っても続くよう、リンクに引き継ぐ
     $postedOnly = $targetUser->is_yuki && request()->boolean('posted');
-    $baseUserIdParam = $userIdParam;
     $userIdParam += $postedOnly ? ['posted' => 1] : [];
 
     // ブラウザのタブのタイトルは、本家（曲・アーティスト・年・会場のページ）と同じく絞り込みに合わせる
@@ -26,6 +25,8 @@
         // Yuki の一覧（Yuki's Setlists の公演の行）では、# の右に「投稿済み」の列（曲のページの DOUBLE ENCORE の列と同じ見た目）
         $showPostedCol = $targetUser->is_yuki;
         $postedHead = '<th class="mobile col-icon" title="投稿済み"><i class="fa-solid fa-pen-to-square"></i></th>';
+        // 行の data-posted（「投稿あり」で隠す行を JS が見分ける）
+        $postedAttr = fn ($attendance) => $showPostedCol ? ' data-posted="' . (($attendance->posted ?? false) ? '1' : '0') . '"' : '';
         $postedCell = fn ($attendance) => '<td class="mobile posted-cell">' . (($attendance->posted ?? false) ? '<i class="fa-solid fa-pen-to-square" title="投稿済み" aria-label="投稿済み"></i>' : '') . '</td>';
     @endphp
     <div class="database-hero database-hero--nav">
@@ -172,10 +173,7 @@
                         @if ($targetUser->is_yuki)
                             {{-- Yuki の一覧（Yuki's Setlists の全公演）を、マイページに投稿した公演だけにする。PC はプルダウンの右、スマホはプルダウンの下の行 --}}
                             @php
-                                $postedFilter = array_filter(['artist_id' => $artistId, 'year' => $year, 'venue' => $venue]);
-                                $postedCheckbox = '<label class="posted-filter"><input type="checkbox"' . ($postedOnly ? ' checked' : '')
-                                    . ' onchange="window.location.href = this.checked ? ' . e(\Illuminate\Support\Js::from(route('mypage.attendances.index', $baseUserIdParam + $postedFilter + ['posted' => 1])))
-                                    . ' : ' . e(\Illuminate\Support\Js::from(route('mypage.attendances.index', $baseUserIdParam + $postedFilter))) . ';"><span>投稿あり</span></label>';
+                                $postedCheckbox = '<label class="posted-filter"><input type="checkbox" class="posted-filter-input"' . ($postedOnly ? ' checked' : '') . '><span>投稿あり</span></label>';
                             @endphp
                             <span class="pc">{!! $postedCheckbox !!}</span>
                         @endif
@@ -258,7 +256,7 @@
                         </thead>
                         <tbody>
                             @foreach ($attendances as $attendance)
-                                <tr data-titles="{{ json_encode($attendanceTitles[$attendance->id] ?? [], JSON_UNESCAPED_UNICODE) }}">
+                                <tr data-titles="{{ json_encode($attendanceTitles[$attendance->id] ?? [], JSON_UNESCAPED_UNICODE) }}"{!! $postedAttr($attendance) !!}>
                                     <td></td>
                                     @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                     <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
@@ -293,7 +291,7 @@
                     </thead>
                     <tbody>
                         @foreach ($attendances as $attendance)
-                            <tr>
+                            <tr{!! $postedAttr($attendance) !!}>
                                 <td></td>
                                 @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                 <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
@@ -326,7 +324,7 @@
                                 $isFes = in_array((int) ($tour?->type ?? 0), [2, 3, 4], true);
                                 $artistRef = $tour?->artist ? ($isOfficial ? 'official' : 'user') . '-' . $tour->artist->id : null;
                             @endphp
-                            <tr>
+                            <tr{!! $postedAttr($attendance) !!}>
                                 <td></td>
                                 @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                 <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
@@ -364,7 +362,7 @@
                 @endphp
                 @foreach ($attendanceGroups as $group)
                     <h3 style="margin-top: {{ $loop->first ? '0' : '30px' }}; margin-bottom: 15px;">{{ $group['label'] }}</h3>
-                    <table class="table table-striped fixed-cols">
+                    <table class="table table-striped fixed-cols" data-count-down="{{ $group['countDown'] ? '1' : '0' }}">
                         <thead>
                             <tr>
                                 <th class="mobile col-no">#</th>
@@ -385,7 +383,7 @@
                                     $artistRef = $tour?->artist ? ($isOfficial ? 'official' : 'user') . '-' . $tour->artist->id : null;
                                     $showUrl = $attendanceUrl($attendance);
                                 @endphp
-                                <tr>
+                                <tr{!! $postedAttr($attendance) !!}>
                                     <td>{{ $group['countDown'] ? $group['rows']->count() - $index : $index + 1 }}</td>
                                     @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                     <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
@@ -465,4 +463,63 @@
 @endsection
 
 @section('page-script')
+@if ($targetUser->is_yuki)
+<script>
+    // 「投稿あり」：マイページに投稿した公演の行だけにする（ページを読み直さずに行を隠す）。
+    // # は CSS の連番（table.count）は隠した行を数えないので、そのまま詰まる。全件の一覧（fixed-cols）は番号を振り直す。
+    // 1行も残らない表は、表（と Upcoming Shows などの見出し）を隠してメッセージを出す。
+    // 状態は URL（?posted=1）と、ほかの絞り込みへのリンクに引き継ぐ
+    document.addEventListener('DOMContentLoaded', function () {
+        var inputs = document.querySelectorAll('.posted-filter-input');
+        if (!inputs.length) return;
+
+        function setPostedParam(href, on) {
+            var url = new URL(href, window.location.href);
+            if (on) { url.searchParams.set('posted', '1'); } else { url.searchParams.delete('posted'); }
+            return url.toString();
+        }
+
+        function apply(on) {
+            inputs.forEach(function (input) { input.checked = on; });
+            document.querySelectorAll('table').forEach(function (table) {
+                var rows = table.querySelectorAll('tbody tr[data-posted]');
+                if (!rows.length) return;
+                var visible = [];
+                rows.forEach(function (row) {
+                    var hide = on && row.dataset.posted !== '1';
+                    row.classList.toggle('posted-hidden', hide);
+                    if (!hide) visible.push(row);
+                });
+                if (table.dataset.countDown !== undefined) {
+                    visible.forEach(function (row, i) {
+                        row.cells[0].textContent = table.dataset.countDown === '1' ? visible.length - i : i + 1;
+                    });
+                }
+                var message = table.nextElementSibling && table.nextElementSibling.classList.contains('posted-filter-empty') ? table.nextElementSibling : null;
+                if (!message) {
+                    message = document.createElement('p');
+                    message.className = 'posted-filter-empty';
+                    message.style.cssText = 'color: #718096; text-align: center;';
+                    message.textContent = '投稿した公演がありません。';
+                    table.parentNode.insertBefore(message, table.nextSibling);
+                }
+                var empty = visible.length === 0;
+                table.classList.toggle('posted-hidden', empty);
+                message.style.display = empty ? '' : 'none';
+                var heading = table.previousElementSibling;
+                if (heading && heading.tagName === 'H3') heading.classList.toggle('posted-hidden', empty);
+            });
+            document.querySelectorAll('a[href*="/mypage/attendances"], option[value*="/mypage/attendances"]').forEach(function (el) {
+                if (el.tagName === 'A') { el.href = setPostedParam(el.href, on); } else { el.value = setPostedParam(el.value, on); }
+            });
+            history.replaceState(null, '', setPostedParam(window.location.href, on));
+        }
+
+        inputs.forEach(function (input) {
+            input.addEventListener('change', function () { apply(input.checked); });
+        });
+        apply(inputs[0].checked);
+    });
+</script>
+@endif
 @endsection

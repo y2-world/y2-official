@@ -6268,3 +6268,8 @@ td.posted-cell {
 .table .venue-col {
     min-width: 16em;
 }
+
+/* Yuki の My Setlists の「投稿あり」で隠した行・表 */
+.posted-hidden {
+    display: none !important;
+}

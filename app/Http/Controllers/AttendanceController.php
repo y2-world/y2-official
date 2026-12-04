@@ -257,10 +257,6 @@ class AttendanceController extends Controller
         // 投稿した公演は参加記録のページ、投稿していない公演は Yuki's Setlists のページへ。絞り込みの候補も Yuki's Setlists から
         if ($targetUser->is_yuki) {
             $attendances = \App\Support\YukiSetlistRows::rows($targetUser, $filterArtist, $year, $venue, $song);
-            // 「Posted」：マイページに投稿した公演だけ
-            if ($request->boolean('posted')) {
-                $attendances = $attendances->filter(fn ($row) => $row->posted)->values();
-            }
             if ($song) {
                 $attendances = $attendances->reverse()->values();
             }
