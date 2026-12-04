@@ -116,7 +116,6 @@
     @if (!empty($fesLineup) && $fesLineup->isNotEmpty())
         <div class="container">
             <div class="fes-lineup">
-                <span class="fes-lineup-label">参加アーティスト</span>
                 @foreach ($fesLineup as $row)
                     @if ($row['current'])
                         <span class="fes-lineup-artist fes-lineup-artist--current">{{ $row['name'] }}</span>

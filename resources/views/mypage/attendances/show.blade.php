@@ -93,7 +93,6 @@
                 @if ($sameFesAttendances->isNotEmpty() || $sameFesAddUrl)
                     @php $sameFesAttendances = $sameFesAttendances->collect(); @endphp
                     <div class="same-fes-artists">
-                        <span class="same-fes-label">参加アーティスト</span>
                         @foreach ($sameFesAttendances->push($attendance)->sortBy('id') as $other)
                             @if ($other->id === $attendance->id)
                                 <span class="same-fes-artist same-fes-artist--current">{{ $artist->name }}</span>
