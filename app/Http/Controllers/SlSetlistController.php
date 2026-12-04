@@ -215,7 +215,8 @@ class SlSetlistController extends Controller
         $setlistsUntilToday = SlSetlist::where('date', '<=', now()->toDateString())->get();
         $stats = new StatsController();
         $result = [];
-        foreach (Artist::whereIn('id', $artistIds)->get() as $artist) {
+        // フェスはステージに出た順（セットリストのブロックの順）に並べる
+        foreach (Artist::whereIn('id', $artistIds)->get()->sortBy(fn ($artist) => array_search($artist->id, $artistIds, true)) as $artist) {
             // Database に曲が無く、マイページで作ったアーティストとも結び付いていないアーティストは、Yuki's Setlists の曲で
             // 初めて聴いた曲・久しぶりに聴いた曲だけ出す（久しぶりに演奏された曲・初披露の曲は演奏記録が要るので出さない）
             if (!\App\Models\DbSong::where('artist_id', $artist->id)->exists() && !\App\Support\ArtistLink::userArtistFor($artist)) {
