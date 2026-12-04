@@ -261,7 +261,7 @@
                                     @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                     <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
                                     <td><a href="{{ $attendanceUrl($attendance) }}">{{ $attendance->attendedTour->title ?? '-' }}</a></td>
-                                    <td class="pc venue-col">{{ $attendance->venue }}</td>
+                                    <td class="pc venue-col">@if ($attendance->venue)<a href="{{ route('mypage.attendances.index', $userIdParam + ['venue' => $attendance->venue]) }}">{{ $attendance->venue }}</a>@endif</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -296,7 +296,7 @@
                                 @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                 <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
                                 <td><a href="{{ $attendanceUrl($attendance) }}">{{ $attendance->attendedTour->title ?? '-' }}</a></td>
-                                <td class="pc venue-col">{{ $attendance->venue }}</td>
+                                <td class="pc venue-col">@if ($attendance->venue)<a href="{{ route('mypage.attendances.index', $userIdParam + ['venue' => $attendance->venue]) }}">{{ $attendance->venue }}</a>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -342,7 +342,7 @@
                                     <td class="sp"><a href="{{ $attendanceUrl($attendance) }}">{{ $tour->title ?? '-' }}</a></td>
                                 @endif
                                 <td class="pc"><a href="{{ $attendanceUrl($attendance) }}">{{ $tour->title ?? '-' }}</a></td>
-                                @unless ($venue)<td class="pc venue-col">{{ $attendance->venue }}</td>@endunless
+                                @unless ($venue)<td class="pc venue-col">@if ($attendance->venue)<a href="{{ route('mypage.attendances.index', $userIdParam + ['venue' => $attendance->venue]) }}">{{ $attendance->venue }}</a>@endif</td>@endunless
                             </tr>
                         @endforeach
                     </tbody>

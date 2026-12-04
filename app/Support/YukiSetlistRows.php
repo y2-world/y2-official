@@ -34,7 +34,11 @@ class YukiSetlistRows
             $query->whereYear('date', $year);
         }
         if ($venue) {
-            $query->whereIn('venue', \App\Models\VenueAlias::sameVenueNames($venue, SlSetlist::distinct()->pluck('venue')));
+            // 参加記録の会場と Yuki's Setlists の会場で、空白や全角・半角だけ違うこともあるので、その違いは無視して同じ会場にする
+            $slVenues = SlSetlist::distinct()->pluck('venue')->filter();
+            $sameVenues = collect(\App\Models\VenueAlias::sameVenueNames($venue, $slVenues))->push($venue);
+            $normalized = $sameVenues->map(fn ($name) => ArtistLink::normalize((string) $name))->flip();
+            $query->whereIn('venue', $slVenues->filter(fn ($name) => isset($normalized[ArtistLink::normalize($name)]))->values()->all());
         }
         $setlists = $query->orderBy('date')->orderBy('id')->get();
         if ($song) {

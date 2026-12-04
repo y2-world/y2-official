@@ -31,7 +31,10 @@
                     {{ $attendance->attended_date->format('Y.m.d') }}
                 @endif
                 <br>
-                {{ $attendance->venue }}
+                {{-- 会場は、その会場の参加記録の一覧へ（アーティスト名と同じく、見ている人の一覧） --}}
+                @if ($attendance->venue)
+                    <a href="{{ route('mypage.attendances.index', ['venue' => $attendance->venue] + (isset($posterParam['user']) ? ['user_id' => $posterParam['user']] : [])) }}" class="header-link">{{ $attendance->venue }}</a>
+                @endif
             </p>
             @if ($isOwner)
                 {{-- 参加日・会場の編集と削除は、編集の画面（attendances.edit）で --}}
