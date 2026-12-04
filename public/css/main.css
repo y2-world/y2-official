@@ -6319,3 +6319,72 @@ td.posted-cell {
 .database-year-content .table .posted-cell a.posted-link:hover {
     opacity: 0.7;
 }
+
+/* My Setlists の一覧（カード・試し）。日付・アーティスト / タイトル / 会場・投稿の印 */
+.attendance-cards {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+@media (min-width: 992px) {
+    .attendance-cards { grid-template-columns: 1fr 1fr; }
+}
+.attendance-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: white;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: 14px;
+    padding: 14px 18px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    min-width: 0;
+}
+.attendance-card { cursor: pointer; }
+.attendance-card:hover {
+    box-shadow: 0 10px 24px rgba(102, 126, 234, 0.18);
+    border-color: rgba(102, 126, 234, 0.3);
+}
+.attendance-card-date {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    padding: 8px 0;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    line-height: 1.2;
+}
+.attendance-card-year { font-size: 0.75rem; opacity: 0.85; }
+.attendance-card-day { font-size: 1.05rem; font-weight: 600; }
+.attendance-card-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.attendance-card-body a { align-self: flex-start; max-width: 100%; text-decoration: none; overflow-wrap: anywhere; }
+.database-year-content .attendance-card-body a:hover { text-decoration: none; color: #667eea; }
+.attendance-card-artist { color: #764ba2; font-size: 0.85rem; }
+.attendance-card-title { color: #333; font-size: 1rem; font-weight: normal; }
+.attendance-card-venue { color: #718096; font-size: 0.85rem; }
+.attendance-card-posted { flex: 0 0 auto; width: auto; }
+.attendance-card-posted a.posted-link,
+.attendance-card-posted a.posted-link:hover { color: #764ba2; text-decoration: none; }
+.attendance-card-posted a.posted-link:hover { opacity: 0.7; }
+.attendance-card-posted a.posted-add:hover { opacity: 1; background: #764ba2; color: white; text-decoration: none; }
+@media (max-width: 768px) {
+    .attendance-cards { gap: 8px; }
+    .attendance-card { gap: 12px; padding: 10px 12px; border-radius: 12px; }
+    .attendance-card-date { width: 52px; padding: 6px 0; border-radius: 8px; }
+    .attendance-card-year { font-size: 0.65rem; }
+    .attendance-card-day { font-size: 0.9rem; }
+    .attendance-card-title { font-size: 0.9rem; }
+    .attendance-card-artist, .attendance-card-venue { font-size: 0.75rem; }
+}

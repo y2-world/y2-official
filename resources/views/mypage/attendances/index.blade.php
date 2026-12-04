@@ -29,17 +29,17 @@
         $postedAttr = fn ($attendance) => $showPostedCol ? ' data-posted="' . (($attendance->posted ?? false) ? '1' : '0') . '"' : '';
         // 投稿していない公演は、本人が見ているときだけ「+」（その日の公演から参加記録を追加する画面へ）。Database にその日のライブが無い公演には出さない
         // フェスは1組でも投稿していれば投稿済みのアイコン（投稿へのリンク。残りの出演者は参加記録のページの「+」から）
-        $postedCell = function ($attendance) use ($isSelf, $yukiAddableDates) {
+        $postedInner = function ($attendance) use ($isSelf, $yukiAddableDates) {
             $date = $attendance->attended_date?->format('Y-m-d');
             if ($attendance->posted ?? false) {
-                return '<td class="mobile posted-cell"><a href="' . e($attendance->url) . '" class="posted-link" title="投稿済み" aria-label="投稿済み"><i class="fa-solid fa-pen-to-square"></i></a></td>';
+                return '<a href="' . e($attendance->url) . '" class="posted-link" title="投稿済み" aria-label="投稿済み"><i class="fa-solid fa-pen-to-square"></i></a>';
             }
-            $add = $isSelf && $date && isset($yukiAddableDates[$date])
+
+            return $isSelf && $date && isset($yukiAddableDates[$date])
                 ? '<a href="' . e(route('mypage.attendances.create', ['date' => $date])) . '" class="posted-add" title="投稿を追加" aria-label="投稿を追加"><i class="fa-solid fa-plus"></i></a>'
                 : '';
-
-            return '<td class="mobile posted-cell">' . $add . '</td>';
         };
+        $postedCell = fn ($attendance) => '<td class="mobile posted-cell">' . $postedInner($attendance) . '</td>';
     @endphp
     <div class="database-hero database-hero--nav">
         <div class="container" style="position: relative;">
@@ -305,7 +305,53 @@
         @if ($attendances->isEmpty())
             <p style="text-align: center; color: #999; margin-top: 40px;">まだ参加したライブが記録されていません。</p>
         @endif
-        @if (!$attendances->isEmpty())
+        @if (!$attendances->isEmpty() && !$song)
+            {{-- 試し：一覧をカードにする。全件はこれからのライブと今までのライブ（新しい順）に分け、絞り込んだ一覧は今までどおり古い順。
+                 1行目はアーティスト（フェスと、アーティストで絞り込んだ一覧では出さない）、2行目はタイトル、3行目は会場（会場で絞り込んだ一覧では出さない） --}}
+            @php
+                $today = now()->toDateString();
+                $isUpcoming = fn ($a) => $a->attended_date && $a->attended_date->toDateString() > $today;
+                $cardGroups = ($artistId || $year || $venue)
+                    ? [['label' => null, 'rows' => $attendances]]
+                    : array_values(array_filter([
+                        $attendances->filter($isUpcoming)->isNotEmpty() ? ['label' => 'Upcoming Shows', 'rows' => $attendances->filter($isUpcoming)->values()] : null,
+                        ['label' => 'Past Shows', 'rows' => $attendances->reject($isUpcoming)->reverse()->values()],
+                    ]));
+            @endphp
+            @foreach ($cardGroups as $group)
+                @if ($group['label'])
+                    <h3 style="margin-top: {{ $loop->first ? '0' : '30px' }}; margin-bottom: 15px;">{{ $group['label'] }}</h3>
+                @endif
+                <div class="attendance-cards">
+                    @foreach ($group['rows'] as $attendance)
+                        @php
+                            $tour = $attendance->attendedTour;
+                            $isFes = in_array((int) ($tour?->type ?? 0), [2, 3, 4], true);
+                            $artistRef = $tour?->artist ? ($attendance->is_official ? 'official' : 'user') . '-' . $tour->artist->id : null;
+                            $cardPosted = $showPostedCol ? $postedInner($attendance) : '';
+                        @endphp
+                        <div class="attendance-card"{!! $postedAttr($attendance) !!}>
+                            <div class="attendance-card-date">
+                                <span class="attendance-card-year">{{ $attendance->attended_date?->format('Y') }}</span>
+                                <span class="attendance-card-day">{{ $attendance->attended_date?->format('m.d') ?? '-' }}</span>
+                            </div>
+                            <div class="attendance-card-body">
+                                @if ($tour?->artist && !$isFes && !$artistId)
+                                    <a class="attendance-card-artist" href="{{ route('mypage.attendances.index', $userIdParam + ['artist_id' => $artistRef]) }}">{{ $tour->artist->name }}</a>
+                                @endif
+                                <a class="attendance-card-title" href="{{ $attendanceUrl($attendance) }}">{{ $tour->title ?? '-' }}</a>
+                                @if ($attendance->venue && !$venue)
+                                    <a class="attendance-card-venue" href="{{ route('mypage.attendances.index', $userIdParam + ['venue' => $attendance->venue]) }}">{{ $attendance->venue }}</a>
+                                @endif
+                            </div>
+                            @if ($cardPosted !== '')
+                                <div class="attendance-card-posted posted-cell">{!! $cardPosted !!}</div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endforeach
+        @elseif (!$attendances->isEmpty())
             @if ($artistId || $song)
                 {{-- アーティスト単位（または曲単位）の絞り込み：artists.show と同じ4列構成 --}}
                 <table class="table table-striped count">
@@ -510,8 +556,8 @@
 
         function apply(on) {
             inputs.forEach(function (input) { input.checked = on; });
-            document.querySelectorAll('table').forEach(function (table) {
-                var rows = table.querySelectorAll('tbody tr[data-posted]');
+            document.querySelectorAll('table, .attendance-cards').forEach(function (table) {
+                var rows = table.querySelectorAll('tbody tr[data-posted], .attendance-card[data-posted]');
                 if (!rows.length) return;
                 var visible = [];
                 rows.forEach(function (row) {
@@ -551,4 +597,15 @@
     });
 </script>
 @endif
+<script>
+    // カードのリンク以外のところを押したら、タイトルと同じ行き先へ（文字の色はリンクの真上のときだけ変わる）。
+    // Cmd / Ctrl を押しながらなら新しいタブで開く。文字を選んでいるときは進まない
+    document.addEventListener('click', function (event) {
+        var card = event.target.closest('.attendance-card');
+        if (!card || event.target.closest('a') || (window.getSelection && String(window.getSelection()).length)) return;
+        var title = card.querySelector('.attendance-card-title');
+        if (!title) return;
+        if (event.metaKey || event.ctrlKey) { window.open(title.href, '_blank'); } else { window.location.href = title.href; }
+    });
+</script>
 @endsection
