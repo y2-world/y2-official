@@ -51,7 +51,7 @@
                         <input type="hidden" id="attended_date" name="attended_date" value="{{ $selectedDate }}">
                         <input type="hidden" id="venue" name="venue" value="{{ $selectedVenue }}">
                         <div class="mb-3">
-                            <label for="schedule_select" class="form-label schedule-select-label">参加日・会場を選択</label>
+                            <label for="schedule_select" class="form-label">参加日・会場を選択</label>
                             <select class="form-control" id="schedule_select" required>
                                 <option value="" disabled @selected($selectedIndex === false)>-- 選択してください --</option>
                                 @foreach ($scheduleOptions as $index => $option)

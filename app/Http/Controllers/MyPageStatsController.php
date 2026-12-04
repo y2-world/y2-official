@@ -102,6 +102,19 @@ class MyPageStatsController extends Controller
         ])->values()->all();
     }
 
+    // Yuki 本人の、マイページで作ったアーティストに結び付いている公式アーティストの id。
+    // 公式の Database に曲が無く、Yuki's Stats・スタンプ帳がこのアーティストの曲で数えているときだけ（StatsController::yukiHeard と同じ条件）
+    private function yukiOfficialFor($userArtistId): ?int
+    {
+        $userArtist = UserArtist::find($userArtistId);
+        $official = $userArtist ? \App\Support\ArtistLink::officialFor($userArtist) : null;
+        if (!$official || \App\Models\DbSong::where('artist_id', $official->id)->exists()) {
+            return null;
+        }
+
+        return (int) $official->id;
+    }
+
     private function isOwner(): bool
     {
         return (int) $this->statsUser->id === (int) Auth::guard('external')->id();
@@ -115,6 +128,10 @@ class MyPageStatsController extends Controller
         // Yuki 本人のアカウントの公式アーティストの stats は、Yuki's Setlists の記録の stats（Yuki's Stats）へ
         if ($kind === 'official' && $this->statsUser->is_yuki) {
             return redirect()->route('stats.artist', $id);
+        }
+        // マイページで作ったアーティストも、同じ名前の公式アーティストの Yuki's Stats がこのアーティストの曲で数えていれば、そちらへ
+        if ($kind === 'user' && $this->statsUser->is_yuki && ($officialId = $this->yukiOfficialFor($id))) {
+            return redirect()->route('stats.artist', $officialId);
         }
 
         if ($kind === 'official') {
@@ -411,6 +428,9 @@ class MyPageStatsController extends Controller
         // Yuki 本人のアカウントの公式アーティストのスタンプ帳は、Yuki's Setlists の記録のスタンプ帳へ
         if ($kind === 'official' && $externalUser->is_yuki) {
             return redirect()->route('stats.stamps', $id);
+        }
+        if ($kind === 'user' && $externalUser->is_yuki && ($officialId = $this->yukiOfficialFor($id))) {
+            return redirect()->route('stats.stamps', $officialId);
         }
 
         if ($kind === 'official') {

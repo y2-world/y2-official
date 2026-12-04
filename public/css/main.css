@@ -2725,15 +2725,14 @@ h5.setlist-subtitle-heading {
     margin-bottom: -20px;
 }
 
-/* 参加記録の「参加日・会場を選択」の見出し：スマホは中央 */
-@media (max-width: 768px) {
-    .schedule-select-label { display: block; text-align: center; }
+/* Show More が無いとき・隠しているとき（曲数が少ないとき）も、ボタンの代わりに枠の中の下をあけて表の影が切れないようにする（外は同じだけ詰める） */
+.stats-table-container:not(:has(.show-more-container)) {
+    margin-bottom: -20px;
 }
-
-/* Show More を隠しているとき（曲数が少ないとき）は詰めない（表がカードの下にはみ出すので） */
+.stats-table-container:not(:has(.show-more-container)),
 .stats-table-container:has(.show-more-container[style*="display: none"]),
 .stats-table-container:has([style*="display: none"] .show-more-container) {
-    margin-bottom: 0;
+    padding-bottom: 20px;
 }
 
 .show-more-btn {
@@ -6225,4 +6224,47 @@ a.setlist-card:hover {
 /* パターンの見出しの公演日（「5.30 大阪城ホール」1公演1行）は左寄せ */
 .setlist-subtitle-heading .setlist-schedule-date-line {
     text-align: left;
+}
+
+/* Yuki の My Setlists：マイページに投稿した公演の列（# の右。曲のページの DOUBLE ENCORE の列と同じ紫） */
+td.posted-cell {
+    width: 1%;
+    text-align: center;
+    white-space: nowrap;
+    color: #764ba2;
+}
+@media (max-width: 768px) {
+    .database-year-content .table thead th.col-icon,
+    .database-year-content .table tbody td.posted-cell {
+        padding-left: 0.25rem;
+        padding-right: 0.25rem;
+    }
+}
+
+/* Yuki の My Setlists の「投稿あり」のチェック（見出しの中なので白い文字） */
+.posted-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: white;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin: 0;
+    cursor: pointer;
+}
+.posted-filter input {
+    width: 16px;
+    height: 16px;
+    accent-color: #764ba2;
+    cursor: pointer;
+}
+.posted-filter-sp {
+    text-align: center;
+    margin-top: 10px;
+}
+
+/* My Setlists の会場の列：タイトルが長いと会場が狭くなりすぎるので、最低限の幅を持たせる（タイトルのほうを折り返す） */
+.table .venue-col {
+    min-width: 16em;
 }

@@ -23,6 +23,17 @@ class ArtistLink
         return self::userArtistsByName()[self::normalize($artist->name)] ?? null;
     }
 
+    // 逆向き：マイページのアーティストに結び付いている公式アーティスト（同じ名前で、userArtistFor がこのアーティストになるもの）。無ければ null
+    public static function officialFor(UserArtist $userArtist): ?Artist
+    {
+        $name = self::normalize($userArtist->name);
+        if ((self::userArtistsByName()[$name] ?? null)?->id !== $userArtist->id) {
+            return null;
+        }
+
+        return Artist::all()->first(fn ($artist) => self::normalize($artist->name) === $name);
+    }
+
     private static function userArtistsByName(): array
     {
         if (self::$userArtistsByName === null) {

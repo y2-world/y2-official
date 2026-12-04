@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Artist;
+use App\Models\DbSong;
+use App\Models\ExternalUser;
+use App\Models\SlSetlist;
+use App\Models\SlSong;
+use App\Models\UserArtist;
+use App\Models\UserSong;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+// Yuki 本人の My Setlists（マイページの参加記録の一覧）を、Yuki's Setlists の公演で作る。
+// マイページの参加記録は Yuki's Setlists から抜き出して投稿したものなので、一覧は Yuki's Setlists の全公演にし、
+// 投稿した公演（同じ日に参加記録がある公演）は参加記録のページへ、投稿していない公演は Yuki's Setlists のページへリンクする。
+// 行は参加記録の一覧の行と同じ形（attended_date・venue・attendedTour（title・type・artist）・is_official）にして、一覧の表をそのまま使う
+class YukiSetlistRows
+{
+    // $artist：Artist か UserArtist（マイページのアーティストは同じ名前の公式アーティストで探す）、$song：DbSong か UserSong
+    public static function rows(ExternalUser $yuki, $artist = null, ?string $year = null, ?string $venue = null, $song = null): Collection
+    {
+        $query = SlSetlist::query();
+        if ($artist) {
+            $official = $artist instanceof UserArtist ? ArtistLink::officialFor($artist) : $artist;
+            if (!$official) {
+                return collect();
+            }
+            static::whereArtist($query, (int) $official->id);
+        }
+        if ($year) {
+            $query->whereYear('date', $year);
+        }
+        if ($venue) {
+            $query->whereIn('venue', \App\Models\VenueAlias::sameVenueNames($venue, SlSetlist::distinct()->pluck('venue')));
+        }
+        $setlists = $query->orderBy('date')->orderBy('id')->get();
+        if ($song) {
+            $slSongIds = static::slSongIdsFor($song);
+            $setlists = $setlists->filter(fn ($setlist) => (bool) array_intersect(static::songIdsIn($setlist), $slSongIds))->values();
+        }
+
+        // 投稿した参加記録（日付ごと）。フェスで同じ日に何組か投稿していれば、絞り込んでいるアーティストのもの、無ければ最初のもの
+        $posted = $yuki->attendances()->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist'])
+            ->whereNotNull('attended_date')->orderBy('id')->get()
+            ->groupBy(fn ($attendance) => $attendance->attended_date->format('Y-m-d'));
+        $artists = Artist::whereIn('id', $setlists->pluck('artist_id')->filter()->unique())->get()->keyBy('id');
+
+        return $setlists->map(function (SlSetlist $setlist) use ($posted, $artists, $artist) {
+            $date = substr((string) $setlist->date, 0, 10);
+            $sameDay = $posted->get($date, collect());
+            $attendance = ($artist ? $sameDay->first(fn ($a) => $a->attendedTour?->artist?->name === $artist->name) : null) ?? $sameDay->first();
+            $isFes = (bool) $setlist->fes;
+
+            return (object) [
+                'id' => 'sl-' . $setlist->id,
+                'attended_date' => Carbon::parse($date),
+                'venue' => $setlist->venue,
+                'is_official' => true,
+                'attendedTour' => (object) ['title' => $setlist->title, 'type' => $isFes ? 2 : 0, 'artist' => $isFes ? null : $artists->get($setlist->artist_id)],
+                'url' => $attendance ? route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']) : route('setlists.show', $setlist->id),
+                'posted' => (bool) $attendance,
+            ];
+        });
+    }
+
+    // 絞り込みのプルダウン：Yuki's Setlists に出てくるアーティスト（単独ライブとフェスの出演）と、年
+    public static function artists(?string $year = null): Collection
+    {
+        $setlists = SlSetlist::when($year, fn ($q) => $q->whereYear('date', $year))->get();
+        $ids = [];
+        foreach ($setlists as $setlist) {
+            if ($setlist->artist_id) {
+                $ids[(int) $setlist->artist_id] = true;
+            }
+            foreach (array_merge((array) ($setlist->fes_setlist ?? []), (array) ($setlist->fes_encore ?? [])) as $block) {
+                if (is_numeric($block['artist'] ?? null)) {
+                    $ids[(int) $block['artist']] = true;
+                }
+            }
+        }
+
+        return JapaneseNameSorter::sortBy(Artist::whereIn('id', array_keys($ids))->get());
+    }
+
+    public static function years($artist = null): Collection
+    {
+        return SlSetlist::query()
+            ->when($artist, function ($q) use ($artist) {
+                $official = $artist instanceof UserArtist ? ArtistLink::officialFor($artist) : $artist;
+                $official ? static::whereArtist($q, (int) $official->id) : $q->whereRaw('1 = 0');
+            })
+            ->pluck('date')->map(fn ($date) => substr((string) $date, 0, 4))->unique()->sort()->values();
+    }
+
+    // そのアーティストの単独ライブと、フェスでそのアーティストが出たもの（Yuki's Setlists のアーティストのページと同じ探し方）
+    private static function whereArtist($query, int $artistId): void
+    {
+        $contains = fn (string $column) => DB::connection()->getDriverName() === 'pgsql'
+            ? "EXISTS (SELECT 1 FROM json_array_elements({$column}) AS elem WHERE elem->>'artist' = ?)"
+            : "JSON_SEARCH({$column}, 'one', ?, NULL, '\$[*].artist') IS NOT NULL";
+        $query->where(fn ($q) => $q->where('artist_id', $artistId)
+            ->orWhereRaw($contains('fes_setlist'), [(string) $artistId])
+            ->orWhereRaw($contains('fes_encore'), [(string) $artistId]));
+    }
+
+    // その曲の Yuki's Setlists の曲（Database の曲は結び付いている曲、マイページの曲は同じ名前の公式アーティストの同じ曲名）
+    private static function slSongIdsFor($song): array
+    {
+        if ($song instanceof DbSong) {
+            return SlSong::where('db_song_id', $song->id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        }
+        $official = $song instanceof UserSong && $song->artist ? ArtistLink::officialFor($song->artist) : null;
+        if (!$official) {
+            return [];
+        }
+        $title = ArtistLink::normalize($song->title);
+
+        return SlSong::where('artist_id', $official->id)->get()
+            ->filter(fn ($slSong) => ArtistLink::normalize($slSong->title) === $title)->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    // セットリストの曲（Yuki's Setlists の曲の id）。フェスの塊の中の曲も
+    private static function songIdsIn(SlSetlist $setlist): array
+    {
+        $ids = [];
+        $walk = function ($items) use (&$walk, &$ids) {
+            foreach ((array) $items as $item) {
+                if (($item['type'] ?? 'song') === 'block') {
+                    $walk($item['songs'] ?? []);
+                } elseif (is_numeric($item['song'] ?? null)) {
+                    $ids[] = (int) $item['song'];
+                }
+            }
+        };
+        foreach ([$setlist->setlist, $setlist->encore, $setlist->fes_setlist, $setlist->fes_encore] as $items) {
+            $walk($items ?? []);
+        }
+
+        return $ids;
+    }
+}

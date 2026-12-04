@@ -4,6 +4,10 @@
     // 「アーティストで絞り込んだ瞬間、閲覧者自身のデータに切り替わる」バグになる。
     $isSelf = $targetUser->id === \Illuminate\Support\Facades\Auth::guard('external')->id();
     $userIdParam = $isSelf ? [] : ['user_id' => $targetUser->id];
+    // Yuki の一覧の「投稿済み」の絞り込み（?posted=1）。アーティスト・年・会場などへ移っても続くよう、リンクに引き継ぐ
+    $postedOnly = $targetUser->is_yuki && request()->boolean('posted');
+    $baseUserIdParam = $userIdParam;
+    $userIdParam += $postedOnly ? ['posted' => 1] : [];
 
     // ブラウザのタブのタイトルは、本家（曲・アーティスト・年・会場のページ）と同じく絞り込みに合わせる
     $pageTitle = $song ? ($song->title)
@@ -16,6 +20,14 @@
 @section('title', 'Yuki Official - ' . $pageTitle)
 
 @section('content')
+    @php
+        // 行のリンク。Yuki の一覧（Yuki's Setlists の公演の行、YukiSetlistRows）は行が持っている URL（投稿した公演は参加記録のページ、投稿していない公演は Yuki's Setlists のページ）
+        $attendanceUrl = fn ($attendance) => $attendance->url ?? route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']);
+        // Yuki の一覧（Yuki's Setlists の公演の行）では、# の右に「投稿済み」の列（曲のページの DOUBLE ENCORE の列と同じ見た目）
+        $showPostedCol = $targetUser->is_yuki;
+        $postedHead = '<th class="mobile col-icon" title="投稿済み"><i class="fa-solid fa-pen-to-square"></i></th>';
+        $postedCell = fn ($attendance) => '<td class="mobile posted-cell">' . (($attendance->posted ?? false) ? '<i class="fa-solid fa-pen-to-square" title="投稿済み" aria-label="投稿済み"></i>' : '') . '</td>';
+    @endphp
     <div class="database-hero database-hero--nav">
         <div class="container" style="position: relative;">
             @if ($song)
@@ -157,6 +169,16 @@
                                 <option value="{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $artistId, 'year' => $y])) }}" {{ (string)$year === (string)$y ? 'selected' : '' }}>{{ $y }}</option>
                             @endforeach
                         </select>
+                        @if ($targetUser->is_yuki)
+                            {{-- Yuki の一覧（Yuki's Setlists の全公演）を、マイページに投稿した公演だけにする。PC はプルダウンの右、スマホはプルダウンの下の行 --}}
+                            @php
+                                $postedFilter = array_filter(['artist_id' => $artistId, 'year' => $year, 'venue' => $venue]);
+                                $postedCheckbox = '<label class="posted-filter"><input type="checkbox"' . ($postedOnly ? ' checked' : '')
+                                    . ' onchange="window.location.href = this.checked ? ' . e(\Illuminate\Support\Js::from(route('mypage.attendances.index', $baseUserIdParam + $postedFilter + ['posted' => 1])))
+                                    . ' : ' . e(\Illuminate\Support\Js::from(route('mypage.attendances.index', $baseUserIdParam + $postedFilter))) . ';"><span>投稿あり</span></label>';
+                            @endphp
+                            <span class="pc">{!! $postedCheckbox !!}</span>
+                        @endif
                     </div>
                     <div class="setlists-search-pc" style="min-width: 320px; position: relative; overflow: visible; flex-shrink: 0; display: none;">
                         {{-- 会場のページでは、本家の会場のページと同じく会場の検索（その人の参加記録の会場から） --}}
@@ -167,6 +189,10 @@
                         @endif
                     </div>
                 </div>
+
+                @if ($targetUser->is_yuki)
+                    <div class="sp posted-filter-sp">{!! $postedCheckbox !!}</div>
+                @endif
 
                 {{-- 検索フォーム（SP表示） --}}
                 <div class="sp" id="spSearchFormMyAttendances" style="margin-top: 15px; display: none;">
@@ -224,18 +250,20 @@
                         <thead>
                             <tr>
                                 <th class="mobile">#</th>
+                                @if ($showPostedCol){!! $postedHead !!}@endif
                                 <th class="mobile">開催日</th>
                                 <th class="mobile">タイトル</th>
-                                <th class="pc">会場</th>
+                                <th class="pc venue-col">会場</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($attendances as $attendance)
                                 <tr data-titles="{{ json_encode($attendanceTitles[$attendance->id] ?? [], JSON_UNESCAPED_UNICODE) }}">
                                     <td></td>
+                                    @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                     <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
-                                    <td><a href="{{ route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']) }}">{{ $attendance->attendedTour->title ?? '-' }}</a></td>
-                                    <td class="pc">{{ $attendance->venue }}</td>
+                                    <td><a href="{{ $attendanceUrl($attendance) }}">{{ $attendance->attendedTour->title ?? '-' }}</a></td>
+                                    <td class="pc venue-col">{{ $attendance->venue }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -257,18 +285,20 @@
                     <thead>
                         <tr>
                             <th class="mobile">#</th>
+                            @if ($showPostedCol){!! $postedHead !!}@endif
                             <th class="mobile">開催日</th>
                             <th class="mobile">タイトル</th>
-                            <th class="pc">会場</th>
+                            <th class="pc venue-col">会場</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($attendances as $attendance)
                             <tr>
                                 <td></td>
+                                @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                 <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
-                                <td><a href="{{ route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']) }}">{{ $attendance->attendedTour->title ?? '-' }}</a></td>
-                                <td class="pc">{{ $attendance->venue }}</td>
+                                <td><a href="{{ $attendanceUrl($attendance) }}">{{ $attendance->attendedTour->title ?? '-' }}</a></td>
+                                <td class="pc venue-col">{{ $attendance->venue }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -279,12 +309,13 @@
                     <thead>
                         <tr>
                             <th class="mobile">#</th>
+                            @if ($showPostedCol){!! $postedHead !!}@endif
                             <th class="mobile">開催日</th>
                             <th class="pc">アーティスト</th>
                             <th class="sp">アーティスト / タイトル</th>
                             <th class="pc">タイトル</th>
                             {{-- 会場のページでは全部同じ会場なので、会場の列は出さない --}}
-                            @unless ($venue)<th class="pc">会場</th>@endunless
+                            @unless ($venue)<th class="pc venue-col">会場</th>@endunless
                         </tr>
                     </thead>
                     <tbody>
@@ -297,6 +328,7 @@
                             @endphp
                             <tr>
                                 <td></td>
+                                @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                 <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
                                 @if ($tour?->artist && !$isFes)
                                     <td class="pc">
@@ -305,14 +337,14 @@
                                     <td class="sp">
                                         <a href="{{ route('mypage.attendances.index', $userIdParam + ['artist_id' => $artistRef]) }}">{{ $tour->artist->name }}</a>
                                         /
-                                        <a href="{{ route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']) }}">{{ $tour->title ?? '-' }}</a>
+                                        <a href="{{ $attendanceUrl($attendance) }}">{{ $tour->title ?? '-' }}</a>
                                     </td>
                                 @else
                                     <td class="pc"></td>
-                                    <td class="sp"><a href="{{ route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']) }}">{{ $tour->title ?? '-' }}</a></td>
+                                    <td class="sp"><a href="{{ $attendanceUrl($attendance) }}">{{ $tour->title ?? '-' }}</a></td>
                                 @endif
-                                <td class="pc"><a href="{{ route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']) }}">{{ $tour->title ?? '-' }}</a></td>
-                                @unless ($venue)<td class="pc">{{ $attendance->venue }}</td>@endunless
+                                <td class="pc"><a href="{{ $attendanceUrl($attendance) }}">{{ $tour->title ?? '-' }}</a></td>
+                                @unless ($venue)<td class="pc venue-col">{{ $attendance->venue }}</td>@endunless
                             </tr>
                         @endforeach
                     </tbody>
@@ -336,6 +368,7 @@
                         <thead>
                             <tr>
                                 <th class="mobile col-no">#</th>
+                                @if ($showPostedCol){!! $postedHead !!}@endif
                                 <th class="mobile col-date">開催日</th>
                                 <th class="sp">アーティスト / タイトル</th>
                                 <th class="pc col-artist">アーティスト</th>
@@ -350,10 +383,11 @@
                                     $tour = $attendance->attendedTour;
                                     $isFes = in_array((int) ($tour?->type ?? 0), [2, 3, 4], true);
                                     $artistRef = $tour?->artist ? ($isOfficial ? 'official' : 'user') . '-' . $tour->artist->id : null;
-                                    $showUrl = route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']);
+                                    $showUrl = $attendanceUrl($attendance);
                                 @endphp
                                 <tr>
                                     <td>{{ $group['countDown'] ? $group['rows']->count() - $index : $index + 1 }}</td>
+                                    @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                     <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
                                     @if ($tour?->artist && !$isFes)
                                         <td class="sp">
