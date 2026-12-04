@@ -204,6 +204,9 @@ class DbConcertController extends Controller
         // これがあると、Summary も別の表示ではなく Setlists の右隣のタブになる（?tab=summary はそのタブを開く）
         $liveStats = (new \App\Support\ArtistTopics((int) $tours->artist_id))->tourStats((int) $tours->id) + ['firstHeard' => [], 'welcomeBack' => []];
 
-        return view('db_concerts.show', compact('songs', 'previous', 'next', 'previousUrl', 'nextUrl', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'liveStats'));
+        // フェス・イベント：同じ名前のライブを持っているほかのアーティスト（参加アーティスト）
+        $fesLineup = \App\Support\FesLineup::for($tours);
+
+        return view('db_concerts.show', compact('songs', 'previous', 'next', 'previousUrl', 'nextUrl', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'liveStats', 'fesLineup'));
     }
 }

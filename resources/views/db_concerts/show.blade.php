@@ -111,6 +111,33 @@
         </div>
     </div>
 
+    {{-- フェス・イベント：参加アーティスト（同じ名前のライブを持っているアーティスト。タブの上。押すとそのアーティストのライブへ）。
+         開いているライブと同じ日・同じ会場に出たアーティスト（スケジュールで決める）は濃く、別の日だけのアーティストは薄く --}}
+    @if (!empty($fesLineup) && $fesLineup->isNotEmpty())
+        <div class="container">
+            <div class="fes-lineup">
+                <span class="fes-lineup-label">参加アーティスト</span>
+                @foreach ($fesLineup as $row)
+                    @if ($row['current'])
+                        <span class="fes-lineup-artist fes-lineup-artist--current">{{ $row['name'] }}</span>
+                    @else
+                        <a href="{{ $row['url'] }}" class="fes-lineup-artist{{ $row['sameDay'] ? '' : ' fes-lineup-artist--other-day' }}"
+                           title="{{ $row['sameDay'] ? '同じ日に出演' : '別の日に出演' }}">{{ $row['name'] }}</a>
+                    @endif
+                @endforeach
+            </div>
+        </div>
+        <style>
+            .fes-lineup { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 30px 0 0; }
+            .fes-lineup-label { color: #718096; font-size: 0.85rem; margin-right: 2px; }
+            .fes-lineup-artist { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 15px;
+                border: 1px solid #764ba2; background: white; color: #764ba2; font-size: 0.85rem; text-decoration: none; }
+            .fes-lineup-artist:hover { background: #764ba2; color: white; text-decoration: none; }
+            .fes-lineup-artist--current { background: #764ba2; color: white; }
+            .fes-lineup-artist--other-day { border-color: #cbd5e0; color: #718096; }
+            .fes-lineup-artist--other-day:hover { background: #718096; border-color: #718096; color: white; }        </style>
+    @endif
+
     {{-- ライブのページ（公式・マイページとも $liveStats がある）は、Summary を Setlists の右隣のタブにする（?tab=summary はそのタブを開く）。
          $liveStats を渡さないときは、今までどおり Summary だけの表示 --}}
     @php $liveTabsMode = !empty($liveStats); @endphp

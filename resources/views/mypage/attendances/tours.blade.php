@@ -56,6 +56,7 @@
                     </div>
                 @endif
                 </div>
+                @include('mypage.attendances._back')
             </div>
         </div>
     </div>

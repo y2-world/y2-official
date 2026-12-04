@@ -15,6 +15,7 @@
             @endphp
             <h1 class="database-title" style="text-align: center;">参加記録を編集</h1>
             <p class="database-subtitle" style="text-align: center;">
+                @if ($editTour?->artist){{ $editTour->artist->name }}<br>@endif
                 {{ $editTour->title ?? '-' }}
                 {{-- パターンは、最初と最後の公演日（「6.13-12.3」）とタイトルだけ（参加日・会場の入力画面と同じ） --}}
                 @if ($editSetlist && \App\Support\PatternTitle::rangeLines($editSetlist))

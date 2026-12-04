@@ -26,6 +26,10 @@
                 $tourLink = $tour ? ($isOfficial ? route('live.show', $tour->id) : route('mypage.user_concerts.show', $tour->id)) : null;
             @endphp
             <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ $tour->title }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a>@else{{ $tour->title ?? '' }}@endif</h1>
+            {{-- フェス（type 2・3）：フェス名の下にこの記録のアーティスト名（他参加アーティストはセトリの上） --}}
+            @if ($artist && in_array((int) $tour->type, [2, 3], true))
+                <p class="database-subtitle" style="margin-bottom: 0;"><a href="{{ route('mypage.attendances.index', ['artist_id' => ($isOfficial ? 'official-' : 'user-') . $artist->id] + (isset($posterParam['user']) ? ['user_id' => $posterParam['user']] : [])) }}" class="header-link">{{ $artist->name }}</a></p>
+            @endif
             <p class="database-subtitle" id="attendanceDisplay">
                 @if ($attendance->attended_date)
                     {{ $attendance->attended_date->format('Y.m.d') }}
@@ -84,6 +88,34 @@
     <div class="container database-year-content">
         <div class="row justify-content-center">
             <div class="col-xl-9">
+                {{-- フェス：参加アーティスト（タブの上。どのタブでも出す。この記録のアーティストと、同じ人が同じフェスで投稿したほかのアーティストを投稿した順に。ほかのアーティストは押すとその参加記録へ。
+                     まだ投稿していない出演者がいれば「+」） --}}
+                @if ($sameFesAttendances->isNotEmpty() || $sameFesAddUrl)
+                    @php $sameFesAttendances = $sameFesAttendances->collect(); @endphp
+                    <div class="same-fes-artists">
+                        <span class="same-fes-label">参加アーティスト</span>
+                        @foreach ($sameFesAttendances->push($attendance)->sortBy('id') as $other)
+                            @if ($other->id === $attendance->id)
+                                <span class="same-fes-artist same-fes-artist--current">{{ $artist->name }}</span>
+                            @else
+                                <a href="{{ route('mypage.attendances.show', $other) }}" class="same-fes-artist">{{ $other->attendedTour->artist->name }}</a>
+                            @endif
+                        @endforeach
+                        @if ($sameFesAddUrl)
+                            <a href="{{ $sameFesAddUrl }}" class="same-fes-add" title="投稿を追加" aria-label="投稿を追加"><i class="fa-solid fa-plus"></i></a>
+                        @endif
+                    </div>
+                    <style>
+                        .same-fes-artists { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 30px 0 14px; }
+                        .same-fes-label { color: #718096; font-size: 0.85rem; margin-right: 2px; }
+                        .same-fes-artist { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 15px; border: 1px solid #764ba2;
+                            background: white; color: #764ba2; font-size: 0.85rem; text-decoration: none; }
+                        .same-fes-add { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+                            border: 1px solid #764ba2; color: #764ba2; font-size: 0.75rem; text-decoration: none; }
+                        .same-fes-artist:hover, .same-fes-add:hover { background: #764ba2; color: white; text-decoration: none; }
+                        .same-fes-artist--current { background: #764ba2; color: white; }
+                    </style>
+                @endif
                 @if ($attendance->is_planned)
                     {{-- 参加予定：セットリストはまだ無い。公演日より前は「参加予定」、公演日以降は本人に「セットリストを追加」を出す --}}
                     <div style="text-align: center; padding: 30px 0 10px;">

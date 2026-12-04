@@ -99,6 +99,7 @@
                         <button type="submit" class="btn btn-outline-dark w-100">登録</button>
                     </div>
                 </form>
+                @include('mypage.attendances._back')
             </div>
         </div>
     </div>

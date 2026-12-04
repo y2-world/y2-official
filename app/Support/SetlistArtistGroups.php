@@ -27,7 +27,7 @@ class SetlistArtistGroups
     }
 
     // アーティストごとに初めてライブに行った日（単独ライブ・フェスのどちらでも）
-    private static function firstDates(): array
+    public static function firstDates(): array
     {
         $dates = [];
         $mark = function ($artistId, $date) use (&$dates) {

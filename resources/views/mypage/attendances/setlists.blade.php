@@ -83,6 +83,7 @@
                         </div>
                     @endforeach
                 @endif
+                @include('mypage.attendances._back')
             </div>
         </div>
     </div>

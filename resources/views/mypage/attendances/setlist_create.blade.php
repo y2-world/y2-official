@@ -72,6 +72,7 @@
                         <button type="submit" class="btn btn-outline-dark w-100">次へ</button>
                     </div>
                 </form>
+                @include('mypage.attendances._back')
             </div>
         </div>
     </div>

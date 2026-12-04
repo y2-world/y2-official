@@ -2,6 +2,36 @@
 @section('title', 'Yuki Official - 参加記録を追加')
 
 @section('content')
+    @php
+        // My Setlists の「+」から来たとき（その日の公演だけ）は、カードに共通の項目（ライブ・会場・日付）を見出しにまとめ、カードにはアーティストと違う項目だけを出す
+        $matchedCards = collect($yukiCandidates['matched'] ?? [])->flatMap(fn ($candidate) => collect($candidate['patterns'])->map(fn ($choice, $index) => [
+            'artist' => $candidate['artist'],
+            'showTitle' => $candidate['title'],
+            'rawDate' => $candidate['date'],
+            'tour' => $candidate['tour']->title . (count($candidate['patterns']) > 1 ? ' ／ ' . (\App\Support\PatternTitle::oneLine($choice['pattern']) ?: 'パターン ' . ($index + 1)) : ''),
+            'venue' => $candidate['venue'],
+            'date' => \Illuminate\Support\Carbon::parse($candidate['date'])->format('Y.m.d'),
+            'url' => route('mypage.attendances.form', ['setlistId' => 'official-' . $choice['pattern']->id, 'date' => $candidate['date'], 'venue' => $candidate['venue'], 'selected_daily_songs' => $choice['daily']]),
+        ]))->values();
+        $commonKeys = !empty($filterDate) && ($matchedCards->count() > 1 || !empty($chooseMode)) && empty($yukiCandidates['planned'])
+            // 波ダッシュ（〜・～・~）の違いだけのものは同じとみなす（Database のライブ名で書き方が揃っていないことがある）
+            ? array_values(array_filter(['tour', 'venue', 'date'], fn ($key) => $matchedCards->map(fn ($card) => preg_replace('/[〜～~]/u', '~', \App\Support\ArtistLink::normalize((string) $card[$key])))->unique()->count() === 1))
+            : [];
+        $common = $commonKeys ? collect($matchedCards->first())->only($commonKeys)->all() : [];
+        // 共通の項目を見出しにまとめて、カードがアーティストごとになるときは「アーティストを選択」
+        $chooseArtist = $common && $matchedCards->pluck('artist')->unique()->count() === $matchedCards->count();
+        // 日を絞っていない一覧では、フェス（同じ日に2組以上のアーティスト）はフェスごとに1枚にまとめ、押すとその日のアーティストを選ぶ画面へ
+        $listCards = !empty($filterDate) ? $matchedCards : $matchedCards->groupBy('rawDate')->flatMap(fn ($cards, $date) => $cards->pluck('artist')->unique()->count() > 1
+            ? [['fes' => true, 'artists' => $cards->pluck('artist')->unique()->implode('・'), 'showTitle' => $cards->first()['showTitle'],
+                'venue' => $cards->first()['venue'], 'date' => $cards->first()['date'], 'url' => route('mypage.attendances.create', ['date' => $date])]]
+            : $cards->all())->values();
+        // フェスのアーティストを選ぶ画面：もう投稿したアーティストもグレーで出す（並びは Yuki's Setlists のステージの順）
+        if (!empty($chooseMode)) {
+            $common = $common ?: array_filter($fesHeading ?? []);
+            $listCards = $listCards->concat($registeredCards ?? [])
+                ->sortBy(fn ($card) => [$stageOrder[\App\Support\ArtistLink::normalize((string) ($card['artist'] ?? ''))] ?? 9999, empty($card['registered']) ? 0 : 1])->values();
+        }
+    @endphp
     <div class="database-hero database-hero--detail manage-page">
         <div class="container">
             @include('database._breadcrumb', ['breadcrumbs' => [
@@ -10,7 +40,13 @@
             ]])
             <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">参加記録を追加</p>
             {{-- Yuki 本人のアカウントは Yuki's Setlists の公演から選ぶので「セットリストを選択」 --}}
-            <h1 class="database-title" style="text-align: center;">{{ !empty($yukiCandidates['matched']) || !empty($yukiCandidates['planned']) ? 'セットリストを選択' : 'アーティストを選択' }}</h1>
+            <h1 class="database-title" style="text-align: center;">{{ (!empty($yukiCandidates['matched']) || !empty($yukiCandidates['planned'])) && !$chooseArtist ? 'セットリストを選択' : 'アーティストを選択' }}</h1>
+            @if ($common)
+                @isset($common['tour'])<p class="database-subtitle" style="text-align: center; margin-bottom: 0;">{{ $common['tour'] }}</p>@endisset
+                @if (isset($common['venue']) || isset($common['date']))
+                    <p class="database-subtitle" style="text-align: center;">{{ implode('・', array_filter([$common['venue'] ?? null, $common['date'] ?? null])) }}</p>
+                @endif
+            @endif
         </div>
     </div>
 
@@ -29,7 +65,7 @@
 
                 {{-- Yuki 本人のアカウントだけ：Yuki's Setlists の公演（まだ登録していない日）から選ぶ。選ぶと、パターン・参加日・日替わりの曲を入れた状態で
                      参加日・会場の入力画面へ（パターンが2つ以上ある公演は、パターンごとに出す） --}}
-                @if (!empty($yukiCandidates['matched']) || !empty($yukiCandidates['planned']))
+                @if (!empty($yukiCandidates['matched']) || !empty($yukiCandidates['planned']) || (!empty($chooseMode) && $listCards->isNotEmpty()))
                     {{-- 一覧はツアーを選ぶ画面と同じ形（1行ずつ縦に並べる）。1行目はアーティスト、2行目はツアータイトル、3行目は会場と日付 --}}
                     @if (!empty($yukiCandidates['planned']))
                         <div data-hide-while-adding style="margin-bottom: 32px;">
@@ -53,17 +89,37 @@
                     @endif
                     <div data-hide-while-adding style="margin-bottom: 40px;">
                         <div class="select-card-list">
-                            @foreach ($yukiCandidates['matched'] as $candidate)
-                                @foreach ($candidate['patterns'] as $choice)
-                                    <a href="{{ route('mypage.attendances.form', ['setlistId' => 'official-' . $choice['pattern']->id, 'date' => $candidate['date'], 'venue' => $candidate['venue'], 'selected_daily_songs' => $choice['daily']]) }}" class="select-card">
+                            @foreach ($listCards as $card)
+                                @if (!empty($card['registered']))
+                                    <div class="select-card select-card--done" aria-disabled="true">
                                         <span class="select-card-body">
-                                            <span class="select-card-meta">{{ $candidate['artist'] }}</span>
-                                            <span class="select-card-title">{{ $candidate['tour']->title }}@if (count($candidate['patterns']) > 1) ／ {{ \App\Support\PatternTitle::oneLine($choice['pattern']) ?: 'パターン ' . $loop->iteration }}@endif</span>
-                                            <span class="select-card-meta">{{ $candidate['venue'] }}・{{ \Illuminate\Support\Carbon::parse($candidate['date'])->format('Y.m.d') }}</span>
+                                            <span class="select-card-title">{{ $card['artist'] }}</span>
+                                            <span class="select-card-meta">登録済み</span>
                                         </span>
-                                        <i class="fa-solid fa-chevron-right select-card-arrow"></i>
-                                    </a>
-                                @endforeach
+                                    </div>
+                                    @continue
+                                @endif
+                                <a href="{{ $card['url'] }}" class="select-card">
+                                    <span class="select-card-body">
+                                        @if (!empty($card['fes']))
+                                            {{-- フェス：1行目は出演アーティスト、2行目はフェス名、3行目は会場と日付 --}}
+                                            <span class="select-card-meta">{{ $card['artists'] }}</span>
+                                            <span class="select-card-title">{{ $card['showTitle'] }}</span>
+                                            <span class="select-card-meta">{{ $card['venue'] }}・{{ $card['date'] }}</span>
+                                        @elseif ($common)
+                                            {{-- 共通の項目は見出しにあるので、アーティストを大きく、違う項目だけ下に --}}
+                                            <span class="select-card-title">{{ $card['artist'] }}</span>
+                                            @unless (isset($common['tour']))<span class="select-card-meta">{{ $card['tour'] }}</span>@endunless
+                                            @php $place = implode('・', array_filter([isset($common['venue']) ? null : $card['venue'], isset($common['date']) ? null : $card['date']])); @endphp
+                                            @if ($place !== '')<span class="select-card-meta">{{ $place }}</span>@endif
+                                        @else
+                                            <span class="select-card-meta">{{ $card['artist'] }}</span>
+                                            <span class="select-card-title">{{ $card['tour'] }}</span>
+                                            <span class="select-card-meta">{{ $card['venue'] }}・{{ $card['date'] }}</span>
+                                        @endif
+                                    </span>
+                                    <i class="fa-solid fa-chevron-right select-card-arrow"></i>
+                                </a>
                             @endforeach
                         </div>
                     </div>
@@ -97,6 +153,7 @@
                     </div>
                 @endif
                 @endif
+                @include('mypage.attendances._back')
             </div>
         </div>
     </div>

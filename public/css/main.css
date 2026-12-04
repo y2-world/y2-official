@@ -4752,6 +4752,20 @@ body.stamp-deco-open {
     color: #333;
     text-decoration: none;
 }
+/* フェスのアーティストを選ぶ画面の、もう投稿したアーティスト（選べない） */
+.select-card.select-card--done,
+.select-card.select-card--done:hover {
+    background: #f4f5f7;
+    color: #a0aec0;
+    box-shadow: none;
+    border-color: rgba(0, 0, 0, 0.04);
+    transform: none;
+    cursor: default;
+}
+.select-card--done .select-card-title,
+.select-card--done .select-card-meta {
+    color: #a0aec0;
+}
 
 .select-card-icon {
     flex: 0 0 auto;
@@ -5092,8 +5106,9 @@ a.setlist-card:hover {
     text-align: right;
 }
 
+/* 共演者（with ○○）は曲名のすぐ右に出す（右端に離さない） */
 .setlist-card-title {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     font-weight: 400;
     font-size: 0.75rem;
@@ -6272,4 +6287,35 @@ td.posted-cell {
 /* Yuki の My Setlists の「投稿あり」で隠した行・表 */
 .posted-hidden {
     display: none !important;
+}
+
+/* Yuki の My Setlists：まだ投稿していない公演の「+」（参加記録を追加） */
+.posted-cell .posted-add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid #764ba2;
+    border-radius: 50%;
+    color: #764ba2;
+    font-size: 0.7rem;
+    text-decoration: none;
+    opacity: 0.6;
+}
+.database-year-content .table .posted-cell a.posted-add:hover {
+    opacity: 1;
+    background: #764ba2;
+    color: white;
+    text-decoration: none;
+}
+
+/* 投稿済みのアイコン（投稿へのリンク） */
+.database-year-content .table .posted-cell a.posted-link,
+.database-year-content .table .posted-cell a.posted-link:hover {
+    color: #764ba2;
+    text-decoration: none;
+}
+.database-year-content .table .posted-cell a.posted-link:hover {
+    opacity: 0.7;
 }

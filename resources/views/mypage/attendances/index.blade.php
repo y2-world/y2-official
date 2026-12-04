@@ -27,7 +27,19 @@
         $postedHead = '<th class="mobile col-icon" title="投稿済み"><i class="fa-solid fa-pen-to-square"></i></th>';
         // 行の data-posted（「投稿あり」で隠す行を JS が見分ける）
         $postedAttr = fn ($attendance) => $showPostedCol ? ' data-posted="' . (($attendance->posted ?? false) ? '1' : '0') . '"' : '';
-        $postedCell = fn ($attendance) => '<td class="mobile posted-cell">' . (($attendance->posted ?? false) ? '<i class="fa-solid fa-pen-to-square" title="投稿済み" aria-label="投稿済み"></i>' : '') . '</td>';
+        // 投稿していない公演は、本人が見ているときだけ「+」（その日の公演から参加記録を追加する画面へ）。Database にその日のライブが無い公演には出さない
+        // フェスは1組でも投稿していれば投稿済みのアイコン（投稿へのリンク。残りの出演者は参加記録のページの「+」から）
+        $postedCell = function ($attendance) use ($isSelf, $yukiAddableDates) {
+            $date = $attendance->attended_date?->format('Y-m-d');
+            if ($attendance->posted ?? false) {
+                return '<td class="mobile posted-cell"><a href="' . e($attendance->url) . '" class="posted-link" title="投稿済み" aria-label="投稿済み"><i class="fa-solid fa-pen-to-square"></i></a></td>';
+            }
+            $add = $isSelf && $date && isset($yukiAddableDates[$date])
+                ? '<a href="' . e(route('mypage.attendances.create', ['date' => $date])) . '" class="posted-add" title="投稿を追加" aria-label="投稿を追加"><i class="fa-solid fa-plus"></i></a>'
+                : '';
+
+            return '<td class="mobile posted-cell">' . $add . '</td>';
+        };
     @endphp
     <div class="database-hero database-hero--nav">
         <div class="container" style="position: relative;">
@@ -153,21 +165,38 @@
                         <button type="button" id="spSearchButtonMyAttendances" class="sp" onclick="var form = document.getElementById('spSearchFormMyAttendances'); var icon = this.querySelector('i'); if (form.style.display === 'none' || form.style.display === '') { form.style.display='block'; icon.className='fa-solid fa-xmark'; } else { form.style.display='none'; icon.className='fa-solid fa-magnifying-glass'; }" style="background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
                             <i class="fa-solid fa-magnifying-glass" style="font-size: 14px;"></i>
                         </button>
-                        <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value; else window.location.href='{{ route('mypage.attendances.index', $userIdParam + array_filter(['year' => $year])) }}';">
-                            <option value="" {{ $artistId ? '' : 'selected' }}>All Artists</option>
-                            @foreach ($officialArtists as $artist)
-                                @php $ref = 'official-' . $artist->id; @endphp
-                                <option value="{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $ref, 'year' => $year])) }}" {{ $artistId === $ref ? 'selected' : '' }}>{{ $artist->name }}</option>
-                            @endforeach
-                            @foreach ($myArtists as $artist)
-                                @php $ref = 'user-' . $artist->id; @endphp
-                                <option value="{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $ref, 'year' => $year])) }}" {{ $artistId === $ref ? 'selected' : '' }}>{{ $artist->name }}</option>
+                        {{-- ライブの種別（Yuki's Setlists と同じ）：Live（ツアー・単発ライブ）/ Fes（フェス・イベント） --}}
+                        <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
+                            <option value="" disabled>Live Type</option>
+                            @foreach (['' => 'All', '1' => 'Live', '2' => 'Fes'] as $typeValue => $typeLabel)
+                                <option value="{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $artistId, 'year' => $year, 'type' => $typeValue])) }}" {{ (string) $liveType === (string) $typeValue ? 'selected' : '' }}>{{ $typeLabel }}</option>
                             @endforeach
                         </select>
-                        <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value; else window.location.href='{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $artistId])) }}';">
-                            <option value="" {{ $year ? '' : 'selected' }}>All Years</option>
+                        <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value; else window.location.href='{{ route('mypage.attendances.index', $userIdParam + array_filter(['year' => $year, 'type' => $liveType])) }}';">
+                            <option value="" {{ $artistId ? '' : 'selected' }}>Artists</option>
+                            {{-- Yuki's Setlists と同じく Live（単独のライブに行った）/ Fes（フェス・イベントでだけ見た）に分ける --}}
+                            @php
+                                $artistOptions = $officialArtists->map(fn ($artist) => ['ref' => 'official-' . $artist->id, 'name' => $artist->name])
+                                    ->concat($myArtists->map(fn ($artist) => ['ref' => 'user-' . $artist->id, 'name' => $artist->name]))
+                                    // 初めてライブに行った順。同じ日なら、Yuki は登録した順（Yuki's Setlists と同じ）、ほかの人は名前順
+                                    ->values()->map(fn ($option, $index) => $option + ['index' => $index])
+                                    ->sortBy(fn ($option) => [$artistFirstDates[$option['ref']] ?? '9999-12-31', $targetUser->is_yuki ? (int) substr($option['ref'], 9) : $option['index']])
+                                    ->values();
+                                [$liveOptions, $fesOptions] = $artistOptions->partition(fn ($option) => isset($liveArtistRefs[$option['ref']]));
+                                $artistGroups = array_filter(['Live' => $liveOptions, 'Fes' => $fesOptions], fn ($options) => $options->isNotEmpty());
+                            @endphp
+                            @foreach ($artistGroups as $groupLabel => $options)
+                                <optgroup label="{{ $groupLabel }}">
+                                    @foreach ($options as $option)
+                                        <option value="{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $option['ref'], 'year' => $year, 'type' => $liveType])) }}" {{ $artistId === $option['ref'] ? 'selected' : '' }}>{{ $option['name'] }}</option>
+                                    @endforeach
+                                </optgroup>
+                            @endforeach
+                        </select>
+                        <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value; else window.location.href='{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $artistId, 'type' => $liveType])) }}';">
+                            <option value="" {{ $year ? '' : 'selected' }}>Years</option>
                             @foreach ($years as $y)
-                                <option value="{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $artistId, 'year' => $y])) }}" {{ (string)$year === (string)$y ? 'selected' : '' }}>{{ $y }}</option>
+                                <option value="{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $artistId, 'year' => $y, 'type' => $liveType])) }}" {{ (string)$year === (string)$y ? 'selected' : '' }}>{{ $y }}</option>
                             @endforeach
                         </select>
                         @if ($targetUser->is_yuki)
