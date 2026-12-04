@@ -119,7 +119,10 @@ class UserSongController extends Controller
         $partialPatterns = \App\Support\PartialPatterns::of(collect($tourSetlists));
         $secondTabTitles = [];
         $myAttendances = $statsUser->attendances()
-            ->whereIn('user_setlist_id', $tourSetlists->pluck('id'))->with('userSetlist')->get();
+            ->whereIn('user_setlist_id', $tourSetlists->pluck('id'))->with('userSetlist.concert')->get();
+        // 2つ目のタブは、その人の参加記録を1公演1行で（日付・会場は参加記録のもの。新しい順）
+        $secondTabAttendances = $myAttendances->filter(fn ($attendance) => $attendance->userSetlist?->concert)
+            ->sortByDesc(fn ($attendance) => $attendance->attended_date?->format('Y-m-d') . sprintf('%010d', $attendance->id))->values();
         foreach ($myAttendances as $attendance) {
             $concertId = $attendance->userSetlist->user_concert_id;
             $secondTabTitles[$concertId] = array_values(array_unique(array_merge($secondTabTitles[$concertId] ?? [], $titlesIn($attendance->userSetlist))));
@@ -130,7 +133,7 @@ class UserSongController extends Controller
 
         return view('mypage.user_songs.show', compact(
             'song', 'tours', 'previous', 'next', 'songNumber', 'secondTab', 'secondTabSetlists',
-            'songNumberMine', 'previousMine', 'nextMine', 'tourTitles', 'secondTabTitles', 'performanceTitles', 'initialTitle', 'partialPatterns', 'secondTabLabel', 'userParam', 'songStats', 'songListens', 'listensLabel'
+            'songNumberMine', 'previousMine', 'nextMine', 'tourTitles', 'secondTabTitles', 'performanceTitles', 'initialTitle', 'partialPatterns', 'secondTabLabel', 'userParam', 'secondTabAttendances', 'viewedUser', 'songStats', 'songListens', 'listensLabel'
         ));
     }
 }

@@ -82,7 +82,7 @@
         @endif
 
         <div id="second-tab-panel" style="display: {{ $secondTab === 'mine' ? 'block' : 'none' }};">
-            @if ($secondTabSetlists->isEmpty())
+            @if ($secondTabAttendances->isEmpty())
                 <p style="color: #718096; text-align: center;">参加記録がありません。</p>
             @else
                 <table class="table table-striped count">
@@ -91,20 +91,17 @@
                             <th class="mobile">#</th>
                             <th class="mobile">開催日</th>
                             <th class="mobile">タイトル</th>
+                            <th class="pc">会場</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($secondTabSetlists as $tour)
-                            <tr data-titles="{{ json_encode($secondTabTitles[$tour->id] ?? [], JSON_UNESCAPED_UNICODE) }}">
+                        {{-- その人の参加記録（1公演1行）。日付・会場は参加記録のもの、タイトルは参加記録のページへ、会場はその人の My Setlists の会場の一覧へ --}}
+                        @foreach ($secondTabAttendances as $attendance)
+                            <tr data-titles="{{ json_encode($secondTabTitles[$attendance->userSetlist->user_concert_id] ?? [], JSON_UNESCAPED_UNICODE) }}">
                                 <td></td>
-                                @if ($tour->date1 && $tour->date2)
-                                    <td class="td_date">{{ date('Y.m.d', strtotime($tour->date1)) }} - {{ date('Y.m.d', strtotime($tour->date2)) }}</td>
-                                @elseif ($tour->date1)
-                                    <td class="td_date">{{ date('Y.m.d', strtotime($tour->date1)) }}</td>
-                                @else
-                                    <td class="td_date"></td>
-                                @endif
-                                <td class="td_title"><a href="{{ route('mypage.user_concerts.show', ['id' => $tour->id, 'from' => 'song-' . $song->id]) }}">{{ $tour->title }}</a></td>
+                                <td class="td_date">{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
+                                <td class="td_title"><a href="{{ route('mypage.attendances.show', $attendance) }}">{{ $attendance->userSetlist->concert->title }}</a></td>
+                                <td class="pc">@if ($attendance->venue)<a href="{{ route('mypage.attendances.index', ($viewedUser ? ['user_id' => $viewedUser->id] : []) + ['venue' => $attendance->venue]) }}">{{ $attendance->venue }}</a>@endif</td>
                             </tr>
                         @endforeach
                     </tbody>
