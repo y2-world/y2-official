@@ -18,9 +18,8 @@
     $statsUserParam = ['tab' => 'mine', 'user' => $statsUser->id];
     $songUrl = fn ($ref, $artistRef = null) => $isOwner ? route('mypage.attendances.index', ['song_id' => $ref]) : ($isOfficialRef($ref) ? route('songs.show', ['id' => $refId($ref)] + $statsUserParam)
         : ($artistRef && in_array($refId($artistRef), $visibleUserArtistIds, true) ? route('mypage.user_songs.show', ['id' => $refId($ref)] + $statsUserParam) : null));
-    // アーティスト名は、公式ならDatabaseのアーティストのトップ、自分で登録したアーティストならそのアーティストのページへ
-    //（アーティスト別のstatsへは、タブの Artists から移動する）
-    $artistUrl = fn ($ref) => $isOfficialRef($ref) ? route('database.artist', $refId($ref)) : route('mypage.user_artists.show', $refId($ref));
+    // アーティスト名は、Yuki's Stats（Yuki's Setlists のそのアーティストの一覧へ）と同じく、その人の My Setlists のそのアーティストの一覧へ
+    $artistUrl = fn ($ref) => route('mypage.attendances.index', ($isOwner ? [] : ['user_id' => $statsUser->id]) + ['artist_id' => $ref]);
     $artistStatsUrl = fn ($ref) => $isOwner ? route('mypage.stats.artist', $ref) : route('mypage.stats.artist', ['artistId' => $ref, 'user' => $statsUser->id]);
     $stampsUrl = fn ($ref) => $isOwner ? route('mypage.stats.stamps', $ref) : route('mypage.stats.stamps', ['artistId' => $ref, 'user' => $statsUser->id]);
     $link = fn ($url, $text) => $url ? '<a href="' . e($url) . '" class="stats-link">' . e($text) . '</a>' : e($text);
@@ -550,7 +549,7 @@ document.getElementById('mypageUniqueTourCheckbox')?.addEventListener('change', 
         const statsUserQuery = '?tab=mine&user=' + @json($statsUser->id);
         const songHref = isOwner ? '/mypage/attendances?song_id=' + song.song_id : (officialId(song.song_id) ? '/database/songs/' + officialId(song.song_id) + statsUserQuery
             : (song.artist_id && visibleUserArtistIds.includes(userId(song.artist_id)) ? @json(url('/mypage/songs')) + '/' + userId(song.song_id) + statsUserQuery : null));
-        const artistHref = !song.artist_id ? null : (officialId(song.artist_id) ? '/database/artists/' + officialId(song.artist_id) : '/mypage/artists/' + String(song.artist_id).replace('user-', ''));
+        const artistHref = !song.artist_id ? null : @json(route('mypage.attendances.index')) + '?' + (isOwner ? '' : 'user_id=' + @json($statsUser->id) + '&') + 'artist_id=' + encodeURIComponent(song.artist_id);
         const artistCell = artistHref ? '<a href="' + artistHref + '" class="stats-link">' + song.artist_name + '</a>' : song.artist_name;
         const songCell = songHref ? '<a href="' + songHref + '" class="stats-link">' + song.title + '</a>' : song.title;
 

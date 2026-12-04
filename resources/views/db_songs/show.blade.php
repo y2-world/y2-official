@@ -109,6 +109,19 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @if ($secondTab === 'mine')
+                            {{-- その人の参加記録（1公演1行）。日付・会場は参加記録のもの、タイトルは参加記録のページへ、会場はその人の My Setlists の会場の一覧へ --}}
+                            @foreach ($secondTabAttendances as $attendance)
+                                @php $attendedTourId = $attendance->dbSetlist->tour_id; @endphp
+                                <tr data-titles="{{ json_encode($secondTabTitles[$attendedTourId] ?? [], JSON_UNESCAPED_UNICODE) }}" @if ($isHikigatariArtist && isset($hikigatariSecondTabIds[$attendedTourId]) && !isset($normalSecondTabIds[$attendedTourId])) data-double-encore-only="1" @endif>
+                                    <td></td>
+                                    <td class="td_date">{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
+                                    <td class="td_title"><a href="{{ route('mypage.attendances.show', $attendance) }}">{{ $attendance->dbSetlist->tour->title }}</a></td>
+                                    @if ($isHikigatariArtist)@include('songs._hikigatari_cell', ['hikigatari' => isset($hikigatariSecondTabIds[$attendedTourId]), 'normal' => isset($normalSecondTabIds[$attendedTourId])])@endif
+                                    <td class="pc">@if ($attendance->venue)<a href="{{ route('mypage.attendances.index', ($viewedUser ? ['user_id' => $viewedUser->id] : []) + ['venue' => $attendance->venue]) }}">{{ $attendance->venue }}</a>@endif</td>
+                                </tr>
+                            @endforeach
+                        @else
                         @foreach ($secondTabSetlists as $setlist)
                             <tr data-titles="{{ json_encode($secondTabTitles[$setlist->id] ?? [], JSON_UNESCAPED_UNICODE) }}" @if ($isHikigatariArtist && isset($hikigatariSecondTabIds[$setlist->id]) && !isset($normalSecondTabIds[$setlist->id])) data-double-encore-only="1" @endif>
                                 <td></td>
@@ -118,6 +131,7 @@
                                 <td class="pc"><a href="{{ url('/venue?keyword=' . urlencode($setlist->venue)) }}">{{ $setlist->venue }}</a></td>
                             </tr>
                         @endforeach
+                        @endif
                     </tbody>
                 </table>
             @endif

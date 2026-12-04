@@ -207,6 +207,7 @@ class DbSongController extends Controller
             $tourTitles[$setlist->tour_id] = array_values(array_unique(array_merge($tourTitles[$setlist->tour_id] ?? [], $titles)));
         }
         $secondTabTitles = [];
+        $secondTabAttendances = collect();
         if ($secondTab === 'yuki') {
             $slSongIds = $songs->slSongs()->pluck('id')->map(fn ($id) => (string) $id)->all();
             $expandFes = fn ($items) => collect($items ?? [])->flatMap(fn ($item) => ($item['type'] ?? 'song') === 'block' ? ($item['songs'] ?? []) : [$item])->all();
@@ -216,7 +217,10 @@ class DbSongController extends Controller
                 ), $slSongIds);
             }
         } elseif ($secondTab === 'mine') {
-            $attended = $externalUser->attendances()->whereIn('db_setlist_id', $tourSetlists->pluck('id'))->with('dbSetlist')->get();
+            $attended = $externalUser->attendances()->whereIn('db_setlist_id', $tourSetlists->pluck('id'))->with('dbSetlist.tour')->get();
+            // 表の行は参加記録（1公演1行。新しい順）。日付・会場は参加記録のもの
+            $secondTabAttendances = $attended->filter(fn ($attendance) => $attendance->dbSetlist?->tour)
+                ->sortByDesc(fn ($attendance) => $attendance->attended_date?->format('Y-m-d') . sprintf('%010d', $attendance->id))->values();
             foreach ($attended as $attendance) {
                 $setlist = $attendance->dbSetlist;
                 $titles = $songs->performanceTitlesIn(array_merge($setlist->setlist ?? [], $setlist->encore ?? []));
@@ -294,6 +298,8 @@ class DbSongController extends Controller
             'songNumber',
             'secondTab',
             'secondTabSetlists',
+            'secondTabAttendances',
+            'viewedUser',
             'secondTabSongNumber',
             'secondTabPrevious',
             'secondTabNext',
