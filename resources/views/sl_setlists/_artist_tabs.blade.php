@@ -4,7 +4,7 @@
     <div class="live-artist-tabs" style="display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;">
         @foreach ($artistTabs as $artistStats)
             <button type="button" class="live-artist-tab-btn" data-artist="{{ $artistStats['artist']->id }}"
-                style="padding: 6px 16px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; cursor: pointer; {{ $loop->first ? 'border: none; background: #667eea; color: white;' : 'border: 1px solid #667eea; background: white; color: #667eea;' }}">{{ $artistStats['artist']->name }}</button>
+                style="padding: 6px 16px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; cursor: pointer; {{ $loop->first ? 'border: none; background: #764ba2; color: white;' : 'border: 1px solid #764ba2; background: white; color: #764ba2;' }}">{{ $artistStats['artist']->name }}</button>
         @endforeach
     </div>
 @endif
@@ -18,9 +18,9 @@
         if (!target) return;
         btns.forEach(function (other) {
             var active = other === target;
-            other.style.border = active ? 'none' : '1px solid #667eea';
-            other.style.background = active ? '#667eea' : 'white';
-            other.style.color = active ? 'white' : '#667eea';
+            other.style.border = active ? 'none' : '1px solid #764ba2';
+            other.style.background = active ? '#764ba2' : 'white';
+            other.style.color = active ? 'white' : '#764ba2';
         });
         panelRoot.querySelectorAll('[data-artist-panel]').forEach(function (panel) {
             panel.hidden = panel.getAttribute('data-artist-panel') !== artistId;

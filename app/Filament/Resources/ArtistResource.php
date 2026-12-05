@@ -52,7 +52,6 @@ class ArtistResource extends Resource
                 Toggle::make('visible')
                     ->label('公開')
                     // 公式のアーティストの「公開」は、Yuki's Setlists のアーティストの選択欄に出すかどうか（Live / Fes は セットリストから決まる）
-                    ->helperText(fn () => AdminData::isMember() ? null : "Yuki's Setlists のアーティストの選択欄に出します（Live / Fes には関係ありません）")
                     ->onColor('success')
                     ->offColor('gray')
                     // 新しく作るとき：公式のアーティストは公開、マイページのアーティストはオフ（マイページで作るときと同じ）
