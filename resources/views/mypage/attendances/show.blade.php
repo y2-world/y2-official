@@ -105,7 +105,7 @@
                         @endif
                     </div>
                     <style>
-                        .same-fes-artists { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 30px 0 12px; }
+                        .same-fes-artists { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 12px; }
                         .same-fes-label { color: #718096; font-size: 0.85rem; margin-right: 2px; }
                         .same-fes-artist { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 15px; border: 1px solid #764ba2;
                             background: white; color: #764ba2; font-size: 0.85rem; text-decoration: none; }
