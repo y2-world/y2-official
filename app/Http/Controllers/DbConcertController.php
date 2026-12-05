@@ -202,7 +202,13 @@ class DbConcertController extends Controller
 
         // Analyze・Timeline のタブ：アーティストの stats と同じ決まりで、このライブの stats と発売年の年表（参加記録の人ごとのものは無し）。
         // これがあると、Summary も別の表示ではなく Setlists の右隣のタブになる（?tab=summary はそのタブを開く）
-        $liveStats = (new \App\Support\ArtistTopics((int) $tours->artist_id))->tourStats((int) $tours->id) + ['firstHeard' => [], 'welcomeBack' => []];
+        // 名義の曲が無いソロプロジェクト（桜井和寿など）のライブは、帰属するバンドの記録で見る（参加記録の Analyze と同じ）
+        $statsArtistId = (int) $tours->artist_id;
+        $bandId = Artist::whereKey($statsArtistId)->value('band_artist_id');
+        if ($bandId && !DbSong::where('artist_id', $statsArtistId)->exists()) {
+            $statsArtistId = (int) $bandId;
+        }
+        $liveStats = (new \App\Support\ArtistTopics($statsArtistId))->tourStats((int) $tours->id) + ['firstHeard' => [], 'welcomeBack' => []];
 
         // フェス・イベント：同じ名前のライブを持っているほかのアーティスト（参加アーティスト）
         $fesLineup = \App\Support\FesLineup::for($tours);

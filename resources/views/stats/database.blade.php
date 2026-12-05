@@ -228,7 +228,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($openingSongStats as $index => $song)
+                                    @forelse($openingSongStats as $index => $song)
                                     @php
                                         $showRank = $index === 0 || $openingSongStats[$index - 1]['count'] !== $song['count'];
                                         $actualRank = $index + 1;
@@ -255,7 +255,9 @@
                                             <span class="count-badge">{{ $song['count'] }}</span>
                                         </td>
                                     </tr>
-                                    @endforeach
+                                    @empty
+                                    <tr><td colspan="3">データがありません。</td></tr>
+                                    @endforelse
                                 </tbody>
                             </table>
                         </div>
@@ -289,7 +291,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($encoreSongStats as $index => $song)
+                                    @forelse($encoreSongStats as $index => $song)
                                     @php
                                         $showRank = $index === 0 || $encoreSongStats[$index - 1]['count'] !== $song['count'];
                                         $actualRank = $index + 1;
@@ -316,7 +318,9 @@
                                             <span class="count-badge">{{ $song['count'] }}</span>
                                         </td>
                                     </tr>
-                                    @endforeach
+                                    @empty
+                                    <tr><td colspan="3">データがありません。</td></tr>
+                                    @endforelse
                                 </tbody>
                             </table>
                         </div>
@@ -337,7 +341,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($longestSetlists as $index => $setlist)
+                                    @forelse($longestSetlists as $index => $setlist)
                                     @php
                                         $showRank = $index === 0 || $longestSetlists[$index - 1]['song_count'] !== $setlist['song_count'];
                                         $actualRank = $index + 1;
@@ -368,7 +372,9 @@
                                             <span class="count-badge">{{ $setlist['song_count'] }}</span>
                                         </td>
                                     </tr>
-                                    @endforeach
+                                    @empty
+                                    <tr><td colspan="3">データがありません。</td></tr>
+                                    @endforelse
                                 </tbody>
                             </table>
                         </div>
@@ -578,6 +584,11 @@ function renderRanking(tableId, data, collapse) {
     const tbody = table.querySelector('tbody');
     const expanded = table.closest('.stats-section')?.querySelector('.show-more-btn')?.classList.contains('expanded');
     tbody.innerHTML = '';
+    // 空のときは、最初に出す表と同じくメッセージの行
+    if (!data.length) {
+        tbody.innerHTML = '<tr><td colspan="3">データがありません。</td></tr>';
+        return;
+    }
     data.forEach((song, index) => {
         const tr = document.createElement('tr');
         if (collapse && index >= 10) {
