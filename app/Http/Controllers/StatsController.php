@@ -612,10 +612,10 @@ class StatsController extends Controller
         $totalSetlistPatterns = DbSetlist::whereIn('tour_id', $tourIds)->count();
         $totalSongs = DbSong::where('artist_id', $artistId)->count();
 
-        $crossoverTourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId));
-        $isCounted = $this->statsSongCounter($artistId, $crossoverTourIds);
+        // 回数はこのアーティストのライブだけ（組のアーティストのライブは曲の履歴・トピックスだけに入れる）
+        $isCounted = $this->statsSongCounter($artistId, $tourIds);
         $uniqueSongIds = [];
-        $tourSetlists = DbSetlist::whereIn('tour_id', $crossoverTourIds)->get();
+        $tourSetlists = DbSetlist::whereIn('tour_id', $tourIds)->get();
         foreach ($tourSetlists as $setlist) {
             foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $s) {
                 if (isset($s['song']) && $isCounted($s['song'], $setlist->tour_id)) {
@@ -729,7 +729,7 @@ class StatsController extends Controller
     // $byShows: 演奏されたツアーの数ではなく、公演の数で数える
     private function getDatabaseSongStats(int $artistId, bool $excludeDoubleEncore = false, bool $byShows = false)
     {
-        $tourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId));
+        $tourIds = $this->databaseConcertIds([$artistId]);
         $isCounted = $this->statsSongCounter($artistId, $tourIds);
         $tourSetlists = DbSetlist::whereIn('tour_id', $tourIds)->get();
         $patternShows = $byShows ? \App\Support\PatternShows::of($tourSetlists) : [];
@@ -825,7 +825,7 @@ class StatsController extends Controller
     // $limit: 上位何曲まで（null なら全曲。もう一方の数え方での順位を出すのに使う）
     private function getDatabaseEncoreSongStats(int $artistId, bool $excludeDoubleEncore = false, bool $byShows = false, ?int $limit = 10)
     {
-        $tourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId), true);
+        $tourIds = $this->databaseConcertIds([$artistId], true);
         $isCounted = $this->statsSongCounter($artistId, $tourIds);
         $tourSetlists = DbSetlist::whereIn('tour_id', $tourIds)->get();
         $patternShows = $byShows ? \App\Support\PatternShows::of($tourSetlists) : [];
@@ -855,7 +855,7 @@ class StatsController extends Controller
 
     private function getDatabaseOpeningSongStats(int $artistId, bool $byShows = false, ?int $limit = 10)
     {
-        $tourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId), true);
+        $tourIds = $this->databaseConcertIds([$artistId], true);
         $isCounted = $this->statsSongCounter($artistId, $tourIds);
         $tourSetlists = DbSetlist::whereIn('tour_id', $tourIds)->get();
         $patternShows = $byShows ? \App\Support\PatternShows::of($tourSetlists) : [];
