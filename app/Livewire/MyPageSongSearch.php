@@ -26,7 +26,7 @@ class MyPageSongSearch extends Component
     {
         $attendedSetlistIds = Auth::guard('external')->user()
             ->attendances()
-            ->whereHas('dbSetlist.tour', fn($q) => $q->when($this->artistId, fn($q2) => $q2->where('artist_id', $this->artistId)))
+            ->whereHas('dbSetlist.tour', fn($q) => $q->when($this->artistId, fn($q2) => $q2->ofSongArtist($this->artistId)))
             ->pluck('db_setlist_id')
             ->unique();
 

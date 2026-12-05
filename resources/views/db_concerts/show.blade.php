@@ -67,7 +67,8 @@
     <div class="database-hero database-hero--detail">
         <div class="container" style="position: relative;">
             @include('database._breadcrumb', ['breadcrumbs' => $breadcrumbs])
-            @if ((int) $tours->type !== 4)
+            {{-- アーティスト名はタイトルの上。参加アーティストのボタン（タブの上）が出るフェスでは出さない（参加記録のページと同じ） --}}
+            @if (empty($fesLineup) || $fesLineup->isEmpty())
                 <p class="database-subtitle" style="">
                     <a href="{{ $artistUrl }}">{{ $artist->name }}</a>
                 </p>
@@ -162,7 +163,7 @@
         @endphp
         @if ($hasSummaryTab || $hasLiveStats || $hasTimeline)
             {{-- 見出し（ライブ名・日付）とタブの間をあける --}}
-            <div class="container" style="padding-top: 27px;">
+            <div class="container" style="padding-top: {{ (!empty($fesLineup) && $fesLineup->isNotEmpty()) ? 12 : 27 }}px;">
                 @include('mypage.attendances._live_tabs', ['liveTabs' => array_filter(['setlist' => 'Setlists', 'summary' => $hasSummaryTab ? 'Summary' : null, 'analyze' => $hasLiveStats ? 'Analyze' : null, 'timeline' => $hasTimeline ? 'Timeline' : null]), 'liveMobileDefault' => $hasSummaryTab ? 'summary' : null])
             </div>
         @endif
@@ -501,6 +502,23 @@ document.addEventListener('DOMContentLoaded', function () {
                 col.style.minWidth = ''; col.style.width = ''; col.style.marginRight = '';
                 if (list) list.style.minWidth = '';
             });
+            // 公演日の見出しが曲名より長いときは、見出しの幅（列の幅まで）も入れる（見出しが右にはみ出して、全体が右に寄って見えるため）
+            cols.forEach(function (col) {
+                var heading = col.querySelector('.setlist-subtitle-heading');
+                if (!heading) return;
+                // 文字の幅（見出しの中の文字の左端から右端まで）
+                var left = Infinity, right = -Infinity;
+                var walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+                while (walker.nextNode()) {
+                    if (!walker.currentNode.textContent.trim()) continue;
+                    var range = document.createRange();
+                    range.selectNodeContents(walker.currentNode);
+                    Array.prototype.forEach.call(range.getClientRects(), function (rect) {
+                        if (rect.width) { left = Math.min(left, rect.left); right = Math.max(right, rect.right); }
+                    });
+                }
+                if (right > left) maxWidth = Math.max(maxWidth, Math.min(right - left, col.getBoundingClientRect().width));
+            });
             var last = cols[cols.length - 1];
             var overflows = row.scrollWidth > row.clientWidth;
             var gap = last.getBoundingClientRect().width - Math.ceil(maxWidth);
@@ -563,7 +581,8 @@ document.addEventListener('DOMContentLoaded', function () {
         document.fonts.ready.then(updateSummarySubtitleAccordions);
     }
     document.querySelectorAll('.setlist-row').forEach(function (row) {
-        if (row.scrollWidth > row.clientWidth) {
+        // はみ出す段は左から並べる（スマホ）。PC は fitColumnWidths で決める（ここで上書きすると、詰めた段が右に寄る）
+        if (!window.matchMedia('(min-width: 768px)').matches && row.scrollWidth > row.clientWidth) {
             row.style.justifyContent = 'flex-start';
         }
         var areas = row.querySelectorAll('.setlist-subtitle-area');

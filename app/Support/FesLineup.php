@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 class FesLineup
 {
     /**
-     * @return Collection<int, array{artist_id: int, name: string, url: ?string, current: bool, sameDay: bool, dates: string}> 2組以上いなければ空
+     * @return Collection<int, array{artist_id: int, name: string, url: ?string, current: bool, sameDay: bool, dates: string}> 2組以上いなければ空（フェス・イベントは1組でも）
      */
     public static function for(DbConcert $concert): Collection
     {
@@ -31,14 +31,15 @@ class FesLineup
 
         $rows = $concerts->map(fn ($other) => [
             'artist_id' => (int) $other->artist_id,
-            'name' => $other->artist->name,
+            'name' => $other->stageName(),
             'url' => route('live.show', $other->id),
             'current' => $other->id === $concert->id,
             'sameDay' => $other->id !== $concert->id && $sameDayAs($entries[$other->id]),
             'dates' => static::dateLabel($entries[$other->id]->pluck('date')->all()),
             'first' => $entries[$other->id]->first()['date'] ?? substr((string) $other->date1, 0, 10),
         ])->values();
-        if ($rows->count() < 2) {
+        // フェス・イベント（type 2）は1組だけでも出す。ほかのライブは2組以上いるときだけ
+        if ($rows->count() < (in_array((int) $concert->type, [2], true) ? 1 : 2)) {
             return collect();
         }
 

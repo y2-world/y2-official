@@ -148,12 +148,10 @@ class MyPageStatsController extends Controller
             abort(404);
         }
 
-        // type=4（ソロ）は本人単独のプロジェクトであり、アーティスト本体の統計には含めない
-        // （イベント・ap bank fesはそのアーティスト自身としての出演なので含める）
         $attendances = $this->statsUser
             ->attendances()
             ->with('dbSetlist.tour')
-            ->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $id)->where('type', '!=', 4))
+            ->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $id))
             ->get();
 
         $totalShows = $attendances->count();
@@ -242,11 +240,11 @@ class MyPageStatsController extends Controller
         $tabArtists = $this->tabArtists($artistRef);
 
         // トピックス（最近初めて聴いた曲・久しぶりに聴いた曲・自分が聴いた「久しぶり」・初めて聴いた曲の年表）。
-        // 生で聴いた曲の記録なので、ソロ（type=4）の参加記録も入れる（My Page 全体の stats と同じ）
+        // 生で聴いた曲の記録なので、組になっているアーティスト（ソロプロジェクトとそのバンド）の参加記録も入れる
         $topicAttendances = $this->statsUser
             ->attendances()
             ->with('dbSetlist.tour')
-            ->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $id))
+            ->whereHas('dbSetlist.tour', fn ($q) => $q->ofSongArtist($id))
             ->get();
         $heard = \App\Support\ArtistTopics::heardFromAttendances($topicAttendances);
         $topics = new \App\Support\ArtistTopics((int) $artist->id);
@@ -453,12 +451,12 @@ class MyPageStatsController extends Controller
 
         $attendedSetlistIds = $externalUser
             ->attendances()
-            ->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $artistId))
+            ->whereHas('dbSetlist.tour', fn ($q) => $q->ofSongArtist($artistId))
             ->pluck('db_setlist_id');
 
         $setlists = DbSetlist::whereIn('id', $attendedSetlistIds)->with('tour')->get();
 
-        // type=0（ツアー）・1（単発ライブ）以外（イベント・ap bank fes・ソロ）はFES扱いとし、
+        // type=0（ツアー）・1（単発ライブ）以外（イベント）はFES扱いとし、
         // そちらでしか演奏されていない曲は台紙上で区別できるようにする
         $playedDbSongIdsNormal = [];
         $playedDbSongIdsFes = [];

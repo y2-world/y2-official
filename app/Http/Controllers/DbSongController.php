@@ -161,7 +161,7 @@ class DbSongController extends Controller
                 ->yukiHeard($songs->artist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get())['heard']);
         } elseif ($songStats && $secondTab === 'mine') {
             $songListens = \App\Support\ArtistTopics::songListens((int) $songs->id, \App\Support\ArtistTopics::heardFromAttendances(
-                $externalUser->attendances()->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $songs->artist_id))->get()));
+                $externalUser->attendances()->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($q) => $q->ofSongArtist($songs->artist_id))->get()));
         }
         if ($songStats && $request->query('tab') === 'analyze') {
             $initialTab = 'analyze';

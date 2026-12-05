@@ -827,7 +827,7 @@ class SlSetlistResource extends Resource
                             ])->default('guest')->inline(),
                             Forms\Components\TextInput::make('featuring')->label('共演者・アーティスト')->placeholder('例: ゲスト名')->maxLength(255),
                             Forms\Components\TextInput::make('alternative_title')->label('別表記')->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))->placeholder('例: I\'LL BE')->maxLength(255),
-                        ])->collapsible()->collapsed()->columnSpanFull(),
+                        ])->collapsible()->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))->columnSpanFull(),
                     ])
                     ->defaultItems(0)->live()->reorderable()
                     ->itemLabel(function (array $state, $component, Forms\Get $get): ?string {
@@ -1262,9 +1262,7 @@ class SlSetlistResource extends Resource
                                     ->live()
                                     ->afterStateUpdated(function ($state, $set) {
                                         $set('song', static::resolveSongOptionValue($state));
-                                        // 曲を差し替えたのに別表記（前の曲用のライブバージョン名等）が
-                                        // 残ってしまい、差し替え後の曲と噛み合わない表記のまま表示され続ける
-                                        // 事故を防ぐため、曲を変更したタイミングで別表記はクリアする
+                                        // 曲を差し替えても別表記・共演者は残す
                                         DbSetlistResource::clearSongDetails($set);
                                     })
                                     ->createOptionForm([
@@ -1325,7 +1323,7 @@ class SlSetlistResource extends Resource
                                             ->maxLength(255),
                                     ])
                                     ->collapsible() // ← 折りたたみ可能
-                                    ->collapsed()   // ← 初期は閉じる
+                                    ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
                                     ->columnSpanFull(),
                             ])
                             ->columns(1)
@@ -1449,9 +1447,7 @@ class SlSetlistResource extends Resource
                                     ->live()
                                     ->afterStateUpdated(function ($state, $set) {
                                         $set('song', static::resolveSongOptionValue($state));
-                                        // 曲を差し替えたのに別表記（前の曲用のライブバージョン名等）が
-                                        // 残ってしまい、差し替え後の曲と噛み合わない表記のまま表示され続ける
-                                        // 事故を防ぐため、曲を変更したタイミングで別表記はクリアする
+                                        // 曲を差し替えても別表記・共演者は残す
                                         DbSetlistResource::clearSongDetails($set);
                                     })
                                     ->createOptionForm([
@@ -1473,7 +1469,7 @@ class SlSetlistResource extends Resource
 
                                 Forms\Components\Section::make('詳細設定')
                                     ->collapsible()
-                                    ->collapsed()
+                                    ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
                                     ->schema([
                                         Forms\Components\Grid::make(2)->schema([
                                             Forms\Components\Toggle::make('medley')
@@ -1518,9 +1514,7 @@ class SlSetlistResource extends Resource
                                             ->live()
                                             ->afterStateUpdated(function ($state, $set) {
                                         $set('song', static::resolveSongOptionValue($state));
-                                        // 曲を差し替えたのに別表記（前の曲用のライブバージョン名等）が
-                                        // 残ってしまい、差し替え後の曲と噛み合わない表記のまま表示され続ける
-                                        // 事故を防ぐため、曲を変更したタイミングで別表記はクリアする
+                                        // 曲を差し替えても別表記・共演者は残す
                                         DbSetlistResource::clearSongDetails($set);
                                     })
                                             ->createOptionForm([
@@ -1577,7 +1571,7 @@ class SlSetlistResource extends Resource
                                                 ->dehydrated(),
                                             ])
                                             ->collapsible()
-                                            ->collapsed()
+                                            ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
                                             ->compact()
                                             ->columnSpanFull(),
                                     ])
@@ -1673,9 +1667,7 @@ class SlSetlistResource extends Resource
                                     ->live()
                                     ->afterStateUpdated(function ($state, $set) {
                                         $set('song', static::resolveSongOptionValue($state));
-                                        // 曲を差し替えたのに別表記（前の曲用のライブバージョン名等）が
-                                        // 残ってしまい、差し替え後の曲と噛み合わない表記のまま表示され続ける
-                                        // 事故を防ぐため、曲を変更したタイミングで別表記はクリアする
+                                        // 曲を差し替えても別表記・共演者は残す
                                         DbSetlistResource::clearSongDetails($set);
                                     })
                                     ->createOptionForm([
@@ -1697,7 +1689,7 @@ class SlSetlistResource extends Resource
 
                                 Forms\Components\Section::make('詳細設定')
                                     ->collapsible()
-                                    ->collapsed()
+                                    ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
                                     ->schema([
                                         Forms\Components\Grid::make(2)->schema([
                                             Forms\Components\Toggle::make('medley')
@@ -1741,9 +1733,7 @@ class SlSetlistResource extends Resource
                                             ->live()
                                             ->afterStateUpdated(function ($state, $set) {
                                         $set('song', static::resolveSongOptionValue($state));
-                                        // 曲を差し替えたのに別表記（前の曲用のライブバージョン名等）が
-                                        // 残ってしまい、差し替え後の曲と噛み合わない表記のまま表示され続ける
-                                        // 事故を防ぐため、曲を変更したタイミングで別表記はクリアする
+                                        // 曲を差し替えても別表記・共演者は残す
                                         DbSetlistResource::clearSongDetails($set);
                                     })
                                             ->createOptionForm([
@@ -1800,7 +1790,7 @@ class SlSetlistResource extends Resource
                                                 ->dehydrated(),
                                             ])
                                             ->collapsible()
-                                            ->collapsed()
+                                            ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
                                             ->compact()
                                             ->columnSpanFull(),
                                     ])
@@ -1995,8 +1985,6 @@ class SlSetlistResource extends Resource
                                 0 => 'ツアー',
                                 1 => '単発ライブ',
                                 2 => 'イベント',
-                                3 => 'ap bank fes',
-                                4 => 'ソロ',
                             ])
                             ->default(0)
                             ->required(),

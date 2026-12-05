@@ -76,7 +76,7 @@ class ManageArtistConcerts extends ListRecords
                 Tables\Columns\TextColumn::make('type')
                     ->label('タイプ')
                     ->formatStateUsing(fn ($state) => match ((int) $state) {
-                        0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント', 3 => 'ap bank fes', 4 => 'ソロ', default => '-',
+                        0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント', default => '-',
                     }),
                 Tables\Columns\TextColumn::make('date1')->label('開始日')->date('Y.m.d')->sortable(),
                 Tables\Columns\TextColumn::make('date2')->label('終了日')->date('Y.m.d')->sortable(),
@@ -91,7 +91,7 @@ class ManageArtistConcerts extends ListRecords
                     ->query(fn ($query, array $data) => filled($data['value']) ? $query->ofArtist($data['value']) : $query),
                 Tables\Filters\SelectFilter::make('type')
                     ->label('種別')
-                    ->options(fn () => [0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント'] + (AdminData::isMember() ? [] : [3 => 'ap bank fes', 4 => 'ソロ'])),
+                    ->options([0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント']),
                 Tables\Filters\SelectFilter::make('year')
                     ->label('年')
                     ->options(fn () => AdminData::query('concert')

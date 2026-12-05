@@ -80,10 +80,7 @@ class StatsController extends Controller
             if (!$artistId) {
                 return redirect('/database');
             }
-            $type = in_array($request->get('type'), ['tours', 'events'], true)
-                ? $request->get('type')
-                : 'all';
-            return $this->getDatabaseStats((int)$artistId, $type);
+            return $this->getDatabaseStats((int)$artistId);
         }
 
         // Personal stats (参加したライブの履歴)
@@ -481,7 +478,7 @@ class StatsController extends Controller
     // Database統計（ツアー情報）
     // =====================================
 
-    private function getDatabaseStats(int $artistId, string $type = 'all')
+    private function getDatabaseStats(int $artistId)
     {
         $artist = Artist::findOrFail($artistId);
         // 「公演数統計に切替」（?count=shows）：パネルと曲のランキングを、ツアー・ライブの数ではなく公演の数で出す。
@@ -490,18 +487,18 @@ class StatsController extends Controller
         // 福山雅治のみ：DOUBLE ENCORE（弾き語り）を除いた版も用意して、画面上のチェックでその場で切り替える
         $isHikigatariArtist = $artistId === \App\Support\EncoreBlocks::HIKIGATARI_ARTIST_ID;
         $topics = new \App\Support\ArtistTopics($artistId);
-        // 本編ラスト曲（トピックス）は種類で絞らずに数えるので、公演も全部のツアー・ライブで
-        $ownShows = \App\Support\PatternShows::of(DbSetlist::whereIn('tour_id', $this->databaseConcertIds([$artistId], 'all'))->get());
+        // 本編ラスト曲（トピックス）の公演の数（イベントは closingSongs の中で除く）
+        $ownShows = \App\Support\PatternShows::of(DbSetlist::whereIn('tour_id', $this->databaseConcertIds([$artistId]))->get());
         $countModes = [];
         foreach (['tours' => false, 'shows' => true] as $mode => $modeByShows) {
             $countModes[$mode] = [
-                'overall' => $this->getDatabaseOverallStats($artistId, $type, $modeByShows),
-                'songs' => $this->getDatabaseSongStats($artistId, $type, false, $modeByShows),
-                'songsNoDoubleEncore' => $isHikigatariArtist ? $this->getDatabaseSongStats($artistId, $type, true, $modeByShows) : [],
-                'encore' => $this->getDatabaseEncoreSongStats($artistId, $type, false, $modeByShows, null),
-                'encoreNoDoubleEncore' => $isHikigatariArtist ? $this->getDatabaseEncoreSongStats($artistId, $type, true, $modeByShows, null) : [],
-                'doubleEncore' => $isHikigatariArtist ? $this->getDatabaseDoubleEncoreSongStats($artistId, $type, $modeByShows) : [],
-                'opening' => $this->getDatabaseOpeningSongStats($artistId, $type, $modeByShows, null),
+                'overall' => $this->getDatabaseOverallStats($artistId, $modeByShows),
+                'songs' => $this->getDatabaseSongStats($artistId, false, $modeByShows),
+                'songsNoDoubleEncore' => $isHikigatariArtist ? $this->getDatabaseSongStats($artistId, true, $modeByShows) : [],
+                'encore' => $this->getDatabaseEncoreSongStats($artistId, false, $modeByShows, null),
+                'encoreNoDoubleEncore' => $isHikigatariArtist ? $this->getDatabaseEncoreSongStats($artistId, true, $modeByShows, null) : [],
+                'doubleEncore' => $isHikigatariArtist ? $this->getDatabaseDoubleEncoreSongStats($artistId, $modeByShows) : [],
+                'opening' => $this->getDatabaseOpeningSongStats($artistId, $modeByShows, null),
                 'closing' => $topics->closingSongs($modeByShows ? $ownShows : null),
             ];
         }
@@ -535,10 +532,10 @@ class StatsController extends Controller
         $encoreSongStatsNoDoubleEncore = $current['encoreNoDoubleEncore'];
         $doubleEncoreSongStats = $current['doubleEncore'];
         $openingSongStats = $current['opening'];
-        $longestSetlists = $this->getDatabaseLongestSetlists($artistId, $type);
-        $yearStats = $this->getDatabaseYearStats($artistId, $type);
-        $venueStats = $this->getDatabaseVenueStats($artistId, $type);
-        $tourShowStats = $this->getDatabaseTourShowStats($artistId, $type);
+        $longestSetlists = $this->getDatabaseLongestSetlists($artistId);
+        $yearStats = $this->getDatabaseYearStats($artistId);
+        $venueStats = $this->getDatabaseVenueStats($artistId);
+        $tourShowStats = $this->getDatabaseTourShowStats($artistId);
 
         // タブの「Artists」：セットリストが登録されているアーティストのDatabaseのstatsに切り替える（今のアーティストを選んだ状態）
         $tourArtistIds = DbConcert::whereIn('id', DbSetlist::distinct()->pluck('tour_id'))->distinct()->pluck('artist_id');
@@ -556,7 +553,7 @@ class StatsController extends Controller
         if (!$externalUser) {
             $personalStatsLink = null;
         } elseif (!$externalUser->is_yuki) {
-            $attended = $externalUser->attendances()->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $artistId))->exists();
+            $attended = $externalUser->attendances()->whereHas('dbSetlist.tour', fn ($q) => $q->ofSongArtist($artistId))->exists();
             if ($attended) {
                 $personalStatsLink = ['url' => route('mypage.stats.artist', 'official-' . $artistId), 'label' => 'My Statistics'];
             }
@@ -590,21 +587,38 @@ class StatsController extends Controller
         ));
     }
 
-    // $byShows: ツアー・ライブの数の代わりに公演の数（Total Shows）、平均曲数も公演ごとに数える
-    private function getDatabaseOverallStats(int $artistId, string $type = 'all', bool $byShows = false)
+    // 曲を数えるか：そのアーティストの曲。ソロプロジェクトは、自分のライブで演奏した帰属しているバンドの曲も数える（桜井和寿のライブの Mr.Children の曲など）
+    private function statsSongCounter(int $artistId, $tourIds): callable
     {
-        $tourIds = $this->databaseConcertIds([$artistId], $type);
+        $songArtistIds = DbSong::pluck('artist_id', 'id');
+        $bandId = Artist::whereKey($artistId)->value('band_artist_id');
+        $ownTourIds = $bandId ? DbConcert::whereIn('id', $tourIds)->where('artist_id', $artistId)->pluck('id')->flip() : collect();
+
+        return function ($song, $tourId) use ($songArtistIds, $artistId, $bandId, $ownTourIds) {
+            if (!is_numeric($song)) {
+                return false;
+            }
+            $songArtistId = $songArtistIds[(int) $song] ?? null;
+
+            return $songArtistId === $artistId || ($bandId && $songArtistId === (int) $bandId && isset($ownTourIds[(int) $tourId]));
+        };
+    }
+
+    // $byShows: ツアー・ライブの数の代わりに公演の数（Total Shows）、平均曲数も公演ごとに数える
+    private function getDatabaseOverallStats(int $artistId, bool $byShows = false)
+    {
+        $tourIds = $this->databaseConcertIds([$artistId]);
         $totalTours = $tourIds->count();
         $totalSetlistPatterns = DbSetlist::whereIn('tour_id', $tourIds)->count();
         $totalSongs = DbSong::where('artist_id', $artistId)->count();
 
-        $songArtistIds = DbSong::pluck('artist_id', 'id');
-        $crossoverTourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId), $type);
+        $crossoverTourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId));
+        $isCounted = $this->statsSongCounter($artistId, $crossoverTourIds);
         $uniqueSongIds = [];
         $tourSetlists = DbSetlist::whereIn('tour_id', $crossoverTourIds)->get();
         foreach ($tourSetlists as $setlist) {
             foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $s) {
-                if (isset($s['song']) && is_numeric($s['song']) && ($songArtistIds[(int)$s['song']] ?? null) === $artistId) {
+                if (isset($s['song']) && $isCounted($s['song'], $setlist->tour_id)) {
                     $uniqueSongIds[(int)$s['song']] = true;
                 }
             }
@@ -612,7 +626,7 @@ class StatsController extends Controller
         $uniqueSongsInTours = count($uniqueSongIds);
 
         // 平均曲数は、そのアーティストのツアーと単発ライブ（type 0・1）のセットリストだけで数える
-        // （イベント・ap bank fes・ソロ、組になっているソロプロジェクト・バンドのツアーは入れない）
+        // （イベント、組になっているソロプロジェクト・バンドのツアーは入れない）
         $averageTourIds = DbConcert::whereIn('id', $tourIds)->whereIn('type', [0, 1])->pluck('id');
         $ownSetlists = $tourSetlists->whereIn('tour_id', $averageTourIds->all());
         // 公演数のときは、パターンの曲数をそのパターンの公演の数だけ数える
@@ -665,9 +679,9 @@ class StatsController extends Controller
     }
 
     // Most Shows Tours：公演の多いツアー・ライブ。多い順に25件、同じ数なら新しい順
-    private function getDatabaseTourShowStats(int $artistId, string $type = 'all')
+    private function getDatabaseTourShowStats(int $artistId)
     {
-        $tourIds = $this->databaseConcertIds([$artistId], $type);
+        $tourIds = $this->databaseConcertIds([$artistId]);
         $counts = $this->databaseTourShowCounts($tourIds);
         $tours = DbConcert::whereIn('id', array_keys($counts))->get(['id', 'title', 'date1'])->keyBy('id');
 
@@ -713,17 +727,17 @@ class StatsController extends Controller
     }
 
     // $byShows: 演奏されたツアーの数ではなく、公演の数で数える
-    private function getDatabaseSongStats(int $artistId, string $type = 'all', bool $excludeDoubleEncore = false, bool $byShows = false)
+    private function getDatabaseSongStats(int $artistId, bool $excludeDoubleEncore = false, bool $byShows = false)
     {
-        $songArtistIds = DbSong::pluck('artist_id', 'id');
-        $tourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId), $type);
+        $tourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId));
+        $isCounted = $this->statsSongCounter($artistId, $tourIds);
         $tourSetlists = DbSetlist::whereIn('tour_id', $tourIds)->get();
         $patternShows = $byShows ? \App\Support\PatternShows::of($tourSetlists) : [];
         $songTourCounts = [];
 
         foreach ($tourSetlists as $setlist) {
             foreach (array_merge($setlist->setlist ?? [], $this->statsEncore($setlist, $excludeDoubleEncore)) as $s) {
-                if (isset($s['song']) && is_numeric($s['song']) && ($songArtistIds[(int)$s['song']] ?? null) === $artistId) {
+                if (isset($s['song']) && $isCounted($s['song'], $setlist->tour_id)) {
                     $songId = (int)$s['song'];
                     foreach ($this->statsCountUnits($setlist, $patternShows, $byShows) as $unit) {
                         $songTourCounts[$songId][$unit] = true;
@@ -754,12 +768,9 @@ class StatsController extends Controller
         return $stats;
     }
 
-    private function getDatabaseYearStats(int $artistId, string $type = 'all')
+    private function getDatabaseYearStats(int $artistId)
     {
-        $query = DbConcert::where('artist_id', $artistId);
-        $this->applyDatabaseTypeFilter($query, $type);
-
-        return $query
+        return DbConcert::where('artist_id', $artistId)
             ->select(DB::raw($this->dateExtractRaw('date1', 'YEAR') . ' as year'), DB::raw('count(*) as count'))
             ->whereNotNull('date1')
             ->groupBy('year')
@@ -770,11 +781,11 @@ class StatsController extends Controller
 
     // Top Venues：スケジュールに出てくる会場ごとの公演数（今日までの公演）。多い順に25件、同じ数なら最後の公演が新しい順。
     // 会場のページと同じく、ツアーと単発ライブだけで数える（DbConcert::venuePageEntries）
-    private function getDatabaseVenueStats(int $artistId, string $type = 'all')
+    private function getDatabaseVenueStats(int $artistId)
     {
         $today = now()->toDateString();
 
-        return DbConcert::venuePageEntries($artistId, fn ($query) => $this->applyDatabaseTypeFilter($query, $type))
+        return DbConcert::venuePageEntries($artistId)
             ->filter(fn ($entry) => $entry['date'] <= $today)
             ->groupBy('venue')
             ->map(fn ($rows, $venue) => (object) ['venue' => $venue, 'count' => $rows->count(), 'last' => $rows->max('date')])
@@ -784,16 +795,16 @@ class StatsController extends Controller
     }
 
     // 福山雅治のDOUBLE ENCORE（弾き語り）で演奏された曲。数え方は他のランキングと同じく、演奏されたツアーの数
-    private function getDatabaseDoubleEncoreSongStats(int $artistId, string $type = 'all', bool $byShows = false)
+    private function getDatabaseDoubleEncoreSongStats(int $artistId, bool $byShows = false)
     {
-        $songArtistIds = DbSong::pluck('artist_id', 'id');
-        $tourIds = $this->databaseConcertIds([$artistId], $type);
+        $tourIds = $this->databaseConcertIds([$artistId], true);
+        $isCounted = $this->statsSongCounter($artistId, $tourIds);
         $tourSetlists = DbSetlist::whereIn('tour_id', $tourIds)->get();
         $patternShows = $byShows ? \App\Support\PatternShows::of($tourSetlists) : [];
         $counts = [];
         foreach ($tourSetlists as $setlist) {
             foreach (\App\Support\EncoreBlocks::doubleEncore((array) ($setlist->encore ?? [])) as $s) {
-                if (isset($s['song']) && is_numeric($s['song']) && ($songArtistIds[(int)$s['song']] ?? null) === $artistId) {
+                if (isset($s['song']) && $isCounted($s['song'], $setlist->tour_id)) {
                     foreach ($this->statsCountUnits($setlist, $patternShows, $byShows) as $unit) {
                         $counts[(int)$s['song']][$unit] = true;
                     }
@@ -812,17 +823,17 @@ class StatsController extends Controller
     }
 
     // $limit: 上位何曲まで（null なら全曲。もう一方の数え方での順位を出すのに使う）
-    private function getDatabaseEncoreSongStats(int $artistId, string $type = 'all', bool $excludeDoubleEncore = false, bool $byShows = false, ?int $limit = 10)
+    private function getDatabaseEncoreSongStats(int $artistId, bool $excludeDoubleEncore = false, bool $byShows = false, ?int $limit = 10)
     {
-        $songArtistIds = DbSong::pluck('artist_id', 'id');
-        $tourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId), $type);
+        $tourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId), true);
+        $isCounted = $this->statsSongCounter($artistId, $tourIds);
         $tourSetlists = DbSetlist::whereIn('tour_id', $tourIds)->get();
         $patternShows = $byShows ? \App\Support\PatternShows::of($tourSetlists) : [];
         $counts = [];
 
         foreach ($tourSetlists as $setlist) {
             foreach ($this->statsEncore($setlist, $excludeDoubleEncore) as $s) {
-                if (isset($s['song']) && is_numeric($s['song']) && ($songArtistIds[(int)$s['song']] ?? null) === $artistId) {
+                if (isset($s['song']) && $isCounted($s['song'], $setlist->tour_id)) {
                     foreach ($this->statsCountUnits($setlist, $patternShows, $byShows) as $unit) {
                         $counts[(int)$s['song']][$unit] = true;
                     }
@@ -842,17 +853,17 @@ class StatsController extends Controller
         return $stats;
     }
 
-    private function getDatabaseOpeningSongStats(int $artistId, string $type = 'all', bool $byShows = false, ?int $limit = 10)
+    private function getDatabaseOpeningSongStats(int $artistId, bool $byShows = false, ?int $limit = 10)
     {
-        $songArtistIds = DbSong::pluck('artist_id', 'id');
-        $tourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId), $type);
+        $tourIds = $this->databaseConcertIds($this->crossoverTourArtistIds($artistId), true);
+        $isCounted = $this->statsSongCounter($artistId, $tourIds);
         $tourSetlists = DbSetlist::whereIn('tour_id', $tourIds)->get();
         $patternShows = $byShows ? \App\Support\PatternShows::of($tourSetlists) : [];
         $counts = [];
 
         foreach ($tourSetlists as $setlist) {
             $songs = $setlist->setlist ?? [];
-            if (!empty($songs) && isset($songs[0]['song']) && is_numeric($songs[0]['song']) && ($songArtistIds[(int)$songs[0]['song']] ?? null) === $artistId) {
+            if (!empty($songs) && isset($songs[0]['song']) && $isCounted($songs[0]['song'], $setlist->tour_id)) {
                 foreach ($this->statsCountUnits($setlist, $patternShows, $byShows) as $unit) {
                     $counts[(int)$songs[0]['song']][$unit] = true;
                 }
@@ -871,13 +882,11 @@ class StatsController extends Controller
         return $stats;
     }
 
-    private function getDatabaseLongestSetlists(int $artistId, string $type = 'all')
+    private function getDatabaseLongestSetlists(int $artistId)
     {
-        // type=2（イベント）・3（ap bank fes）・4（ソロ）は他アーティストとの合同編成や
-        // 単独プロジェクトのため、そのアーティスト単独のセットリスト長の比較には含めない
-        $query = DbConcert::where('artist_id', $artistId)->whereNotIn('type', [2, 3, 4]);
-        $this->applyDatabaseTypeFilter($query, $type);
-        $tourIds = $query->pluck('id');
+        // type=2（イベント）は他アーティストとの合同編成のため、
+        // そのアーティスト単独のセットリスト長の比較には含めない
+        $tourIds = DbConcert::where('artist_id', $artistId)->where('type', '!=', 2)->pluck('id');
         $tourSetlists = DbSetlist::whereIn('tour_id', $tourIds)->get();
         $lengths = [];
 
@@ -900,20 +909,11 @@ class StatsController extends Controller
         return array_slice($lengths, 0, 5);
     }
 
-    private function databaseConcertIds(array $artistIds, string $type): \Illuminate\Support\Collection
+    // $withoutEvents: イベント（type 2）を除く。曲の位置（1曲目・アンコール・本編最後）は、持ち時間の短いイベントを入れると
+    // 定番曲ばかりになったり、2曲だけの演奏が混ざったりして正しく数えられないので、ツアーと単発ライブだけで数える
+    private function databaseConcertIds(array $artistIds, bool $withoutEvents = false): \Illuminate\Support\Collection
     {
-        $query = DbConcert::whereIn('artist_id', $artistIds);
-        $this->applyDatabaseTypeFilter($query, $type);
-        return $query->pluck('id');
-    }
-
-    private function applyDatabaseTypeFilter($query, string $type): void
-    {
-        if ($type === 'tours') {
-            $query->whereIn('type', [0, 1]);
-        } elseif ($type === 'events') {
-            $query->where('type', 2);
-        }
+        return DbConcert::whereIn('artist_id', $artistIds)->when($withoutEvents, fn ($q) => $q->where('type', '!=', 2))->pluck('id');
     }
 
     // =====================================
@@ -934,10 +934,8 @@ class StatsController extends Controller
         } else {
             $slToDbSong = SlSong::whereNotNull('db_song_id')->pluck('db_song_id', 'id');
         }
-        // Database でそのアーティストのソロ（type=4、Mr.Children のメンバーのソロ活動）があった日。
-        // Yuki's Setlists ではフェスとして入れ、出演者は「桜井和寿」などになっているので、その日のフェスは出演者を問わずそのアーティストの曲を聴いた曲にする
-        $soloDates = DbConcert::where('artist_id', (int) $artist->id)->where('type', 4)->whereNotNull('date1')->get(['date1', 'date2'])
-            ->map(fn ($concert) => [substr((string) $concert->date1, 0, 10), substr((string) ($concert->date2 ?: $concert->date1), 0, 10)]);
+        // フェスでは、組になっているアーティスト（ソロプロジェクトとそのバンド。桜井和寿と Mr.Children など）のステージで演奏したそのアーティストの曲も、聴いた曲にする
+        $pairArtistIds = collect(Artist::songArtistIds((int) $artist->id))->reject(fn ($id) => $id === (int) $artist->id)->map(fn ($id) => (string) $id)->flip();
         $ownSlSongIds = SlSong::where('artist_id', (int) $artist->id)->pluck('id')->flip();
         $heard = [];
         foreach ($setlists as $setlist) {
@@ -947,11 +945,10 @@ class StatsController extends Controller
             } elseif ($this->isCrossoverLive($setlist, (int) $artist->id)) {
                 $items = $this->ownSongsIn(array_merge($setlist->setlist ?? [], $setlist->encore ?? []), (int) $artist->id);
             } elseif ($setlist->fes == 1) {
-                $date = substr((string) $setlist->date, 0, 10);
-                $isSolo = $soloDates->contains(fn ($range) => $range[0] <= $date && $date <= $range[1]);
                 $items = array_filter($this->flattenFesSongs(array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? [])),
                     fn ($songData) => (isset($songData['artist']) && (string) $songData['artist'] === (string) $artist->id)
-                        || ($isSolo && is_numeric($songData['song'] ?? null) && isset($ownSlSongIds[(int) $songData['song']])));
+                        || (isset($songData['artist']) && isset($pairArtistIds[(string) $songData['artist']])
+                            && is_numeric($songData['song'] ?? null) && isset($ownSlSongIds[(int) $songData['song']])));
             }
             $songIds = [];
             foreach ($items as $songData) {

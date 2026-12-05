@@ -326,7 +326,7 @@
                     @foreach ($group['rows'] as $attendance)
                         @php
                             $tour = $attendance->attendedTour;
-                            $isFes = in_array((int) ($tour?->type ?? 0), [2, 3, 4], true);
+                            $isFes = in_array((int) ($tour?->type ?? 0), [2], true);
                             $artistRef = $tour?->artist ? ($attendance->is_official ? 'official' : 'user') . '-' . $tour->artist->id : null;
                             $cardPosted = $showPostedCol ? $postedInner($attendance) : '';
                         @endphp
@@ -396,7 +396,7 @@
                             @php
                                 $isOfficial = $attendance->is_official;
                                 $tour = $attendance->attendedTour;
-                                $isFes = in_array((int) ($tour?->type ?? 0), [2, 3, 4], true);
+                                $isFes = in_array((int) ($tour?->type ?? 0), [2], true);
                                 $artistRef = $tour?->artist ? ($isOfficial ? 'official' : 'user') . '-' . $tour->artist->id : null;
                             @endphp
                             <tr{!! $postedAttr($attendance) !!}>
@@ -454,7 +454,7 @@
                                 @php
                                     $isOfficial = $attendance->is_official;
                                     $tour = $attendance->attendedTour;
-                                    $isFes = in_array((int) ($tour?->type ?? 0), [2, 3, 4], true);
+                                    $isFes = in_array((int) ($tour?->type ?? 0), [2], true);
                                     $artistRef = $tour?->artist ? ($isOfficial ? 'official' : 'user') . '-' . $tour->artist->id : null;
                                     $showUrl = $attendanceUrl($attendance);
                                 @endphp

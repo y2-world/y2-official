@@ -35,12 +35,17 @@ class DbSetlistResource extends Resource
         return $credit === '' ? $song->title : $song->title . ' - ' . e($credit);
     }
 
-    // 曲を差し替えたら、前の曲用の別表記・共演者・アーティストと表示形式を消す（メドレー・日替わりの印は曲の並びの印なので残す）
+    // 詳細設定に何か入っている曲は、編集画面で詳細設定を開いたまま出す（入っていることに気づけるように）
+    public static function hasSongDetails(Forms\Get $get): bool
+    {
+        return (bool) $get('medley') || (bool) $get('is_daily')
+            || filled($get('medley_title')) || filled($get('daily_note'))
+            || filled($get('featuring')) || filled($get('alternative_title'));
+    }
+
+    // 曲を差し替えても、別表記・共演者・表示形式・メドレー・日替わりの印はそのまま残す
     public static function clearSongDetails(Forms\Set $set, $song = null): void
     {
-        $set('alternative_title', null);
-        $set('featuring', null);
-        $set('featuring_type', 'guest');
         // 「＋」で曲名の文字のまま入れた曲は、同じ曲名の登録曲があっても別の曲として扱う（DbSong::isTextEntry）
         $set('as_text', $song !== null && $song !== '' && !is_numeric($song) ? true : null);
     }
@@ -722,7 +727,7 @@ class DbSetlistResource extends Resource
                         ])->default('guest')->inline(),
                         Forms\Components\TextInput::make('featuring')->label('共演者・アーティスト')->maxLength(255),
                         Forms\Components\TextInput::make('alternative_title')->label('別表記')->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSong($get('song')))->maxLength(255),
-                    ])->collapsible()->collapsed()->columnSpanFull(),
+                    ])->collapsible()->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))->columnSpanFull(),
                 ])->defaultItems(0)->live()->reorderable()
                     ->itemLabel(function (array $state, $component, Forms\Get $get): ?string {
                         $items = (array) $get('data.setlist', true);
@@ -935,9 +940,7 @@ class DbSetlistResource extends Resource
                                     ->allowHtml()
                                     ->live()
                                     ->afterStateUpdated(function ($state, $set) {
-                                        // 曲を差し替えたのに別表記（前の曲用のライブバージョン名等）や共演者が
-                                        // 残ってしまい、差し替え後の曲と噛み合わない表記のまま表示され続ける
-                                        // 事故を防ぐため、曲を変更したタイミングでクリアする
+                                        // 曲を差し替えても別表記・共演者は残す（手入力の印 as_text だけ決め直す）
                                         static::clearSongDetails($set, $state);
                                     })
                                     ->getOptionLabelUsing(function ($value) {
@@ -1009,7 +1012,7 @@ class DbSetlistResource extends Resource
                                     ])
                                     ->columns(2)
                                     ->collapsible()
-                                    ->collapsed()
+                                    ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
                                     ->columnSpanFull(),
                             ])
                             ->columns(1)

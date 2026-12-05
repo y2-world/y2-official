@@ -13,7 +13,7 @@ class DbConcertController extends Controller
 {
     private const SUMMARY_WITHOUT_DIFFERENCES_TOUR_IDS = [47, 218, 220];
 
-    // 一覧の絞り込み（?type=）→ そこに出すライブの type。1 = Live（ツアーと単発ライブ）、6 = Tours、5 = 単発ライブ、2〜4 はそのまま
+    // 一覧の絞り込み（?type=）→ そこに出すライブの type。1 = Live（ツアーと単発ライブ）、6 = Tours、5 = 単発ライブ、2 = イベント
     // マイページのライブ一覧（UserConcertController）でも同じ ?type= を使う
     public static function listTypes($type): ?array
     {
@@ -21,7 +21,7 @@ class DbConcertController extends Controller
             '1' => [0, 1],
             '6' => [0],
             '5' => [1],
-            '2', '3', '4' => [(int) $type],
+            '2' => [2],
             default => null,
         };
     }
@@ -117,7 +117,7 @@ class DbConcertController extends Controller
         $artist = $tours->artist;
 
         // 一覧ページ（type別に絞り込まれたタブ）から来た場合、Previous/Nextの移動範囲を
-        // その一覧と同じtype（ツアー/イベント/ap bank fes/ソロ）内に絞り込む。
+        // その一覧と同じtype（ツアー/イベント）内に絞り込む。
         // 該当しない・指定が無い場合は従来通りアーティスト内の全ライブから前後に移動する。
         $from = $request->query('from');
         $tab = $request->query('tab');

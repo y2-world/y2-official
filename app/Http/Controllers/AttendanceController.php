@@ -50,8 +50,7 @@ class AttendanceController extends Controller
         if ($artistId) {
             [$kind, $id] = $this->splitRef($artistId);
             if ($kind === 'official') {
-                // type=4（ソロ）は本人単独のプロジェクトであり、アーティスト本体のライブ履歴には含めない
-                $query->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $id)->where('type', '!=', 4));
+                $query->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $id));
                 $filterArtist = Artist::find($id);
             } else {
                 $query->whereHas('userSetlist.concert', fn ($q) => $q->where('user_artist_id', $id));
@@ -187,7 +186,7 @@ class AttendanceController extends Controller
                     $songListens = \App\Support\ArtistTopics::songListens((int) $song->id, \App\Support\ArtistTopics::heardFromAttendances(
                         $isUserArtist
                             ? $targetUser->attendances()->with('userSetlist.concert')->whereHas('userSetlist.concert', fn ($q) => $q->where('user_artist_id', $songArtistId))->get()
-                            : $targetUser->attendances()->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $songArtistId))->get(),
+                            : $targetUser->attendances()->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($q) => $q->ofSongArtist($songArtistId))->get(),
                         $isUserArtist));
                     if ($request->query('tab') === 'analyze') {
                         $secondTab = 'analyze';
@@ -240,7 +239,7 @@ class AttendanceController extends Controller
         if ($artistId) {
             [$yearArtistKind, $yearArtistId] = $this->splitRef($artistId);
             if ($yearArtistKind === 'official') {
-                $yearQuery->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $yearArtistId)->where('type', '!=', 4));
+                $yearQuery->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $yearArtistId));
             } else {
                 $yearQuery->whereHas('userSetlist.concert', fn ($q) => $q->where('user_artist_id', $yearArtistId));
             }
@@ -281,7 +280,7 @@ class AttendanceController extends Controller
                 $targetUser->attendances()->with(['dbSetlist.tour', 'userSetlist.concert'])->get());
             // アーティストのプルダウンを Yuki's Setlists と同じく Live（単独のライブに行った）/ Fes（フェス・イベントでだけ見た）に分ける。
             // 年で絞り込んでいても、分け方は全期間で決める。フェス・イベントは一覧の表と同じく type 2・3・4
-            $liveTour = fn ($q) => $q->whereNotIn('type', [2, 3, 4]);
+            $liveTour = fn ($q) => $q->whereNotIn('type', [2]);
             $liveArtistRefs = array_merge(
                 $targetUser->attendances()->whereHas('dbSetlist.tour', $liveTour)->with('dbSetlist.tour')->get()->map(fn ($a) => 'official-' . $a->dbSetlist->tour->artist_id)->all(),
                 $targetUser->attendances()->whereHas('userSetlist.concert', $liveTour)->with('userSetlist.concert')->get()->map(fn ($a) => 'user-' . $a->userSetlist->concert->user_artist_id)->all(),
@@ -292,7 +291,7 @@ class AttendanceController extends Controller
         // ライブの種別（Yuki's Setlists と同じ ?type=1 / 2）：1 = Live（ツアー・単発ライブ）、2 = Fes（フェス・イベント。一覧の表と同じく type 2・3・4）
         $liveType = in_array((string) $request->input('type'), ['1', '2'], true) ? (string) $request->input('type') : null;
         if ($liveType) {
-            $attendances = $attendances->filter(fn ($attendance) => in_array((int) ($attendance->attendedTour?->type ?? 0), [2, 3, 4], true) === ($liveType === '2'))->values();
+            $attendances = $attendances->filter(fn ($attendance) => in_array((int) ($attendance->attendedTour?->type ?? 0), [2], true) === ($liveType === '2'))->values();
         }
 
         return view('mypage.attendances.index', compact(
@@ -355,26 +354,21 @@ class AttendanceController extends Controller
                 $fesHeading = ['tour' => $fesSetlist->title, 'venue' => $fesSetlist->venue, 'date' => \Illuminate\Support\Carbon::parse($filterDate)->format('Y.m.d')];
             }
             $artistNames = Artist::pluck('name', 'id');
-            $stageIds = [];
             foreach (\App\Models\SlSetlist::whereDate('date', $filterDate)->where('fes', '!=', 0)->orderBy('id')->get() as $setlist) {
                 foreach (array_merge((array) $setlist->fes_setlist, (array) $setlist->fes_encore) as $block) {
                     $name = is_numeric($block['artist'] ?? null) ? ($artistNames[(int) $block['artist']] ?? null) : null;
                     if ($name !== null && !isset($stageOrder[\App\Support\ArtistLink::normalize($name)])) {
                         $stageOrder[\App\Support\ArtistLink::normalize($name)] = count($stageOrder);
-                        $stageIds[] = (int) $block['artist'];
                     }
                 }
             }
-            // バンドのソロ（種別4）のライブで投稿したものは、ステージに出たソロプロジェクトの名前で出す（Mr.Children のソロ → 櫻井和寿）
-            $soloOnStage = Artist::whereIn('id', $stageIds)->whereNotNull('band_artist_id')->get()->groupBy('band_artist_id');
             $registeredCards = $user->attendances()->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist'])
                 ->whereDate('attended_date', $filterDate)->orderBy('id')->get()
                 ->filter(fn ($attendance) => $attendance->attendedTour?->artist)
-                ->map(function ($attendance) use ($soloOnStage) {
+                ->map(function ($attendance) {
                     $tour = $attendance->attendedTour;
-                    $solo = $attendance->is_official && (int) $tour->type === 4 ? $soloOnStage->get($tour->artist_id)?->first() : null;
 
-                    return ['artist' => $solo?->name ?? $tour->artist->name, 'registered' => true,
+                    return ['artist' => $tour->artist->name, 'registered' => true,
                         'url' => route('mypage.attendances.show', ['attendance' => $attendance])];
                 })
                 ->unique('artist')->values()->all();
@@ -1170,23 +1164,27 @@ class AttendanceController extends Controller
         $liveStatsSongUrl = $isOfficial ? null : fn ($id) => route('mypage.user_songs.show', $id);
         $liveStatsTourUrl = $isOfficial ? null : fn ($id) => route('mypage.user_concerts.show', $id);
         if (!$attendance->is_planned && ($isOfficial ? $attendance->dbSetlist : $attendance->userSetlist)) {
+            // 名義の曲が無いソロプロジェクト（桜井和寿など）のライブは、帰属しているバンドの曲を演奏しているので、バンドの記録で見る
+            $statsArtist = $isOfficial && $artist->band_artist_id && !DbSong::where('artist_id', $artist->id)->exists()
+                ? (Artist::find($artist->band_artist_id) ?? $artist)
+                : $artist;
             $heard = \App\Support\ArtistTopics::heardFromAttendances(
                 ExternalUserAttendance::where('external_user_id', $attendance->external_user_id)
                     ->when($isOfficial,
-                        fn ($q) => $q->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($t) => $t->where('artist_id', $artist->id)),
+                        fn ($q) => $q->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($t) => $t->ofSongArtist($statsArtist->id)),
                         fn ($q) => $q->with('userSetlist.concert')->whereHas('userSetlist.concert', fn ($t) => $t->where('user_artist_id', $artist->id)))
                     ->get(),
                 !$isOfficial
             );
             $show = collect($heard)->firstWhere('attendance_id', $attendance->id);
             if ($show) {
-                $liveStats = (new \App\Support\ArtistTopics((int) $artist->id, !$isOfficial))->attendanceSummary($show, $heard);
+                $liveStats = (new \App\Support\ArtistTopics((int) $statsArtist->id, !$isOfficial))->attendanceSummary($show, $heard);
             }
             // Yuki 本人のアカウントは、マイページの参加記録ではなく Yuki's Setlists の参加記録で見る（Yuki's Setlists のセットリストのページと同じ。
             // マイページには一部しか登録していないため）。その日の Yuki's Setlists の公演が無ければ、マイページの記録のまま
             if ($isOfficial && $attendance->externalUser?->is_yuki && $attendance->attended_date) {
                 ['heard' => $yukiHeard, 'topics' => $yukiTopics, 'topicUserArtist' => $yukiUserArtist] = (new StatsController())
-                    ->yukiHeard($artist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get());
+                    ->yukiHeard($statsArtist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get());
                 $yukiShow = collect($yukiHeard)->firstWhere('date', $attendance->attended_date->format('Y-m-d'));
                 if ($yukiShow && !$yukiUserArtist) {
                     $liveStats = $yukiTopics->attendanceSummary($yukiShow + ['tour_id' => $attendance->dbSetlist->tour_id], $yukiHeard);

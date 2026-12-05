@@ -171,8 +171,8 @@ class SlSetlistController extends Controller
 
         $liveStatsByArtist = $this->liveStats($setlists);
 
-        // タイトルのリンク先（Database のライブ）。フェスでも、バンドのメンバーのソロ（桜井和寿など）が出ていて
-        // その日に Database でバンドのソロ（種別4）のライブがあれば、そのライブへ
+        // タイトルのリンク先（Database のライブ）。フェスでも、ソロプロジェクトのアーティスト（桜井和寿など）が出ていて
+        // その日に Database でそのアーティストのライブが1つだけあれば、そのライブへ
         $titleConcertId = $setlists->db_concert_id ?: $this->soloConcertIdFor($setlists);
 
         return view('sl_setlists.show', compact('artists', 'setlists', 'previous', 'next', 'from', 'liveStatsByArtist', 'titleConcertId'));
@@ -210,11 +210,11 @@ class SlSetlistController extends Controller
         $date = substr((string) $setlist->date, 0, 10);
         $artistIds = collect(array_merge((array) ($setlist->fes_setlist ?? []), (array) ($setlist->fes_encore ?? [])))
             ->map(fn ($item) => $item['artist'] ?? null)->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->unique()->all();
-        $bandIds = Artist::whereIn('id', $artistIds)->whereNotNull('band_artist_id')->pluck('band_artist_id')->unique()->all();
-        if (!$bandIds) {
+        $soloIds = Artist::whereIn('id', $artistIds)->whereNotNull('band_artist_id')->pluck('id')->all();
+        if (!$soloIds) {
             return null;
         }
-        $ids = \App\Models\DbConcert::whereIn('artist_id', $bandIds)->where('type', 4)
+        $ids = \App\Models\DbConcert::whereIn('artist_id', $soloIds)
             ->whereDate('date1', '<=', $date)
             ->where(fn ($q) => $q->whereDate('date2', '>=', $date)->orWhere(fn ($q2) => $q2->whereNull('date2')->whereDate('date1', $date)))
             ->pluck('id');
@@ -239,9 +239,9 @@ class SlSetlistController extends Controller
                 ->map(fn ($id) => (int) $id)->unique()->values()->all()
             : array_filter([(int) $setlist->artist_id]);
         $date = substr((string) $setlist->date, 0, 10);
-        // バンドのメンバーのソロ（桜井和寿など）：その日に Database でバンドのソロ（種別4）のライブがあれば、バンドの曲で数える
-        $soloConcertOf = fn (Artist $artist) => $artist->band_artist_id
-            ? \App\Models\DbConcert::where('artist_id', $artist->band_artist_id)->where('type', 4)
+        // 名義の曲が無いソロプロジェクト（桜井和寿など）：その日に Database でそのアーティストのライブがあれば、帰属しているバンドの曲で数える
+        $soloConcertOf = fn (Artist $artist) => $artist->band_artist_id && !\App\Models\DbSong::where('artist_id', $artist->id)->exists()
+            ? \App\Models\DbConcert::where('artist_id', $artist->id)
                 ->whereDate('date1', '<=', $date)
                 ->where(fn ($q) => $q->whereDate('date2', '>=', $date)->orWhere(fn ($q2) => $q2->whereNull('date2')->whereDate('date1', $date)))
                 ->orderByDesc('date1')->first()

@@ -11,13 +11,12 @@
             @php
                 $liveTitle = match($type) {
                     '1' => 'Live', '6' => 'Tours', '5' => '単発ライブ',
-                    '2' => 'Events', '3' => 'ap bank fes', '4' => 'Solo',
+                    '2' => 'Events',
                     default => 'Live'
                 };
                 $liveSubtitle = match($type) {
                     '1' => 'すべてのツアー・単発ライブ情報', '6' => 'すべてのツアー情報',
                     '5' => 'すべての単発ライブ情報', '2' => 'すべてのイベント情報',
-                    '3' => 'ap bank fes出演履歴', '4' => 'すべてのソロ活動',
                     default => 'すべてのライブ情報'
                 };
             @endphp
@@ -43,10 +42,6 @@
                         <option value="{{ route('database.live', $artist->id) }}?type=6" {{ $type == '6' ? 'selected' : '' }}>Tours</option>
                         <option value="{{ route('database.live', $artist->id) }}?type=5" {{ $type == '5' ? 'selected' : '' }}>単発ライブ</option>
                         <option value="{{ route('database.live', $artist->id) }}?type=2" {{ $type == '2' ? 'selected' : '' }}>Events</option>
-                        @if($artist->name === 'Mr.Children')
-                        <option value="{{ route('database.live', $artist->id) }}?type=3" {{ $type == '3' ? 'selected' : '' }}>ap bank fes</option>
-                        <option value="{{ route('database.live', $artist->id) }}?type=4" {{ $type == '4' ? 'selected' : '' }}>Solo</option>
-                        @endif
                     </select>
                     <select class="year-select" name="select" onChange="location.href=value;">
                         <option value="" disabled selected>Years</option>

@@ -31,20 +31,12 @@ class YukiSetlistCandidates
             $tour = $attendance->dbSetlist?->tour ?? $attendance->dbConcert;
             $artistId = $tour?->artist_id;
             $registeredDates[$attendance->attended_date->format('Y-m-d')][(int) $artistId] = true;
-            // バンドのソロ（種別4）のライブは、そのバンドを「バンド」にしているソロプロジェクトの投稿でもある
-            if ($tour && (int) $tour->type === 4) {
-                foreach (Artist::where('band_artist_id', $artistId)->pluck('id') as $soloId) {
-                    $registeredDates[$attendance->attended_date->format('Y-m-d')][(int) $soloId] = true;
-                }
-            }
         }
         $isRegistered = fn (SlSetlist $setlist, string $date, int $artistId) => $setlist->fes
             ? isset($registeredDates[$date][$artistId])
             : isset($registeredDates[$date]);
         $slToDbSong = SlSong::whereNotNull('db_song_id')->pluck('db_song_id', 'id');
         $artists = Artist::pluck('name', 'id');
-        // ソロプロジェクト（アーティストの「バンド」）。Database にソロのライブが無いときは、バンドのソロ（種別4）のライブを使う（櫻井和寿 → Mr.Children のソロ）
-        $bands = Artist::whereNotNull('band_artist_id')->pluck('band_artist_id', 'id')->map(fn ($id) => (int) $id)->all();
         $matched = $unmatched = [];
         foreach (SlSetlist::where('date', '<=', now()->toDateString())->orderByDesc('date')->orderByDesc('id')->get() as $setlist) {
             $date = substr((string) $setlist->date, 0, 10);
@@ -54,7 +46,7 @@ class YukiSetlistCandidates
                 }
                 $entry = ['date' => $date, 'title' => $setlist->title, 'artist' => $artists[$artistId] ?? '', 'fes' => (bool) $setlist->fes];
                 $tour = ($setlist->db_concert_id && !$setlist->fes ? DbConcert::find($setlist->db_concert_id) : null)
-                    ?? static::tourOn((int) $artistId, $date, $bands);
+                    ?? static::tourOn((int) $artistId, $date);
                 $patterns = $tour ? static::patternsOn($tour, $date) : collect();
                 if ($patterns->isEmpty()) {
                     $unmatched[] = $entry + ['tour' => $tour];
@@ -81,7 +73,7 @@ class YukiSetlistCandidates
                     continue;
                 }
                 $tour = ($setlist->db_concert_id && !$setlist->fes ? DbConcert::find($setlist->db_concert_id) : null)
-                    ?? static::tourOn((int) $artistId, $date, $bands);
+                    ?? static::tourOn((int) $artistId, $date);
                 if (!$tour) {
                     continue;
                 }
@@ -94,15 +86,14 @@ class YukiSetlistCandidates
         return compact('matched', 'unmatched', 'planned');
     }
 
-    // そのアーティストのその日を含むライブ。無ければ、バンドのソロ（種別4）のその日を含むライブ
-    private static function tourOn(int $artistId, string $date, array $bands): ?DbConcert
+    // そのアーティストのその日を含むライブ
+    private static function tourOn(int $artistId, string $date): ?DbConcert
     {
         $on = fn ($query) => $query->whereDate('date1', '<=', $date)
             ->where(fn ($q) => $q->whereDate('date2', '>=', $date)->orWhere(fn ($q2) => $q2->whereNull('date2')->whereDate('date1', $date)))
             ->orderByDesc('date1')->first();
 
-        return $on(DbConcert::where('artist_id', $artistId))
-            ?? (isset($bands[$artistId]) ? $on(DbConcert::where('artist_id', $bands[$artistId])->where('type', 4)) : null);
+        return $on(DbConcert::where('artist_id', $artistId));
     }
 
     // その公演の出演アーティストと、その曲（[アーティストの id => 曲目]）。フェスはステージごと

@@ -108,7 +108,7 @@ class UserArtistController extends Controller
                     $openingCounts[$openingId][$concert->id] = true;
                 }
 
-                if (!in_array((int) $concert->type, [2, 3, 4], true)) {
+                if (!in_array((int) $concert->type, [2], true)) {
                     $longestSetlists[] = [
                         'concert' => $concert,
                         'setlist' => $setlist,

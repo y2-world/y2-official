@@ -294,11 +294,13 @@ class DbSong extends Model
     {
         $orderedAttendances = $user
             ->attendances()
-            ->whereHas('dbSetlist.tour', fn ($q) => $q->where('artist_id', $artistId))
+            ->whereHas('dbSetlist.tour', fn ($q) => $q->ofSongArtist($artistId))
             ->with('dbSetlist')
             ->orderBy('attended_date')
             ->get();
 
+        // 組になっているアーティストのライブも見るので、このアーティストの曲だけ数える
+        $ownSongIds = static::where('artist_id', $artistId)->pluck('id')->flip();
         $firstSeenOrder = [];
         foreach ($orderedAttendances as $attendance) {
             $setlist = $attendance->dbSetlist;
@@ -306,7 +308,7 @@ class DbSong extends Model
                 continue;
             }
             foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $s) {
-                if (isset($s['song']) && is_numeric($s['song'])) {
+                if (isset($s['song']) && is_numeric($s['song']) && isset($ownSongIds[(int) $s['song']])) {
                     $sid = (int) $s['song'];
                     if (!isset($firstSeenOrder[$sid])) {
                         $firstSeenOrder[$sid] = count($firstSeenOrder) + 1;

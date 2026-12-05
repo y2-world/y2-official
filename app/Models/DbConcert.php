@@ -36,6 +36,7 @@ class DbConcert extends Model
 
     protected $fillable = [
         'artist_id',
+        'guest_of',
         'title',
         'type',
         'date1',
@@ -44,6 +45,23 @@ class DbConcert extends Model
         'schedule',
         'text',
     ];
+
+    // フェスのアーティストのタブに出す名前（ゲスト出演なら、そのステージのメインアーティスト）
+    public function stageName(): ?string
+    {
+        if (filled($this->guest_of)) {
+            return $this->guest_of;
+        }
+
+        return $this->artist?->name;
+    }
+
+    // そのアーティストと、組になっているアーティスト（ソロプロジェクトとそのバンド）のライブ。
+    // お互いのライブで演奏した曲も、その曲を聴いた記録として数えるため（曲はあとで曲のアーティストで絞る。Artist::songArtistIds）
+    public function scopeOfSongArtist($query, $artistId)
+    {
+        return $query->whereIn('artist_id', Artist::songArtistIds($artistId));
+    }
 
     protected $casts = [
         // setlist1~6 は削除済み。tour_setlistsテーブルで管理
@@ -93,7 +111,7 @@ class DbConcert extends Model
             ->values();
     }
 
-    // 会場のページ・会場検索・stats の Top Venues で数える公演。ツアーと単発ライブ（type 0・1）だけで、イベント・フェス・ap bank fes・ソロは入れない。
+    // 会場のページ・会場検索・stats の Top Venues で数える公演。ツアーと単発ライブ（type 0・1）だけで、イベント・フェスは入れない。
     // 改称する前の名前・書き方の違いは VenueAlias で同じ会場にまとめる（group）。会場名（venue）は、そのアーティストの公演で最後に使われた名前
     // （ほかのアーティストだけが使った名前は出さない。出演者などの注記が混ざった名前は、ほかにあれば使わない）。name はスケジュールに書いてある会場名
     public static function venuePageEntries(int $artistId, ?\Closure $scope = null): \Illuminate\Support\Collection

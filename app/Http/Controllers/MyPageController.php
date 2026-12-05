@@ -213,11 +213,10 @@ class MyPageController extends Controller
         $userArtists = UserArtist::whereIn('id', $userSetlists->pluck('concert.user_artist_id')->filter()->unique())->get();
 
         // Live Stamp Bookの下に表示する、アーティストごとのUnique Songs（自分が聴いた曲数）統計
-        // type=4（ソロ）は単独アーティストとしての集計に含めない（AttendanceControllerの絞り込みと同じ基準）
         $songIdsByArtist = [];
         foreach ($dbAttendances as $attendance) {
             $tour = $attendance->dbSetlist?->tour;
-            if (!$tour || !$tour->artist_id || (int) $tour->type === 4) {
+            if (!$tour || !$tour->artist_id) {
                 continue;
             }
             $setlist = $attendance->dbSetlist;
@@ -284,9 +283,7 @@ class MyPageController extends Controller
         $stampBookArtists = $artistSongStats->sortBy(fn ($stat) => $firstDates[$stat['id']] ?? '9999-12-31')->values();
 
         $officialArtistStats = $dbAttendances
-            // type=4（ソロ）は本人単独のプロジェクトであり、アーティスト本体の参加数には含めない
-            // （イベント・ap bank fesはそのアーティスト自身としての出演なので含める）
-            ->filter(fn ($a) => $a->dbSetlist?->tour?->artist && (int) $a->dbSetlist->tour->type !== 4)
+            ->filter(fn ($a) => $a->dbSetlist?->tour?->artist)
             ->groupBy(fn ($a) => $a->dbSetlist->tour->artist_id)
             ->map(function ($group) {
                 $artist = $group->first()->dbSetlist->tour->artist;
@@ -327,12 +324,16 @@ class MyPageController extends Controller
 
         // トピックス（最近初めて聴いた曲・久しぶりに聴いた曲・自分が聴いた「久しぶり」・初めて聴いた曲の年表）を、公式アーティストの参加記録からまとめる
         $heardByArtist = [];
+        $artistsWithSongs = \App\Models\DbSong::whereNotNull('artist_id')->distinct()->pluck('artist_id')->flip();
         foreach ($attendances as $attendance) {
             $setlist = $attendance->dbSetlist;
             if (!$setlist || !$setlist->tour) {
                 continue;
             }
-            $heardByArtist[$setlist->tour->artist_id][] = [
+            // 名義の曲が無いソロプロジェクト（桜井和寿など）のライブは、帰属しているバンドの曲を演奏しているので、バンドの記録に入れる
+            $tourArtist = $setlist->tour->artist;
+            $heardArtistId = $tourArtist?->band_artist_id && !isset($artistsWithSongs[(int) $tourArtist->id]) ? (int) $tourArtist->band_artist_id : $setlist->tour->artist_id;
+            $heardByArtist[$heardArtistId][] = [
                 'date' => $attendance->attended_date ? $attendance->attended_date->format('Y-m-d') : substr((string) $setlist->tour->date1, 0, 10),
                 'title' => $setlist->tour->title,
                 'url' => route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'stats']),

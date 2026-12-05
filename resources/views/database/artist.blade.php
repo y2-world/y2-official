@@ -58,16 +58,6 @@
                             <span><i class="fa-solid fa-location-dot" style="margin-right: 10px;"></i>Venues</span>
                             <i class="fa-solid fa-arrow-right"></i>
                         </a>
-                        @if($artist->name === 'Mr.Children')
-                        <a href="{{ route('database.live', $artist->id) }}?type=3" class="database-link">
-                            <span><i class="fa-solid fa-leaf" style="margin-right: 10px;"></i>ap bank fes</span>
-                            <i class="fa-solid fa-arrow-right"></i>
-                        </a>
-                        <a href="{{ route('database.live', $artist->id) }}?type=4" class="database-link">
-                            <span><i class="fa-solid fa-user" style="margin-right: 10px;"></i>Solo</span>
-                            <i class="fa-solid fa-arrow-right"></i>
-                        </a>
-                        @endif
                     </div>
                 </div>
             </div>

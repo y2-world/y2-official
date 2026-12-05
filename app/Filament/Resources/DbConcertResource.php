@@ -28,15 +28,6 @@ class DbConcertResource extends Resource
 
     protected static ?int $navigationSort = 20;
 
-    // 「ap bank fes」「ソロ」タイプはMr.Children専用の選択肢
-    private const MR_CHILDREN_ARTIST_ID = 2;
-
-    // 公式の Mr.Children か（マイページのアーティストの id とは別物なので、公式のテーブルのときだけ）
-    private static function isMrChildren($artistId): bool
-    {
-        return !AdminData::isMember() && (int) $artistId === self::MR_CHILDREN_ARTIST_ID;
-    }
-
     // 管理者は公式のツアー、マイページの人は自分のツアー（AdminData）
     public static function getModel(): string
     {
@@ -58,14 +49,6 @@ class DbConcertResource extends Resource
                             ->required()
                             ->native(false)
                             ->searchable()
-                            ->live()
-                            ->afterStateUpdated(function ($state, Forms\Set $set, Forms\Get $get) {
-                                // 「ap bank fes」「ソロ」はMr.Children専用の選択肢のため、
-                                // Mr.Children以外に切り替えた際は選択済みならリセットする
-                                if (!self::isMrChildren($state) && in_array((int) $get('type'), [3, 4], true)) {
-                                    $set('type', null);
-                                }
-                            })
                             ->columnSpanFull(),
                         TextInput::make('title')
                             ->label('タイトル')
@@ -75,22 +58,31 @@ class DbConcertResource extends Resource
 
                         Radio::make('type')
                             ->label('タイプ')
-                            ->options(fn(Forms\Get $get) => self::isMrChildren($get('artist_id'))
-                                ? [
-                                    0 => 'ツアー',
-                                    1 => '単発ライブ',
-                                    2 => 'イベント',
-                                    3 => 'ap bank fes',
-                                    4 => 'ソロ',
-                                ]
-                                : [
-                                    0 => 'ツアー',
-                                    1 => '単発ライブ',
-                                    2 => 'イベント',
-                                ])
+                            ->options([
+                                0 => 'ツアー',
+                                1 => '単発ライブ',
+                                2 => 'イベント',
+                            ])
                             // 初めはどれも選ばない（選び忘れたまま「ツアー」で登録されないように）
                             ->required()
                             ->live()
+                            ->columnSpanFull(),
+
+                        // ゲスト出演：ほかのアーティストのステージに出たライブ。チェックしたらメインのアーティスト名を入れる（フェスのアーティストのタブに出す）
+                        Forms\Components\Checkbox::make('is_guest')
+                            ->label('ゲスト出演')
+                            ->dehydrated(false)
+                            ->live()
+                            ->afterStateHydrated(fn (Forms\Components\Checkbox $component, $record) => $component->state(filled($record?->guest_of)))
+                            ->afterStateUpdated(fn ($state, Forms\Set $set) => $state ? null : $set('guest_of', null))
+                            ->visible(fn () => !AdminData::isMember())
+                            ->columnSpanFull(),
+                        TextInput::make('guest_of')
+                            ->label('メインアーティスト')
+                            ->maxLength(255)
+                            ->required(fn (Forms\Get $get) => (bool) $get('is_guest'))
+                            ->visible(fn (Forms\Get $get) => !AdminData::isMember() && $get('is_guest'))
+                            ->dehydratedWhenHidden(fn () => !AdminData::isMember())
                             ->columnSpanFull(),
 
                         \App\Filament\Forms\TypedDate::make('date1', '開始日')
@@ -182,8 +174,6 @@ class DbConcertResource extends Resource
                         0 => 'ツアー',
                         1 => '単発ライブ',
                         2 => 'イベント',
-                        3 => 'ap bank fes',
-                        4 => 'ソロ',
                         default => '-',
                     })
                     ->sortable(),
@@ -205,8 +195,7 @@ class DbConcertResource extends Resource
                     ->searchable(),
                 Tables\Filters\SelectFilter::make('type')
                     ->label('タイプ')
-                    // ap bank fes・ソロは公式の Mr.Children だけのタイプなので、マイページの人には出さない
-                    ->options(fn () => [0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント'] + (AdminData::isMember() ? [] : [3 => 'ap bank fes', 4 => 'ソロ'])),
+                    ->options([0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント']),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
