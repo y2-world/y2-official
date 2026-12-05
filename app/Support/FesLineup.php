@@ -52,11 +52,13 @@ class FesLineup
     }
 
     // 会場の書き方が違うことがある（「SUMMER SONIC 2019会場 [ZOZOマリンスタジアム / 幕張メッセ]」と「ZOZOマリンスタジアム」など）ので、
-    // どちらかがもう一方を含んでいれば同じ会場。会場が無いときは日付だけで決める
+    // どちらかがもう一方を含んでいれば同じ会場。会場が無いときは日付だけで決める。
+    // 最後のホールの番号（「1～4ホール」「1・2・3・4ホール」など）は書き方がまちまちなので外して比べる
     private static function sameVenue(string $a, string $b): bool
     {
-        $a = ArtistLink::normalize($a);
-        $b = ArtistLink::normalize($b);
+        $hall = '/[0-9・～〜~\-,、]+ホール$/u';
+        $a = preg_replace($hall, '', ArtistLink::normalize($a));
+        $b = preg_replace($hall, '', ArtistLink::normalize($b));
 
         return $a === '' || $b === '' || str_contains($a, $b) || str_contains($b, $a);
     }
