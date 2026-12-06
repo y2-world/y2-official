@@ -42,6 +42,7 @@
                         <option value="{{ route('database.live', $artist->id) }}?type=6" {{ $type == '6' ? 'selected' : '' }}>Tours</option>
                         <option value="{{ route('database.live', $artist->id) }}?type=5" {{ $type == '5' ? 'selected' : '' }}>単発ライブ</option>
                         <option value="{{ route('database.live', $artist->id) }}?type=2" {{ $type == '2' ? 'selected' : '' }}>Events</option>
+                        <option value="{{ route('database.live', $artist->id) }}?type=7" {{ $type == '7' ? 'selected' : '' }}>Fes</option>
                     </select>
                     <select class="year-select" name="select" onChange="location.href=value;">
                         <option value="" disabled selected>Years</option>

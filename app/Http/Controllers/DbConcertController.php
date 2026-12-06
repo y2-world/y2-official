@@ -13,7 +13,7 @@ class DbConcertController extends Controller
 {
     private const SUMMARY_WITHOUT_DIFFERENCES_TOUR_IDS = [47, 218, 220];
 
-    // 一覧の絞り込み（?type=）→ そこに出すライブの type。1 = Live（ツアーと単発ライブ）、6 = Tours、5 = 単発ライブ、2 = イベント
+    // 一覧の絞り込み（?type=）→ そこに出すライブの type。1 = Live（ツアーと単発ライブ）、6 = Tours、5 = 単発ライブ、2 = イベント、7 = Fes（イベントのうちフェス）
     // マイページのライブ一覧（UserConcertController）でも同じ ?type= を使う
     public static function listTypes($type): ?array
     {
@@ -21,9 +21,15 @@ class DbConcertController extends Controller
             '1' => [0, 1],
             '6' => [0],
             '5' => [1],
-            '2' => [2],
+            '2', '7' => [2],
             default => null,
         };
+    }
+
+    // ?type=7（Fes）：イベントのうちフェスのスイッチがオンのものだけ
+    public static function listFesOnly($type): bool
+    {
+        return (string) $type === '7';
     }
 
     public function index($artistId)
@@ -35,6 +41,9 @@ class DbConcertController extends Controller
 
         if ($types = self::listTypes($type)) {
             $liveQuery->whereIn('type', $types);
+        }
+        if (self::listFesOnly($type)) {
+            $liveQuery->where('fes', true);
         }
 
         $bios = $artist->years;
@@ -128,9 +137,13 @@ class DbConcertController extends Controller
         }
         // from=type-{一覧の type}：その一覧と同じ範囲（Live ならツアーと単発ライブ）。from=type は前からのリンク用で、開いたライブと同じ type
         $listTypes = preg_match('/^type-(\d+)$/', (string) $from, $m) ? self::listTypes($m[1]) : null;
-        $scopeQuery = function ($query) use ($from, $tours, $songTourIds, $listTypes) {
+        $listFesOnly = isset($m[1]) && $listTypes !== null && self::listFesOnly($m[1]);
+        $scopeQuery = function ($query) use ($from, $tours, $songTourIds, $listTypes, $listFesOnly) {
             if ($listTypes !== null) {
                 $query->whereIn('type', $listTypes);
+                if ($listFesOnly) {
+                    $query->where('fes', true);
+                }
             } elseif ($from === 'type') {
                 $query->where('type', $tours->type);
             } elseif ($songTourIds !== null) {
