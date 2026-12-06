@@ -73,11 +73,7 @@ class ManageArtistConcerts extends ListRecords
                     ->tooltip(fn ($state) => $state)
                     ->searchable()
                     ->sortable(),
-                Tables\Columns\TextColumn::make('type')
-                    ->label('タイプ')
-                    ->formatStateUsing(fn ($state) => match ((int) $state) {
-                        0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント', default => '-',
-                    }),
+                ...DbConcertResource::typeColumns(),
                 Tables\Columns\TextColumn::make('date1')->label('開始日')->date('Y.m.d')->sortable(),
                 Tables\Columns\TextColumn::make('date2')->label('終了日')->date('Y.m.d')->sortable(),
             ])

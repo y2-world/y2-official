@@ -182,15 +182,7 @@ class DbConcertResource extends Resource
                     ->label('タイトル')
                     ->searchable()
                     ->sortable(),
-                Tables\Columns\TextColumn::make('type')
-                    ->label('タイプ')
-                    ->formatStateUsing(fn ($state) => match((int) $state) {
-                        0 => 'ツアー',
-                        1 => '単発ライブ',
-                        2 => 'イベント',
-                        default => '-',
-                    })
-                    ->sortable(),
+                ...static::typeColumns(),
                 Tables\Columns\TextColumn::make('date1')
                     ->label('開始日')
                     ->date('Y.m.d')
@@ -222,6 +214,38 @@ class DbConcertResource extends Resource
             ])
             // 更新日時の新しい順。PostgreSQL は新しい順だと更新日時が空の行（古いデータ）をいちばん上に出すので、最後に回す
             ->defaultSort(fn ($query) => $query->orderByRaw($query->getModel()->getTable() . '.updated_at desc nulls last'));
+    }
+
+    // タイプの列（ライブ一覧とアーティストごとのライブで同じもの）
+    public static function typeColumns(): array
+    {
+        return [
+            Tables\Columns\TextColumn::make('type')
+                ->label('タイプ')
+                ->formatStateUsing(fn ($state) => match((int) $state) {
+                    0 => 'ツアー',
+                    1 => '単発ライブ',
+                    2 => 'イベント',
+                    default => '-',
+                })
+                ->sortable(),
+            // フェス：イベントの行だけスイッチを出し、一覧でそのまま切り替える。並びが動かないよう更新日時は変えない
+            Tables\Columns\ToggleColumn::make('fes')
+                ->label('フェス')
+                ->disabled(fn ($record) => (string) $record->type !== '2')
+                ->extraAttributes(fn ($record) => (string) $record->type !== '2' ? ['style' => 'visibility: hidden'] : [])
+                ->updateStateUsing(function ($record, $state) {
+                    if ((string) $record->type !== '2') {
+                        return $record->fes;
+                    }
+                    $record->timestamps = false;
+                    $record->fes = (bool) $state;
+                    $record->save();
+
+                    return $record->fes;
+                })
+                ->visible(fn () => !AdminData::isMember()),
+        ];
     }
 
     public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
