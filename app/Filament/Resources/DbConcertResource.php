@@ -66,6 +66,20 @@ class DbConcertResource extends Resource
                             // 初めはどれも選ばない（選び忘れたまま「ツアー」で登録されないように）
                             ->required()
                             ->live()
+                            // イベントでなくなったらゲスト出演を外す
+                            ->afterStateUpdated(function ($state, Forms\Set $set) {
+                                if ((string) $state !== '2') {
+                                    $set('is_guest', false);
+                                    $set('guest_of', null);
+                                }
+                            })
+                            ->columnSpanFull(),
+
+                        // フェス：イベントのうちフェスのもの（チェックなしの配信・リリースイベントなどはアーティストのタブを出さない）
+                        Forms\Components\Checkbox::make('fes')
+                            ->label('フェス')
+                            ->default(true)
+                            ->visible(fn (Forms\Get $get) => !AdminData::isMember() && (string) $get('type') === '2')
                             ->columnSpanFull(),
 
                         // ゲスト出演：ほかのアーティストのステージに出たライブ。チェックしたらメインのアーティスト名を入れる（フェスのアーティストのタブに出す）
@@ -75,13 +89,13 @@ class DbConcertResource extends Resource
                             ->live()
                             ->afterStateHydrated(fn (Forms\Components\Checkbox $component, $record) => $component->state(filled($record?->guest_of)))
                             ->afterStateUpdated(fn ($state, Forms\Set $set) => $state ? null : $set('guest_of', null))
-                            ->visible(fn () => !AdminData::isMember())
+                            ->visible(fn (Forms\Get $get) => !AdminData::isMember() && (string) $get('type') === '2')
                             ->columnSpanFull(),
                         TextInput::make('guest_of')
                             ->label('メインアーティスト')
                             ->maxLength(255)
-                            ->required(fn (Forms\Get $get) => (bool) $get('is_guest'))
-                            ->visible(fn (Forms\Get $get) => !AdminData::isMember() && $get('is_guest'))
+                            ->required(fn (Forms\Get $get) => (string) $get('type') === '2' && (bool) $get('is_guest'))
+                            ->visible(fn (Forms\Get $get) => !AdminData::isMember() && (string) $get('type') === '2' && $get('is_guest'))
                             ->dehydratedWhenHidden(fn () => !AdminData::isMember())
                             ->columnSpanFull(),
 

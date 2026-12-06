@@ -27,8 +27,9 @@
             @endphp
             <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ $tour->title }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a>@else{{ $tour->title ?? '' }}@endif</h1>
             @php
-                // 参加アーティストのボタン（セトリの上）：同じフェスのほかの記録か「+」があるとき。フェス・イベント（type 2）は1組だけでも出す（アーティスト名はそこに出るので、見出しには出さない）
-                $showFesArtists = $sameFesAttendances->isNotEmpty() || $sameFesAddUrl || ($artist && in_array((int) $tour?->type, [2], true));
+                // 参加アーティストのボタン（セトリの上）：同じフェスのほかの記録か「+」があるとき。フェス・ゲスト出演のイベント（type 2）は1組だけでも出す（アーティスト名はそこに出るので、見出しには出さない）
+                $showFesArtists = $sameFesAttendances->isNotEmpty() || $sameFesAddUrl
+                    || ($artist && in_array((int) $tour?->type, [2], true) && (($tour->fes ?? true) || filled($tour->guest_of ?? null)));
             @endphp
             <p class="database-subtitle" id="attendanceDisplay">
                 @if ($attendance->attended_date)

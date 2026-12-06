@@ -38,8 +38,9 @@ class FesLineup
             'dates' => static::dateLabel($entries[$other->id]->pluck('date')->all()),
             'first' => $entries[$other->id]->first()['date'] ?? substr((string) $other->date1, 0, 10),
         ])->values();
-        // フェス・イベント（type 2）は1組だけでも出す。ほかのライブは2組以上いるときだけ
-        if ($rows->count() < (in_array((int) $concert->type, [2], true) ? 1 : 2)) {
+        // フェス・ゲスト出演のイベント（type 2）は1組だけでも出す。ほかのライブは2組以上いるときだけ
+        $fesEvent = (int) $concert->type === 2 && ($concert->fes || filled($concert->guest_of));
+        if ($rows->count() < ($fesEvent ? 1 : 2)) {
             return collect();
         }
 

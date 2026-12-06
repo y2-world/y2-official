@@ -37,6 +37,7 @@ class DbConcert extends Model
     protected $fillable = [
         'artist_id',
         'guest_of',
+        'fes',
         'title',
         'type',
         'date1',
@@ -65,6 +66,7 @@ class DbConcert extends Model
 
     protected $casts = [
         // setlist1~6 は削除済み。tour_setlistsテーブルで管理
+        'fes' => 'boolean',
     ];
 
     // 管理画面（AdminData）で、マイページの UserConcert と同じ書き方で絞り込むためのスコープ
