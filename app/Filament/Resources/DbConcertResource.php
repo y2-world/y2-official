@@ -195,7 +195,7 @@ class DbConcertResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('artist_id')
                     ->label('アーティスト')
-                    ->options(fn() => AdminData::artistOptions())
+                    ->options(fn() => AdminData::artistOptionsWithLives())
                     // マイページのテーブルは項目名が違うので、どちらのモデルにもある ofArtist で絞る
                     ->query(fn ($query, array $data) => filled($data['value']) ? $query->ofArtist($data['value']) : $query)
                     ->searchable(),

@@ -97,6 +97,30 @@ class AdminData
         return $query->orderBy('id')->pluck('name', 'id')->all();
     }
 
+    // 一覧の絞り込みのアーティスト：ライブ（$withSetlists ならセットリスト）が登録されているアーティストだけ
+    public static function artistOptionsWithLives(bool $withSetlists = false): array
+    {
+        $concerts = self::query('concert');
+        if ($withSetlists) {
+            $concerts->whereIn('id', self::query('setlist')->select(self::column('setlist', 'tour_id')));
+        }
+        $artistIds = $concerts->select(self::column('concert', 'artist_id'));
+
+        return collect(self::artistOptions())
+            ->only(self::query('artist')->whereIn('id', $artistIds)->pluck('id')->all())
+            ->all();
+    }
+
+    // 一覧の絞り込みのアーティスト：アルバム・シングル・楽曲（$kind = album・single・song）が登録されているアーティストだけ
+    public static function artistOptionsWith(string $kind): array
+    {
+        $artistIds = self::query($kind)->select(self::column($kind, 'artist_id'));
+
+        return collect(self::artistOptions())
+            ->only(self::query('artist')->whereIn('id', $artistIds)->pluck('id')->all())
+            ->all();
+    }
+
     public static function table(string $kind): string
     {
         $model = self::model($kind);

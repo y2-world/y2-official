@@ -219,7 +219,7 @@ class DbSongResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('artist_id')
                     ->label('アーティスト')
-                    ->options(fn() => AdminData::artistOptions())
+                    ->options(fn() => AdminData::artistOptionsWith('song'))
                     // マイページのテーブルは項目名が違うので、どちらのモデルにもある ofArtists で絞る
                     ->query(fn ($query, array $data) => filled($data['value']) ? $query->ofArtists([$data['value']]) : $query)
                     ->searchable(),

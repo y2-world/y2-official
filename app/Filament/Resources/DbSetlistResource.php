@@ -1117,7 +1117,7 @@ class DbSetlistResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('artist')
                     ->label('アーティスト')
-                    ->options(fn() => AdminData::artistOptions())
+                    ->options(fn() => AdminData::artistOptionsWithLives(true))
                     ->query(fn($query, array $data) =>
                         $data['value']
                             ? $query->whereHas('tour', fn($q) => $q->ofArtist($data['value']))

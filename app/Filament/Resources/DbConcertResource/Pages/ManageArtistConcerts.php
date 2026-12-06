@@ -80,7 +80,9 @@ class ManageArtistConcerts extends ListRecords
             ->filters([
                 Tables\Filters\SelectFilter::make('artist_id')
                     ->label('アーティスト')
-                    ->options(fn () => AdminData::artistOptions())
+                    // ライブが登録されているアーティスト（開いているアーティストはまだライブがなくても出す）
+                    ->options(fn () => AdminData::artistOptionsWithLives()
+                        + collect(AdminData::artistOptions())->only([(int) $this->artistId])->all())
                     ->default($this->artistId)
                     ->searchable()
                     ->preload()
