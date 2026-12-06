@@ -28,8 +28,12 @@
                         <option value="" disabled selected>Live</option>
                         <option value="{{ route('database.live', $artist->id) }}">All</option>
                         <option value="{{ route('database.live', $artist->id) }}?type=6">Tours</option>
-                        <option value="{{ route('database.live', $artist->id) }}?type=2">Events</option>
-                        <option value="{{ route('database.live', $artist->id) }}?type=7">Fes</option>
+                        {{-- Events（イベント）の中を All / Fes / Others に分ける（マイページの Artists の Live / Fes と同じ見せ方） --}}
+                        <optgroup label="Events">
+                            <option value="{{ route('database.live', $artist->id) }}?type=2">All</option>
+                            <option value="{{ route('database.live', $artist->id) }}?type=7">Fes</option>
+                            <option value="{{ route('database.live', $artist->id) }}?type=8">Others</option>
+                        </optgroup>
                     </select>
                     <select class="year-select" name="select" onChange="location.href=value;">
                         <option value="" disabled selected>Years</option>
