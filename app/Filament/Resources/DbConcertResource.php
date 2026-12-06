@@ -66,11 +66,13 @@ class DbConcertResource extends Resource
                             // 初めはどれも選ばない（選び忘れたまま「ツアー」で登録されないように）
                             ->required()
                             ->live()
-                            // イベントでなくなったらゲスト出演を外す
-                            ->afterStateUpdated(function ($state, Forms\Set $set) {
+                            // イベントでなくなったらゲスト出演を外す。ほかのタイプからイベントにしたらフェスにチェックを入れる
+                            ->afterStateUpdated(function ($state, $old, Forms\Set $set) {
                                 if ((string) $state !== '2') {
                                     $set('is_guest', false);
                                     $set('guest_of', null);
+                                } elseif ((string) $old !== '2') {
+                                    $set('fes', true);
                                 }
                             })
                             ->columnSpanFull(),
