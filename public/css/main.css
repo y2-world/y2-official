@@ -6396,6 +6396,8 @@ td.posted-cell {
 .live-list-card-extra a.posted-link,
 .live-list-card-extra a.posted-link:hover { color: #764ba2; text-decoration: none; }
 .live-list-card-extra a.posted-link:hover { opacity: 0.7; }
+/* カードの「+」は薄くしない（表の「+」は薄いまま） */
+.live-list-card-extra a.posted-add { opacity: 1; }
 .live-list-card-extra a.posted-add:hover { opacity: 1; background: #764ba2; color: white; text-decoration: none; }
 .live-list-card-venue i {
     font-size: 0.75rem;

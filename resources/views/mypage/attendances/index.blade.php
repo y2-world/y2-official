@@ -157,9 +157,9 @@
                         <button type="button" id="spSearchButtonMyAttendances" class="sp" onclick="var form = document.getElementById('spSearchFormMyAttendances'); var icon = this.querySelector('i'); if (form.style.display === 'none' || form.style.display === '') { form.style.display='block'; icon.className='fa-solid fa-xmark'; } else { form.style.display='none'; icon.className='fa-solid fa-magnifying-glass'; }" style="background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
                             <i class="fa-solid fa-magnifying-glass" style="font-size: 14px;"></i>
                         </button>
-                        {{-- 参加記録の追加（本人の、絞り込みなしの My Setlists だけ）。Yuki's Setlists の Stats のアイコンと同じ位置。色は前と同じ白地に紫 --}}
+                        {{-- 参加記録の追加（本人の、絞り込みなしの My Setlists だけ）。Yuki's Setlists の Stats のアイコンと同じ位置・形 --}}
                         @if ($isSelf && !$filterArtist && !$year && !$venue)
-                            <a href="{{ route('mypage.attendances.create') }}" class="mypage-add-button" title="参加記録を追加" aria-label="参加記録を追加" style="background: white; color: #764ba2; width: 36px; height: 36px;"><i class="fa-solid fa-plus"></i></a>
+                            <a class="year-select year-select-link year-select-icon" href="{{ route('mypage.attendances.create') }}" title="参加記録を追加" aria-label="参加記録を追加"><i class="fa-solid fa-plus"></i></a>
                         @endif
                         {{-- ライブの種別（Yuki's Setlists と同じ）：Live（ツアー・単発ライブ）/ Fes（フェス・イベント） --}}
                         <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
