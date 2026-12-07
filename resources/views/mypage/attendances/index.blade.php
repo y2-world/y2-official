@@ -125,8 +125,7 @@
                     $filterCrumbLabel ? ['label' => $setlistsCrumbLabel, 'url' => route('mypage.attendances.index', $userIdParam)] : ['label' => $setlistsCrumbLabel],
                     $filterCrumbLabel ? ['label' => $filterCrumbLabel] : null,
                 ]))])
-                {{-- 絞り込みなしの My Setlists は、タイトルの右に「+」があるので、スマホでも見出しを左寄せにする --}}
-                <div class="setlists-header-row{{ !$filterArtist && !$year && !$venue && $isSelf ? ' setlists-header-row--left' : '' }}">
+                <div class="setlists-header-row">
                     <div style="flex-shrink: 0;">
                         @php
                             $viewerLabel = $isSelf ? 'すべてのセットリスト' : ($targetUser->name ?: 'ゲスト') . 'の参加記録';

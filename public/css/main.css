@@ -2119,11 +2119,6 @@ a.plain-link:focus-visible,
         gap: 15px;
         margin-top: 0;
     }
-    /* My Setlists は左寄せ */
-    .setlists-header-row--left {
-        align-items: flex-start;
-        text-align: left;
-    }
 }
 
 @media (min-width: 769px) {
