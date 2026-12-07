@@ -897,6 +897,7 @@ class StatsController extends Controller
                 $tour = DbConcert::find($setlist->tour_id);
                 $lengths[] = [
                     'tour_id' => $setlist->tour_id,
+                    'setlist_id' => $setlist->id,
                     'tour_title' => $tour ? $tour->title : '不明',
                     // 公演日（「5.30 大阪城ホール」1公演1行）とタイトル。HTML
                     'subtitle' => \App\Support\PatternTitle::textHtml($setlist),

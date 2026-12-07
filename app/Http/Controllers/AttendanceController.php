@@ -78,6 +78,7 @@ class AttendanceController extends Controller
         // 曲で絞り込んでいるときの表記ごとの絞り込み用（曲で絞り込んでいなければ空のまま）
         $tourTitles = [];
         $partialPatterns = [];
+        $onlyPatterns = [];
         $songNumberMine = null;
         $previousSongMine = null;
         $nextSongMine = null;
@@ -156,6 +157,7 @@ class AttendanceController extends Controller
                 }
                 // ツアーの全パターンではやっていない曲は、やったパターン（段を全部やっていれば段のタイトル）をツアー名の下に出す
                 $partialPatterns = \App\Support\PartialPatterns::of(collect($tourSetlists));
+                $onlyPatterns = \App\Support\PartialPatterns::onlyOne(collect($tourSetlists));
 
                 if ($songKind === 'official') {
                     $tours = $tourSetlists->pluck('tour')->filter()->unique('id')->values();
@@ -299,7 +301,7 @@ class AttendanceController extends Controller
             'songNumberMine', 'previousSongMine', 'nextSongMine',
             'songNumberPerformances', 'previousSongPerformances', 'nextSongPerformances',
             'filterArtist', 'years', 'year', 'venue', 'targetUser', 'tours', 'secondTab', 'initialTitle',
-            'performanceTitles', 'tourTitles', 'attendanceTitles', 'partialPatterns', 'songStats', 'songListens', 'listensLabel'
+            'performanceTitles', 'tourTitles', 'attendanceTitles', 'partialPatterns', 'onlyPatterns', 'songStats', 'songListens', 'listensLabel'
         ));
     }
 

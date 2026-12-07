@@ -1,8 +1,17 @@
 {{-- 曲ごとのツアー一覧（Live Performances）。Database・Yuki's Setlists・マイページ（参加記録・マイページのアーティスト）の曲のページで共通。
-     渡すもの：$tours、$tourUrl（ツアー → リンク先）、$tourTitles（表記ごとの絞り込み用）、$partialPatterns（PartialPatterns::of の結果）、
+     渡すもの：$tours、$tourUrl（ツアー → リンク先）、$tourTitles（表記ごとの絞り込み用）、$partialPatterns（PartialPatterns::of の結果）、$onlyPatterns（PartialPatterns::onlyOne の結果。1つのパターンにしか無いツアーはそのセトリを開く）、
      福山雅治の弾き語りの列：$isHikigatariArtist・$hikigatariTourIds・$normalTourIds（無ければ列を出さない） --}}
 @php
     $partialPatterns = $partialPatterns ?? [];
+    $onlyPatterns = $onlyPatterns ?? [];
+    // 1つのパターンにしか無いツアーは、そのセトリを開くリンク（スマホでも Summary にしない）
+    $patternTourUrl = function ($tour) use ($tourUrl, $onlyPatterns) {
+        $url = $tourUrl($tour);
+        if (empty($onlyPatterns[$tour->id])) {
+            return $url;
+        }
+        return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query(['view' => 'standard', 'pattern' => 'setlist-pattern-' . $onlyPatterns[$tour->id]]);
+    };
     $isHikigatariArtist = $isHikigatariArtist ?? false;
     $hikigatariTourIds = $hikigatariTourIds ?? [];
     $normalTourIds = $normalTourIds ?? [];
@@ -30,7 +39,7 @@
                     @else
                         <td class="td_date"></td>
                     @endif
-                    <td class="td_title"><a href="{{ $tourUrl($tour) }}">{{ $tour->title }}</a>
+                    <td class="td_title"><a href="{{ $patternTourUrl($tour) }}">{{ $tour->title }}</a>
                         {{-- ツアーの全パターンではやっていないときは、やったパターン（段を全部やっていれば段のタイトル） --}}
                         @if (!empty($partialPatterns[$tour->id]))
                             {{-- やったパターン（公演日・段のタイトル）。1公演1行 --}}

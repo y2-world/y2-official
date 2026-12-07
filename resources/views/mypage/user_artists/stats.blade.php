@@ -205,7 +205,7 @@
                                                         @else<span class="rank-number">{{ $index + 1 }}</span>@endif
                                                     @endif
                                                 </td>
-                                                <td><a href="{{ route('mypage.user_concerts.show', $entry['concert']->id) }}" class="stats-link">{{ $entry['concert']->title }}</a>@if($entry['setlist']->subtitle) <span class="text-muted">— {{ $entry['setlist']->subtitle }}</span>@endif</td>
+                                                <td><a href="{{ route('mypage.user_concerts.show', ['id' => $entry['concert']->id, 'view' => 'standard', 'pattern' => 'setlist-pattern-' . $entry['setlist']->id]) }}" class="stats-link">{{ $entry['concert']->title }}</a>@if($entry['setlist']->subtitle) <span class="text-muted">— {{ $entry['setlist']->subtitle }}</span>@endif</td>
                                                 <td class="count-col"><span class="count-badge">{{ $entry['song_count'] }}</span></td>
                                             </tr>
                                         @endforeach

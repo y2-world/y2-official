@@ -361,7 +361,8 @@
                                             @endif
                                         </td>
                                         <td class="song-title">
-                                            <a href="{{ route('live.show', $setlist['tour_id']) }}" class="stats-link">
+                                            {{-- そのセトリを開く（スマホでも Summary にしない） --}}
+                                            <a href="{{ route('live.show', ['id' => $setlist['tour_id'], 'view' => 'standard', 'pattern' => 'setlist-pattern-' . $setlist['setlist_id']]) }}" class="stats-link">
                                                 {{ $setlist['tour_title'] }}
                                                 @if($setlist['subtitle'])
                                                     <br><small style="color: #666;">{!! $setlist['subtitle'] !!}</small>

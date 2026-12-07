@@ -146,12 +146,14 @@ class SlSongController extends Controller
 
         // ツアーの全パターンではやっていない曲は、やったパターン（段を全部やっていれば段のタイトル）をツアー名の下に出す
         $partialPatterns = \App\Support\PartialPatterns::of(collect($performedTourSetlists));
+        $onlyPatterns = \App\Support\PartialPatterns::onlyOne(collect($performedTourSetlists));
 
         return view('sl_songs.show', compact(
             'songStats',
             'songListens',
             'hasAnalyzeTab',
             'partialPatterns',
+            'onlyPatterns',
             'song',
             'dbSong',
             'setlists',

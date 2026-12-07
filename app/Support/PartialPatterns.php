@@ -14,6 +14,27 @@ class PartialPatterns
 {
     // $played：その曲が入っているパターン（DbSetlist か UserSetlist）。返り値：ツアー id（UserSetlist は user_concert_id） => [名前, ...]（1公演1つ。画面では1行ずつ出す）
     // $withVenue：会場が1つのライブでも公演日に会場名を付ける（Database の曲のページだけ）
+    // その曲がツアーの1つのパターンにしか入っていないとき、そのパターン（ツアーのリンクはそのセトリを開く。2つ以上なら Summary のまま）。
+    // 返り値：ツアー id（UserSetlist は user_concert_id） => パターンの id。パターンが1つだけのツアーは入れない
+    public static function onlyOne(Collection $played): array
+    {
+        if ($played->isEmpty()) {
+            return [];
+        }
+        $isUser = $played->first() instanceof UserSetlist;
+        $key = $isUser ? 'user_concert_id' : 'tour_id';
+        $playedIds = $played->groupBy($key)->map(fn ($setlists) => $setlists->pluck('id')->unique()->values())
+            ->filter(fn ($ids) => $ids->count() === 1);
+        if ($playedIds->isEmpty()) {
+            return [];
+        }
+        $patternCounts = ($isUser ? UserSetlist::query() : DbSetlist::query())->whereIn($key, $playedIds->keys())
+            ->selectRaw($key . ', count(*) as c')->groupBy($key)->pluck('c', $key);
+
+        return $playedIds->filter(fn ($ids, $tourId) => ($patternCounts[$tourId] ?? 0) > 1)
+            ->map(fn ($ids) => $ids->first())->all();
+    }
+
     public static function of(Collection $played, bool $withVenue = false): array
     {
         if ($played->isEmpty()) {

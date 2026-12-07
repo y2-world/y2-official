@@ -117,6 +117,7 @@ class UserSongController extends Controller
         }
         // ツアーの全パターンではやっていない曲は、やったパターンの名前をツアー名の下に出す
         $partialPatterns = \App\Support\PartialPatterns::of(collect($tourSetlists));
+        $onlyPatterns = \App\Support\PartialPatterns::onlyOne(collect($tourSetlists));
         $secondTabTitles = [];
         $myAttendances = $statsUser->attendances()
             ->whereIn('user_setlist_id', $tourSetlists->pluck('id'))->with('userSetlist.concert')->get();
@@ -133,7 +134,7 @@ class UserSongController extends Controller
 
         return view('mypage.user_songs.show', compact(
             'song', 'tours', 'previous', 'next', 'songNumber', 'secondTab', 'secondTabSetlists',
-            'songNumberMine', 'previousMine', 'nextMine', 'tourTitles', 'secondTabTitles', 'performanceTitles', 'initialTitle', 'partialPatterns', 'secondTabLabel', 'userParam', 'secondTabAttendances', 'viewedUser', 'songStats', 'songListens', 'listensLabel'
+            'songNumberMine', 'previousMine', 'nextMine', 'tourTitles', 'secondTabTitles', 'performanceTitles', 'initialTitle', 'partialPatterns', 'onlyPatterns', 'secondTabLabel', 'userParam', 'secondTabAttendances', 'viewedUser', 'songStats', 'songListens', 'listensLabel'
         ));
     }
 }

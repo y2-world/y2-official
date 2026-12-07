@@ -155,7 +155,8 @@
     @else
         {{-- Setlists / Summary / Analyze / Timeline のタブ（公式のライブで、中身があるときだけ）。Summary はパターンに違いのあるライブ、
              Analyze はアーティストの stats と同じ決まりのそのライブの stats、Timeline は演奏した曲の発売年の年表。
-             SCHEDULE は Setlists のタブにだけ、前後のリンクはどのタブでも出す --}}
+             SCHEDULE は Setlists のタブにだけ、前後のリンクはどのタブでも出す。
+             スマホで Summary を最初に開くのは、特定のセトリ（?view=standard・?pattern=）を開くとき以外 --}}
         @php
             $hasSummaryTab = $liveTabsMode && isset($setlistSummaries) && $setlistSummaries->count();
             $hasLiveStats = !empty($liveStats) && collect($liveStats)->only(['returns', 'debuts', 'lateDebuts', 'onlyHere', 'notPlayedSince'])->contains(fn ($rows) => count($rows));
@@ -164,7 +165,7 @@
         @if ($hasSummaryTab || $hasLiveStats || $hasTimeline)
             {{-- 見出し（ライブ名・日付）とタブの間をあける --}}
             <div class="container" style="padding-top: {{ (!empty($fesLineup) && $fesLineup->isNotEmpty()) ? 12 : 27 }}px;">
-                @include('mypage.attendances._live_tabs', ['liveTabs' => array_filter(['setlist' => 'Setlists', 'summary' => $hasSummaryTab ? 'Summary' : null, 'analyze' => $hasLiveStats ? 'Analyze' : null, 'timeline' => $hasTimeline ? 'Timeline' : null]), 'liveMobileDefault' => $hasSummaryTab ? 'summary' : null])
+                @include('mypage.attendances._live_tabs', ['liveTabs' => array_filter(['setlist' => 'Setlists', 'summary' => $hasSummaryTab ? 'Summary' : null, 'analyze' => $hasLiveStats ? 'Analyze' : null, 'timeline' => $hasTimeline ? 'Timeline' : null]), 'liveMobileDefault' => $hasSummaryTab && request()->query('view') !== 'standard' && !request()->filled('pattern') ? 'summary' : null])
             </div>
         @endif
         {{-- タブがあるときは、セトリの上の 19px を差し引いて、最初の見出しがタブの 27px 下に来るようにする --}}
