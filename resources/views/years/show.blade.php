@@ -60,7 +60,7 @@
         </div>
     </div>
 
-    <div class="container-lg database-year-content live-list-page">
+    <div class="container-lg database-year-content live-list-page yuki-setlists-list">
         {{-- Live Type で絞り込んで0件のときは、アーティストのページと同じメッセージ --}}
         @if ($setlists->isEmpty())
             <p style="text-align: center; color: #999; margin-top: 40px;">セットリストがありません。</p>

@@ -45,7 +45,7 @@
         </div>
     </div>
 
-    <div class="container-lg database-year-content live-list-page">
+    <div class="container-lg database-year-content live-list-page yuki-setlists-list">
         @if (!$data->isEmpty())
             <div class="live-list-cards">
                 @foreach ($data as $result)
