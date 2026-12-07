@@ -103,7 +103,10 @@ class ArtistController extends Controller
         ->when($filterVenue, fn ($query) => $query->where('venue', $filterVenue))
         ->when($filterType === '1', fn ($query) => $query->where('fes', 0))
         ->when($filterType === '2', fn ($query) => $query->whereIn('fes', [1, 2]))
-        ->orderBy('date', 'asc')
+        ->tap(fn ($query) => \App\Support\YukiSetlistRows::filterPosted($query))
+        // 新しい順（マイページの参加記録のアーティスト別と同じ）
+        ->orderBy('date', 'desc')
+        ->orderBy('id', 'desc')
         ->paginate(100)
         ->withQueryString();
 

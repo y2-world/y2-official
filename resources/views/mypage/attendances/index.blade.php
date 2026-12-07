@@ -22,10 +22,9 @@
     @php
         // 行のリンク。Yuki の一覧（Yuki's Setlists の公演の行、YukiSetlistRows）は行が持っている URL（投稿した公演は参加記録のページ、投稿していない公演は Yuki's Setlists のページ）
         $attendanceUrl = fn ($attendance) => $attendance->url ?? route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']);
-        // Yuki の一覧（Yuki's Setlists の公演の行）では、# の右に「投稿済み」の列（曲のページの DOUBLE ENCORE の列と同じ見た目）
+        // Yuki の一覧（Yuki's Setlists の公演の行）では、ライブの一覧のカードに投稿の印（表には出さない）
         $showPostedCol = $targetUser->is_yuki;
-        $postedHead = '<th class="mobile col-icon" title="投稿済み"><i class="fa-solid fa-pen-to-square"></i></th>';
-        // 行の data-posted（「投稿あり」で隠す行を JS が見分ける）
+        // 行・カードの data-posted（Posted で隠す行を JS が見分ける）
         $postedAttr = fn ($attendance) => $showPostedCol ? ' data-posted="' . (($attendance->posted ?? false) ? '1' : '0') . '"' : '';
         // 投稿していない公演は、本人が見ているときだけ「+」（その日の公演から参加記録を追加する画面へ）。Database にその日のライブが無い公演には出さない
         // フェスは1組でも投稿していれば投稿済みのアイコン（投稿へのリンク。残りの出演者は参加記録のページの「+」から）
@@ -39,10 +38,10 @@
                 ? '<a href="' . e(route('mypage.attendances.create', ['date' => $date])) . '" class="posted-add" title="投稿を追加" aria-label="投稿を追加"><i class="fa-solid fa-plus"></i></a>'
                 : '';
         };
-        $postedCell = fn ($attendance) => '<td class="mobile posted-cell">' . $postedInner($attendance) . '</td>';
     @endphp
     <div class="database-hero database-hero--nav">
-        <div class="container" style="position: relative;">
+        {{-- カードの一覧（曲で絞り込んでいないとき）は、PC の見出しも Yuki's Setlists の一覧と同じくカードの列の幅にそろえる --}}
+        <div class="container{{ $song ? '' : ' live-list-page' }}" style="position: relative;">
             @if ($song)
                 {{-- 曲単位の絞り込み：sl_songs/show.blade.php と全く同じシンプルな構造 --}}
                 @include('database._breadcrumb', ['breadcrumbs' => [
@@ -126,7 +125,8 @@
                     $filterCrumbLabel ? ['label' => $setlistsCrumbLabel, 'url' => route('mypage.attendances.index', $userIdParam)] : ['label' => $setlistsCrumbLabel],
                     $filterCrumbLabel ? ['label' => $filterCrumbLabel] : null,
                 ]))])
-                <div class="setlists-header-row">
+                {{-- 絞り込みなしの My Setlists は、タイトルの右に「+」があるので、スマホでも見出しを左寄せにする --}}
+                <div class="setlists-header-row{{ !$filterArtist && !$year && !$venue && $isSelf ? ' setlists-header-row--left' : '' }}">
                     <div style="flex-shrink: 0;">
                         @php
                             $viewerLabel = $isSelf ? 'すべてのセットリスト' : ($targetUser->name ?: 'ゲスト') . 'の参加記録';
@@ -149,14 +149,7 @@
                             <p class="database-subtitle" style="margin: 4px 0 0;">{{ $viewerLabel }}</p>
                         @else
                             {{-- 絞り込みなし：本家の Setlists と同じ作りの「My Setlists」。本人には参加記録の追加ボタンを出す --}}
-                            <div style="display: flex; align-items: center; gap: 12px;">
-                                <h1 class="database-title" style="white-space: nowrap;">{{ $isSelf ? 'My Setlists' : ($targetUser->name ?: 'ゲスト') . "'s Setlists" }}</h1>
-                                @if ($isSelf)
-                                    <a href="{{ route('mypage.attendances.create') }}" class="mypage-add-button" title="参加記録を追加" style="background: white; color: #764ba2; flex: 0 0 auto;">
-                                        <i class="fa-solid fa-plus"></i>
-                                    </a>
-                                @endif
-                            </div>
+                            <h1 class="database-title" style="white-space: nowrap;">{{ $isSelf ? 'My Setlists' : ($targetUser->name ?: 'ゲスト') . "'s Setlists" }}</h1>
                             <p class="database-subtitle" style="margin: 4px 0 0;">すべてのセットリスト</p>
                         @endif
                     </div>
@@ -165,12 +158,22 @@
                         <button type="button" id="spSearchButtonMyAttendances" class="sp" onclick="var form = document.getElementById('spSearchFormMyAttendances'); var icon = this.querySelector('i'); if (form.style.display === 'none' || form.style.display === '') { form.style.display='block'; icon.className='fa-solid fa-xmark'; } else { form.style.display='none'; icon.className='fa-solid fa-magnifying-glass'; }" style="background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
                             <i class="fa-solid fa-magnifying-glass" style="font-size: 14px;"></i>
                         </button>
+                        {{-- 参加記録の追加（本人の、絞り込みなしの My Setlists だけ）。Yuki's Setlists の Stats のアイコンと同じ位置・形 --}}
+                        @if ($isSelf && !$filterArtist && !$year && !$venue)
+                            <a class="year-select year-select-link year-select-icon" href="{{ route('mypage.attendances.create') }}" title="参加記録を追加" aria-label="参加記録を追加"><i class="fa-solid fa-plus"></i></a>
+                        @endif
                         {{-- ライブの種別（Yuki's Setlists と同じ）：Live（ツアー・単発ライブ）/ Fes（フェス・イベント） --}}
                         <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
                             <option value="" disabled>Live Type</option>
+                            {{-- All / Live / Fes を選ぶと Posted は外す --}}
+                            @php $userIdParamNoPosted = array_diff_key($userIdParam, ['posted' => true]); @endphp
                             @foreach (['' => 'All', '1' => 'Live', '2' => 'Fes'] as $typeValue => $typeLabel)
-                                <option value="{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $artistId, 'year' => $year, 'type' => $typeValue])) }}" {{ (string) $liveType === (string) $typeValue ? 'selected' : '' }}>{{ $typeLabel }}</option>
+                                <option value="{{ route('mypage.attendances.index', $userIdParamNoPosted + array_filter(['artist_id' => $artistId, 'year' => $year, 'type' => $typeValue])) }}" {{ !$postedOnly && (string) $liveType === (string) $typeValue ? 'selected' : '' }}>{{ $typeLabel }}</option>
                             @endforeach
+                            {{-- Posted（Yuki の一覧だけ）：マイページに投稿した公演だけ --}}
+                            @if ($targetUser->is_yuki)
+                                <option value="{{ route('mypage.attendances.index', $userIdParamNoPosted + array_filter(['artist_id' => $artistId, 'year' => $year, 'posted' => 1])) }}" {{ $postedOnly ? 'selected' : '' }}>Posted</option>
+                            @endif
                         </select>
                         <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value; else window.location.href='{{ route('mypage.attendances.index', $userIdParam + array_filter(['year' => $year, 'type' => $liveType])) }}';">
                             <option value="" {{ $artistId ? '' : 'selected' }}>Artists</option>
@@ -199,13 +202,6 @@
                                 <option value="{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $artistId, 'year' => $y, 'type' => $liveType])) }}" {{ (string)$year === (string)$y ? 'selected' : '' }}>{{ $y }}</option>
                             @endforeach
                         </select>
-                        @if ($targetUser->is_yuki)
-                            {{-- Yuki の一覧（Yuki's Setlists の全公演）を、マイページに投稿した公演だけにする。PC はプルダウンの右、スマホはプルダウンの下の行 --}}
-                            @php
-                                $postedCheckbox = '<label class="posted-filter"><input type="checkbox" class="posted-filter-input"' . ($postedOnly ? ' checked' : '') . '><span>投稿あり</span></label>';
-                            @endphp
-                            <span class="pc">{!! $postedCheckbox !!}</span>
-                        @endif
                     </div>
                     <div class="setlists-search-pc" style="min-width: 320px; position: relative; overflow: visible; flex-shrink: 0; display: none;">
                         {{-- 会場のページでは、本家の会場のページと同じく会場の検索（その人の参加記録の会場から） --}}
@@ -217,9 +213,6 @@
                     </div>
                 </div>
 
-                @if ($targetUser->is_yuki)
-                    <div class="sp posted-filter-sp">{!! $postedCheckbox !!}</div>
-                @endif
 
                 {{-- 検索フォーム（SP表示） --}}
                 <div class="sp" id="spSearchFormMyAttendances" style="margin-top: 15px; display: none;">
@@ -233,7 +226,8 @@
         </div>
     </div>
 
-    <div class="container database-year-content">
+    {{-- カードの一覧（曲で絞り込んでいないとき）は、Yuki's Setlists の一覧と同じく PC で幅を狭めて脇をあける --}}
+    <div class="container database-year-content{{ $song ? '' : ' live-list-page' }}">
         @if ($song && $secondTab)
             {{-- 曲単位の絞り込み：「Live Performances」（この曲が演奏された全ライブ）と
                  「My Live Attendances」（自分の参加記録）をタブで切り替える。
@@ -277,7 +271,6 @@
                         <thead>
                             <tr>
                                 <th class="mobile">#</th>
-                                @if ($showPostedCol){!! $postedHead !!}@endif
                                 <th class="mobile">開催日</th>
                                 <th class="mobile">タイトル</th>
                                 <th class="pc venue-col">会場</th>
@@ -287,7 +280,6 @@
                             @foreach ($attendances as $attendance)
                                 <tr data-titles="{{ json_encode($attendanceTitles[$attendance->id] ?? [], JSON_UNESCAPED_UNICODE) }}"{!! $postedAttr($attendance) !!}>
                                     <td></td>
-                                    @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                     <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
                                     <td><a href="{{ $attendanceUrl($attendance) }}">{{ $attendance->attendedTour->title ?? '-' }}</a></td>
                                     <td class="pc venue-col">@if ($attendance->venue)<a href="{{ route('mypage.attendances.index', $userIdParam + ['venue' => $attendance->venue]) }}">{{ $attendance->venue }}</a>@endif</td>
@@ -306,50 +298,57 @@
             <p style="text-align: center; color: #999; margin-top: 40px;">まだ参加したライブが記録されていません。</p>
         @endif
         @if (!$attendances->isEmpty() && !$song)
-            {{-- 試し：一覧をカードにする。全件はこれからのライブと今までのライブ（新しい順）に分け、絞り込んだ一覧は今までどおり古い順。
-                 1行目はアーティスト（フェスと、アーティストで絞り込んだ一覧では出さない）、2行目はタイトル、3行目は会場（会場で絞り込んだ一覧では出さない） --}}
+            {{-- 一覧のカード（Yuki's Setlists の一覧と同じ sl_setlists._card）。全件はこれからのライブと今までのライブ（新しい順）に分ける。
+                 アーティスト・会場で絞り込んだ一覧も新しい順、年で絞り込んだ一覧は今までどおり古い順。# は全件の Past Shows とアーティストの一覧は大きい数から、会場の一覧は上から数える。
+                 アーティストはフェスと、アーティストで絞り込んだ一覧では出さない。会場は会場で絞り込んだ一覧では出さない --}}
             @php
                 $today = now()->toDateString();
                 $isUpcoming = fn ($a) => $a->attended_date && $a->attended_date->toDateString() > $today;
                 $cardGroups = ($artistId || $year || $venue)
-                    ? [['label' => null, 'rows' => $attendances]]
+                    ? [$artistId
+                        ? ['label' => null, 'rows' => $attendances->reverse()->values(), 'countDown' => true]
+                        // 会場は新しい順で、# は上から（Yuki's Setlists の会場のページと同じ）
+                        : ($venue && !$year
+                            ? ['label' => null, 'rows' => $attendances->reverse()->values(), 'countDown' => false]
+                            : ['label' => null, 'rows' => $attendances, 'countDown' => false])]
                     : array_values(array_filter([
-                        $attendances->filter($isUpcoming)->isNotEmpty() ? ['label' => 'Upcoming Shows', 'rows' => $attendances->filter($isUpcoming)->values()] : null,
-                        ['label' => 'Past Shows', 'rows' => $attendances->reject($isUpcoming)->reverse()->values()],
+                        $attendances->filter($isUpcoming)->isNotEmpty() ? ['label' => 'Upcoming Shows', 'rows' => $attendances->filter($isUpcoming)->values(), 'countDown' => false] : null,
+                        ['label' => 'Past Shows', 'rows' => $attendances->reject($isUpcoming)->reverse()->values(), 'countDown' => true],
                     ]));
             @endphp
             @foreach ($cardGroups as $group)
-                @if ($group['label'])
+                {{-- Upcoming Shows / Past Shows は見出しを押すと折りたたむ（Yuki's Setlists の一覧と同じ） --}}
+                @php $isAccordion = (bool) $group['label']; @endphp
+                @if ($isAccordion)
+                    <details class="live-list-accordion" open>
+                    <summary><h3 style="margin-top: {{ $loop->first ? '0' : '30px' }}; margin-bottom: 15px;">{{ $group['label'] }} <i class="fa-solid fa-chevron-down live-list-accordion-icon"></i></h3></summary>
+                @elseif ($group['label'])
                     <h3 style="margin-top: {{ $loop->first ? '0' : '30px' }}; margin-bottom: 15px;">{{ $group['label'] }}</h3>
                 @endif
-                <div class="attendance-cards">
+                <div class="live-list-cards" data-count-down="{{ $group['countDown'] ? '1' : '0' }}">
                     @foreach ($group['rows'] as $attendance)
                         @php
                             $tour = $attendance->attendedTour;
                             $isFes = in_array((int) ($tour?->type ?? 0), [2], true);
                             $artistRef = $tour?->artist ? ($attendance->is_official ? 'official' : 'user') . '-' . $tour->artist->id : null;
-                            $cardPosted = $showPostedCol ? $postedInner($attendance) : '';
                         @endphp
-                        <div class="attendance-card"{!! $postedAttr($attendance) !!}>
-                            <div class="attendance-card-date">
-                                <span class="attendance-card-year">{{ $attendance->attended_date?->format('Y') }}</span>
-                                <span class="attendance-card-day">{{ $attendance->attended_date?->format('m.d') ?? '-' }}</span>
-                            </div>
-                            <div class="attendance-card-body">
-                                @if ($tour?->artist && !$isFes && !$artistId)
-                                    <a class="attendance-card-artist" href="{{ route('mypage.attendances.index', $userIdParam + ['artist_id' => $artistRef]) }}">{{ $tour->artist->name }}</a>
-                                @endif
-                                <a class="attendance-card-title" href="{{ $attendanceUrl($attendance) }}">{{ $tour->title ?? '-' }}</a>
-                                @if ($attendance->venue && !$venue)
-                                    <a class="attendance-card-venue" href="{{ route('mypage.attendances.index', $userIdParam + ['venue' => $attendance->venue]) }}">{{ $attendance->venue }}</a>
-                                @endif
-                            </div>
-                            @if ($cardPosted !== '')
-                                <div class="attendance-card-posted posted-cell">{!! $cardPosted !!}</div>
-                            @endif
-                        </div>
+                        @include('sl_setlists._card', [
+                            'date' => $attendance->attended_date?->toDateString(),
+                            'number' => $group['countDown'] ? $group['rows']->count() - $loop->index : $loop->iteration,
+                            // Yuki の一覧は、カードは Yuki's Setlists のセットリストのページへ（投稿へは投稿の印から）
+                            'title' => $tour->title ?? '-', 'url' => $attendance->setlist_url ?? $attendanceUrl($attendance),
+                            'artistName' => $tour?->artist && !$isFes && !$artistId ? $tour->artist->name : null,
+                            'artistUrl' => $artistRef ? route('mypage.attendances.index', $userIdParam + ['artist_id' => $artistRef]) : null,
+                            'venue' => !$venue ? $attendance->venue : null,
+                            'venueUrl' => $attendance->venue ? route('mypage.attendances.index', $userIdParam + ['venue' => $attendance->venue]) : null,
+                            'cardAttrs' => $postedAttr($attendance),
+                            'cardExtra' => $showPostedCol ? $postedInner($attendance) : '',
+                        ])
                     @endforeach
                 </div>
+                @if ($isAccordion)
+                    </details>
+                @endif
             @endforeach
         @elseif (!$attendances->isEmpty())
             @if ($artistId || $song)
@@ -358,7 +357,6 @@
                     <thead>
                         <tr>
                             <th class="mobile">#</th>
-                            @if ($showPostedCol){!! $postedHead !!}@endif
                             <th class="mobile">開催日</th>
                             <th class="mobile">タイトル</th>
                             <th class="pc venue-col">会場</th>
@@ -368,7 +366,6 @@
                         @foreach ($attendances as $attendance)
                             <tr{!! $postedAttr($attendance) !!}>
                                 <td></td>
-                                @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                 <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
                                 <td><a href="{{ $attendanceUrl($attendance) }}">{{ $attendance->attendedTour->title ?? '-' }}</a></td>
                                 <td class="pc venue-col">@if ($attendance->venue)<a href="{{ route('mypage.attendances.index', $userIdParam + ['venue' => $attendance->venue]) }}">{{ $attendance->venue }}</a>@endif</td>
@@ -382,7 +379,6 @@
                     <thead>
                         <tr>
                             <th class="mobile">#</th>
-                            @if ($showPostedCol){!! $postedHead !!}@endif
                             <th class="mobile">開催日</th>
                             <th class="pc">アーティスト</th>
                             <th class="sp">アーティスト / タイトル</th>
@@ -401,7 +397,6 @@
                             @endphp
                             <tr{!! $postedAttr($attendance) !!}>
                                 <td></td>
-                                @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                 <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
                                 @if ($tour?->artist && !$isFes)
                                     <td class="pc">
@@ -441,7 +436,6 @@
                         <thead>
                             <tr>
                                 <th class="mobile col-no">#</th>
-                                @if ($showPostedCol){!! $postedHead !!}@endif
                                 <th class="mobile col-date">開催日</th>
                                 <th class="sp">アーティスト / タイトル</th>
                                 <th class="pc col-artist">アーティスト</th>
@@ -460,7 +454,6 @@
                                 @endphp
                                 <tr{!! $postedAttr($attendance) !!}>
                                     <td>{{ $group['countDown'] ? $group['rows']->count() - $index : $index + 1 }}</td>
-                                    @if ($showPostedCol){!! $postedCell($attendance) !!}@endif
                                     <td>{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
                                     @if ($tour?->artist && !$isFes)
                                         <td class="sp">
@@ -538,74 +531,43 @@
 @endsection
 
 @section('page-script')
-@if ($targetUser->is_yuki)
+@if ($postedOnly)
 <script>
-    // 「投稿あり」：マイページに投稿した公演の行だけにする（ページを読み直さずに行を隠す）。
-    // # は CSS の連番（table.count）は隠した行を数えないので、そのまま詰まる。全件の一覧（fixed-cols）は番号を振り直す。
+    // Posted（Live Type のプルダウン。?posted=1）：マイページに投稿した公演の行・カードだけにする。
+    // # は CSS の連番（table.count）は隠した行を数えないので、そのまま詰まる。新しい順・全件の一覧（data-count-down）は番号を振り直す。
     // 1行も残らない表は、表（と Upcoming Shows などの見出し）を隠してメッセージを出す。
-    // 状態は URL（?posted=1）と、ほかの絞り込みへのリンクに引き継ぐ
+    // ほかの絞り込みへのリンクには、サーバーで ?posted=1 を付けてある（$userIdParam）
     document.addEventListener('DOMContentLoaded', function () {
-        var inputs = document.querySelectorAll('.posted-filter-input');
-        if (!inputs.length) return;
-
-        function setPostedParam(href, on) {
-            var url = new URL(href, window.location.href);
-            if (on) { url.searchParams.set('posted', '1'); } else { url.searchParams.delete('posted'); }
-            return url.toString();
-        }
-
-        function apply(on) {
-            inputs.forEach(function (input) { input.checked = on; });
-            document.querySelectorAll('table, .attendance-cards').forEach(function (table) {
-                var rows = table.querySelectorAll('tbody tr[data-posted], .attendance-card[data-posted]');
-                if (!rows.length) return;
-                var visible = [];
-                rows.forEach(function (row) {
-                    var hide = on && row.dataset.posted !== '1';
-                    row.classList.toggle('posted-hidden', hide);
-                    if (!hide) visible.push(row);
+        document.querySelectorAll('table, .live-list-cards').forEach(function (table) {
+            var rows = table.querySelectorAll('tbody tr[data-posted], .live-list-card[data-posted]');
+            if (!rows.length) return;
+            var visible = [];
+            rows.forEach(function (row) {
+                var hide = row.dataset.posted !== '1';
+                row.classList.toggle('posted-hidden', hide);
+                if (!hide) visible.push(row);
+            });
+            if (table.dataset.countDown !== undefined) {
+                visible.forEach(function (row, i) {
+                    var n = table.dataset.countDown === '1' ? visible.length - i : i + 1;
+                    var no = row.querySelector('.live-list-card-no');
+                    if (no) { no.textContent = '#' + n; } else { row.cells[0].textContent = n; }
                 });
-                if (table.dataset.countDown !== undefined) {
-                    visible.forEach(function (row, i) {
-                        row.cells[0].textContent = table.dataset.countDown === '1' ? visible.length - i : i + 1;
-                    });
-                }
-                var message = table.nextElementSibling && table.nextElementSibling.classList.contains('posted-filter-empty') ? table.nextElementSibling : null;
-                if (!message) {
-                    message = document.createElement('p');
-                    message.className = 'posted-filter-empty';
-                    message.style.cssText = 'color: #718096; text-align: center;';
-                    message.textContent = '投稿した公演がありません。';
-                    table.parentNode.insertBefore(message, table.nextSibling);
-                }
-                var empty = visible.length === 0;
-                table.classList.toggle('posted-hidden', empty);
-                message.style.display = empty ? '' : 'none';
+            }
+            if (visible.length === 0) {
+                var message = document.createElement('p');
+                message.style.cssText = 'color: #718096; text-align: center;';
+                message.textContent = '投稿した公演がありません。';
+                table.parentNode.insertBefore(message, table.nextSibling);
+                table.classList.add('posted-hidden');
                 var heading = table.previousElementSibling;
-                if (heading && heading.tagName === 'H3') heading.classList.toggle('posted-hidden', empty);
-            });
-            document.querySelectorAll('a[href*="/mypage/attendances"], option[value*="/mypage/attendances"]').forEach(function (el) {
-                if (el.tagName === 'A') { el.href = setPostedParam(el.href, on); } else { el.value = setPostedParam(el.value, on); }
-            });
-            history.replaceState(null, '', setPostedParam(window.location.href, on));
-        }
-
-        inputs.forEach(function (input) {
-            input.addEventListener('change', function () { apply(input.checked); });
+                if (heading && heading.tagName === 'H3') heading.classList.add('posted-hidden');
+                // 折りたためる見出し（Upcoming Shows / Past Shows）は、見出しごと隠す
+                var accordion = table.closest('.live-list-accordion');
+                if (accordion) accordion.classList.add('posted-hidden');
+            }
         });
-        apply(inputs[0].checked);
     });
 </script>
 @endif
-<script>
-    // カードのリンク以外のところを押したら、タイトルと同じ行き先へ（文字の色はリンクの真上のときだけ変わる）。
-    // Cmd / Ctrl を押しながらなら新しいタブで開く。文字を選んでいるときは進まない
-    document.addEventListener('click', function (event) {
-        var card = event.target.closest('.attendance-card');
-        if (!card || event.target.closest('a') || (window.getSelection && String(window.getSelection()).length)) return;
-        var title = card.querySelector('.attendance-card-title');
-        if (!title) return;
-        if (event.metaKey || event.ctrlKey) { window.open(title.href, '_blank'); } else { window.location.href = title.href; }
-    });
-</script>
 @endsection

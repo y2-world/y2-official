@@ -28,6 +28,7 @@ class SlSetlistController extends Controller
             $upcomingQuery->whereIn('fes', [1, 2]);
         }
 
+        \App\Support\YukiSetlistRows::filterPosted($upcomingQuery);
         $upcomingSetlists = $upcomingQuery->with('artist')->get();
         $upcomingTotalCount = $upcomingSetlists->count();
 
@@ -40,7 +41,8 @@ class SlSetlistController extends Controller
             $pastQuery->whereIn('fes', [1, 2]);
         }
 
-        $pastSetlists = $pastQuery->with('artist')->paginate(10);
+        \App\Support\YukiSetlistRows::filterPosted($pastQuery);
+        $pastSetlists = $pastQuery->with('artist')->paginate(10)->withQueryString();
         $pastTotalCount = $pastSetlists->total();
 
         // アーティスト選択は Live（単独ライブで見た）/ Fes（フェスでだけ見た）に分ける
@@ -67,7 +69,7 @@ class SlSetlistController extends Controller
             ])->render();
             return response()->json([
                 'html' => $html,
-                'next_page_url' => $pastSetlists->appends(['type' => $type])->nextPageUrl(),
+                'next_page_url' => $pastSetlists->nextPageUrl(),
                 'current_page' => $pastSetlists->currentPage(),
                 'last_page' => $pastSetlists->lastPage(),
             ]);

@@ -77,6 +77,10 @@ class YearController extends Controller
         } elseif ($filterType === '2') {
             $setlists = $setlists->whereIn('fes', [1, 2])->values();
         }
+        // 投稿あり（ログインしているときだけ）
+        if (\App\Support\YukiSetlistRows::postedOnly()) {
+            $setlists = $setlists->filter(fn ($setlist) => \App\Support\YukiSetlistRows::isPosted((string) $setlist->date))->values();
+        }
 
         // アーティストと年のデータを取得
         $artists = Artist::orderBy('id', 'asc')->where('visible', 1)->get();

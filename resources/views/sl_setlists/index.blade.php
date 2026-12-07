@@ -7,7 +7,7 @@
 
 @section('content')
     <div class="database-hero database-hero--nav">
-        <div class="container">
+        <div class="container live-list-page">
             <div class="setlists-header-row">
                 <div style="flex-shrink: 0;">
                     <h1 class="database-title" style="white-space: nowrap;">Yuki's Setlists</h1>
@@ -21,9 +21,14 @@
                     <a class="year-select year-select-link year-select-icon" href="{{ route('stats.index', ['tab' => 'personal']) }}" title="Stats" aria-label="Stats"><i class="fa-solid fa-chart-simple"></i></a>
                     <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
                         <option value="" disabled selected>Live Type</option>
-                        <option value="{{ url('/setlists') }}" {{ request('type') ? '' : 'selected' }}>All</option>
-                        <option value="{{ url('/setlists?type=1') }}" {{ request('type') == '1' ? 'selected' : '' }}>Live</option>
-                        <option value="{{ url('/setlists?type=2') }}" {{ request('type') == '2' ? 'selected' : '' }}>Fes</option>
+                        @php $postedSelected = \App\Support\YukiSetlistRows::postedOnly(); @endphp
+                        <option value="{{ url('/setlists') }}" data-no-posted {{ request('type') || $postedSelected ? '' : 'selected' }}>All</option>
+                        <option value="{{ url('/setlists?type=1') }}" data-no-posted {{ request('type') == '1' && !$postedSelected ? 'selected' : '' }}>Live</option>
+                        <option value="{{ url('/setlists?type=2') }}" data-no-posted {{ request('type') == '2' && !$postedSelected ? 'selected' : '' }}>Fes</option>
+                        {{-- Posted：マイページに投稿した公演だけ（ログインしているときだけ） --}}
+                        @auth('external')
+                            <option value="{{ url('/setlists?posted=1') }}" {{ $postedSelected ? 'selected' : '' }}>Posted</option>
+                        @endauth
                     </select>
                     <select class="year-select" name="select" onChange="location.href=value;">
                         <option value="" disabled selected>Artists</option>
@@ -43,11 +48,13 @@
                             <option value="{{ url('/setlists/years', $year->year) }}">{{ $year->year }}</option>
                         @endforeach
                     </select>
+                    @include('sl_setlists._posted_filter')
                 </div>
                 <div style="min-width: 320px; position: relative; overflow: visible; flex-shrink: 0; display: none;" class="setlists-search-pc">
                     @livewire('song-search')
                 </div>
             </div>
+
 
             {{-- 検索フォーム（SP表示） --}}
             <div class="sp" id="spSearchFormSetlists" style="margin-top: 20px; display: none;">
@@ -57,108 +64,45 @@
         </div>
     </div>
 
-    <div class="container-lg database-year-content">
+    <div class="container-lg database-year-content live-list-page">
 
-        {{-- これからのライブ --}}
+        {{-- これからのライブ。見出しを押すと折りたたむ（マイページの一覧と同じ） --}}
         @if($upcomingSetlists->count() > 0)
-            <h3 style="margin-top: 0; margin-bottom: 15px;">Upcoming Shows</h3>
-            <table class="table table-striped fixed-cols">
-                <thead>
-                    <tr>
-                        <th class="mobile col-no">#</th>
-                        <th class="mobile col-date">開催日</th>
-                        @if (request('type') != 2)
-                            <th class="sp">アーティスト / タイトル</th>
-                            <th class="pc col-artist">アーティスト</th>
-                        @endif
-                        @if (request('type') == 2)
-                            <th class="pc col-artist"></th>
-                            <th class="sp">タイトル</th>
-                            <th class="pc">タイトル</th>
-                        @else
-                            <th class="pc">タイトル</th>
-                        @endif
-                        <th class="pc col-venue">会場</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($upcomingSetlists as $index => $setlist)
-                        <tr>
-                            <td>{{ $index + 1 }}</td>
-                            <td>{{ date('Y.m.d', strtotime($setlist->date)) }}</td>
-                            @if (request('type') != 2)
-                                @if (isset($setlist->artist_id) && $setlist->artist)
-                                    <td class="sp">
-                                        <a href="{{ url('/setlists/artists', $setlist->artist_id) }}">{{ $setlist->artist->name }}</a>
-                                        /
-                                        <a href="{{ route('setlists.show', $setlist->id) }}">{{ $setlist->title }}</a>
-                                    </td>
-                                    <td class="pc td_artist">
-                                        <a href="{{ url('/setlists/artists', $setlist->artist_id) }}">{{ $setlist->artist->name }}</a>
-                                    </td>
-                                @else
-                                    <td class="sp">
-                                        <a href="{{ route('setlists.show', $setlist->id) }}">{{ $setlist->title }}</a>
-                                    </td>
-                                    <td class="pc"></td>
-                                @endif
-                            @endif
-                            @if (request('type') == 2)
-                                <td class="pc"></td>
-                                <td class="sp">
-                                    <a href="{{ route('setlists.show', $setlist->id) }}">{{ $setlist->title }}</a>
-                                </td>
-                                <td class="pc">
-                                    <a href="{{ route('setlists.show', $setlist->id) }}">{{ $setlist->title }}</a>
-                                </td>
-                            @else
-                                <td class="pc">
-                                    <a href="{{ route('setlists.show', $setlist->id) }}">{{ $setlist->title }}</a>
-                                </td>
-                            @endif
-                            <td class="pc">
-                                <a href="{{ url('/venue?keyword=' . urlencode($setlist->venue)) }}">{{ $setlist->venue }}</a>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+            <details class="live-list-accordion" open>
+            <summary><h3 style="margin-top: 0; margin-bottom: 15px;">Upcoming Shows <i class="fa-solid fa-chevron-down live-list-accordion-icon"></i></h3></summary>
+            <div class="live-list-cards">
+                @foreach ($upcomingSetlists as $index => $setlist)
+                    @include('sl_setlists._card', [
+                        'date' => $setlist->date, 'number' => $index + 1,
+                        'title' => $setlist->title, 'url' => route('setlists.show', $setlist->id),
+                        'artistName' => request('type') != 2 && $setlist->artist_id && $setlist->artist ? $setlist->artist->name : null,
+                        'artistUrl' => $setlist->artist_id ? url('/setlists/artists', $setlist->artist_id) : null,
+                        'venue' => $setlist->venue,
+                    ])
+                @endforeach
+            </div>
+            </details>
         @endif
 
-        {{-- 今までのライブ --}}
-        <h3 style="margin-top: {{ $upcomingSetlists->count() > 0 ? '30px' : '0' }}; margin-bottom: 15px;">Past Shows</h3>
-        <table class="table table-striped fixed-cols">
-            <thead>
-                <tr>
-                    <th class="mobile col-no">#</th>
-                    <th class="mobile col-date">開催日</th>
-                    @if (request('type') != 2)
-                        <th class="sp">アーティスト / タイトル</th>
-                        <th class="pc col-artist">アーティスト</th>
-                    @endif
-                    @if (request('type') == 2)
-                        <th class="pc col-artist"></th>
-                        <th class="sp">タイトル</th>
-                        <th class="pc">タイトル</th>
-                    @else
-                        <th class="pc">タイトル</th>
-                    @endif
-                    <th class="pc col-venue">会場</th>
-                </tr>
-            </thead>
-            <tbody id="setlists-container">
-                @include('sl_setlists._list', ['setlists' => $pastSetlists, 'totalCount' => $pastTotalCount, 'type' => $type])
-            </tbody>
-        </table>
-        <div class="pagination" id="pagination-links" style="display: none;">
-            {!! $pastSetlists->appends(['type' => $type])->links() !!}
+        {{-- 今までのライブ。見出しを押すと折りたたむ --}}
+        <details class="live-list-accordion" open>
+        <summary><h3 style="margin-top: {{ $upcomingSetlists->count() > 0 ? '30px' : '0' }}; margin-bottom: 15px;">Past Shows <i class="fa-solid fa-chevron-down live-list-accordion-icon"></i></h3></summary>
+        @if ($pastSetlists->isEmpty())
+            <p style="color: #718096; text-align: center;">{{ \App\Support\YukiSetlistRows::postedOnly() ? '投稿した公演がありません。' : 'セットリストがありません。' }}</p>
+        @endif
+        <div class="live-list-cards" id="setlists-container">
+            @include('sl_setlists._list', ['setlists' => $pastSetlists, 'totalCount' => $pastTotalCount, 'type' => $type])
         </div>
+        <div class="pagination" id="pagination-links" style="display: none;">
+            {!! $pastSetlists->links() !!}
+        </div>
+        </details>
         <br>
     </div>
 @endsection
 
 @section('page-script')
-    <script src="{{ asset('/js/infinite-scroll.js?v=20260928') }}"></script>
+    <script src="{{ asset('/js/infinite-scroll.js?v=20261207c') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             console.log('DOM loaded');
@@ -167,7 +111,7 @@
 
             @if($pastSetlists->hasMorePages())
                 console.log('Initializing InfiniteScroll...');
-                let rawUrl = '{!! $pastSetlists->appends(['type' => $type])->nextPageUrl() !!}';
+                let rawUrl = '{!! $pastSetlists->nextPageUrl() !!}';
                 // Remove hostname and reconstruct with current location
                 let pathname = new URL(rawUrl).pathname + new URL(rawUrl).search;
                 let nextUrl = window.location.protocol + '//' + window.location.host + pathname;

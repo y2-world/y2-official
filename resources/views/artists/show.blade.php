@@ -8,7 +8,7 @@
 @section('content')
     <?php $artist_id = $artist->id; ?>
     <div class="database-hero database-hero--nav">
-        <div class="container">
+        <div class="container live-list-page">
             <div class="setlists-header-row">
                 <div style="flex-shrink: 0;">
                     {{-- Database にライブか曲が登録されているアーティストは、名前から Database のアーティストページへ --}}
@@ -25,9 +25,14 @@
                     <a class="year-select year-select-link year-select-icon" href="{{ route('stats.artist', $artist->id) }}" title="Stats" aria-label="Stats"><i class="fa-solid fa-chart-simple"></i></a>
                     <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
                         <option value="" disabled>Live Type</option>
-                        <option value="{{ $typeUrl(null) }}" {{ $filterType ? '' : 'selected' }}>All</option>
-                        <option value="{{ $typeUrl('1') }}" {{ $filterType === '1' ? 'selected' : '' }}>Live</option>
-                        <option value="{{ $typeUrl('2') }}" {{ $filterType === '2' ? 'selected' : '' }}>Fes</option>
+                        @php $postedSelected = \App\Support\YukiSetlistRows::postedOnly(); @endphp
+                        <option value="{{ $typeUrl(null) }}" data-no-posted {{ $filterType || $postedSelected ? '' : 'selected' }}>All</option>
+                        <option value="{{ $typeUrl('1') }}" data-no-posted {{ $filterType === '1' && !$postedSelected ? 'selected' : '' }}>Live</option>
+                        <option value="{{ $typeUrl('2') }}" data-no-posted {{ $filterType === '2' && !$postedSelected ? 'selected' : '' }}>Fes</option>
+                        {{-- Posted：マイページに投稿した公演だけ（ログインしているときだけ） --}}
+                        @auth('external')
+                            <option value="{{ url('/setlists/artists', $artist->id) . '?' . http_build_query(array_filter(['year' => $filterYear, 'posted' => 1])) }}" {{ $postedSelected ? 'selected' : '' }}>Posted</option>
+                        @endauth
                     </select>
                     {{-- アーティストを切り替えるとき、そのアーティストにも選んでいる年のセットリストがあれば年を引き継ぐ（無ければ年は外す） --}}
                     <select class="year-select" name="select" onChange="location.href=value;">
@@ -51,11 +56,13 @@
                             <option value="{{ url('/setlists/artists', $artist->id) }}?year={{ $year->year }}{{ $filterType ? '&type=' . $filterType : '' }}" {{ (string) $filterYear === (string) $year->year ? 'selected' : '' }}>{{ $year->year }}</option>
                         @endforeach
                     </select>
+                    @include('sl_setlists._posted_filter')
                 </div>
                 <div class="setlists-search-pc" style="min-width: 320px; position: relative; overflow: visible; flex-shrink: 0; display: none;">
                     @livewire('song-search', ['artistId' => $artist->id])
                 </div>
             </div>
+
 
             {{-- 検索フォーム（SP表示） --}}
             <div class="sp" id="spSearchFormArtist" style="margin-top: 15px; display: none;">
@@ -64,33 +71,20 @@
         </div>
     </div>
 
-    <div class="container-lg database-year-content">
+    <div class="container-lg database-year-content live-list-page">
         @if($setlists->isEmpty())
             <p style="text-align: center; color: #999; margin-top: 40px;">セットリストがありません。</p>
         @endif
         @if(!$setlists->isEmpty())
-            <table class="table table-striped count fixed-cols">
-                <thead>
-                    <tr>
-                        <th class="mobile col-no">#</th>
-                        <th class="mobile col-date">開催日</th>
-                        <th class="mobile">タイトル</th>
-                        <th class="pc col-venue">会場</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($setlists as $setlist)
-                        <tr>
-                            <td></td>
-                            <td>{{ date('Y.m.d', strtotime($setlist->date)) }}</td>
-                            <td><a href="{{ route('setlists.show', $setlist->id) }}?from=artist">{{ $setlist->title }}</a></td>
-                            <td class="pc"><a
-                                    href="{{ url('/venue?keyword=' . urlencode($setlist->venue)) }}">{{ $setlist->venue }}</a>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+            <div class="live-list-cards">
+                @foreach ($setlists as $setlist)
+                    @include('sl_setlists._card', [
+                        'date' => $setlist->date, 'number' => $setlists->total() - ($setlists->currentPage() - 1) * $setlists->perPage() - $loop->index,
+                        'title' => $setlist->title, 'url' => route('setlists.show', $setlist->id) . '?from=artist',
+                        'venue' => $setlist->venue,
+                    ])
+                @endforeach
+            </div>
             </div>
         @endif
         <br>

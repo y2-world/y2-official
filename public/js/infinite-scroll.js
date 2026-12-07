@@ -99,7 +99,7 @@ var InfiniteScroll = /*#__PURE__*/function () {
       this.loadingEl.style.cssText = 'text-align: center; padding: 40px 20px; display: none; width: 100%;';
       this.loadingEl.innerHTML = "\n            <div class=\"spinner\" style=\"border: 4px solid #f3f3f3; border-top: 4px solid #333; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto;\"></div>\n            <p style=\"margin-top: 10px; color: #666;\">Loading...</p>\n            <style>\n                @keyframes spin {\n                    0% { transform: rotate(0deg); }\n                    100% { transform: rotate(360deg); }\n                }\n            </style>\n        ";
       // テーブルの後に追加するため、親要素（table）の親に追加
-      this.container.closest('table').parentElement.appendChild(this.loadingEl);
+      (this.container.closest('table') || this.container).parentElement.appendChild(this.loadingEl);
     }
   }, {
     key: "createDebugDisplay",
@@ -119,7 +119,8 @@ var InfiniteScroll = /*#__PURE__*/function () {
   }, {
     key: "handleScroll",
     value: function handleScroll() {
-      if (this.loading || !this.hasMore) {
+      // 一覧が見えていない（折りたたんでいる）間は読み込まない
+      if (this.loading || !this.hasMore || !this.container.offsetParent || this.container.closest('details:not([open])')) {
         return;
       }
 

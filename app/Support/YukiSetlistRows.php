@@ -66,8 +66,73 @@ class YukiSetlistRows
                 'attendedTour' => (object) ['title' => $setlist->title, 'type' => $isFes ? 2 : 0, 'artist' => $isFes ? null : $artists->get($setlist->artist_id)],
                 'url' => $attendance ? route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']) : route('setlists.show', $setlist->id),
                 'posted' => (bool) $attendance,
+                // 一覧のカードは Yuki's Setlists のセットリストのページへ（投稿へは投稿の印から）
+                'setlist_url' => route('setlists.show', $setlist->id),
             ];
         });
+    }
+
+    // Yuki's Setlists の一覧のカードの投稿の印（マイページの Yuki の一覧と同じ）。ログインしているときだけ。日付（Y-m-d）=> HTML
+    // 投稿した公演（同じ日に Yuki の参加記録がある）は投稿済みのアイコン（参加記録のページへ）。投稿していない公演は、Yuki 本人が見ているときだけ「+」
+    //（Database にその日のライブがある公演だけ。マイページと同じ）
+    private static ?array $postedIcons = null;
+
+    public static function postedIcon(?string $date): string
+    {
+        $date = $date ? substr($date, 0, 10) : null;
+        if (!$date || !\Illuminate\Support\Facades\Auth::guard('external')->check()) {
+            return '';
+        }
+        static::loadPostedIcons();
+        if (isset(static::$postedIcons['posted'][$date])) {
+            return '<a href="' . e(static::$postedIcons['posted'][$date]) . '" class="posted-link" title="投稿済み" aria-label="投稿済み"><i class="fa-solid fa-pen-to-square"></i></a>';
+        }
+
+        return isset(static::$postedIcons['addable'][$date])
+            ? '<a href="' . e(route('mypage.attendances.create', ['date' => $date])) . '" class="posted-add" title="投稿を追加" aria-label="投稿を追加"><i class="fa-solid fa-plus"></i></a>'
+            : '';
+    }
+
+    // Yuki's Setlists の一覧の「投稿あり」（ログインしていて ?posted=1 のとき）：Yuki が参加記録を投稿した日の公演だけにする
+    public static function postedOnly(): bool
+    {
+        return \Illuminate\Support\Facades\Auth::guard('external')->check() && request()->boolean('posted');
+    }
+
+    public static function filterPosted($query)
+    {
+        if (static::postedOnly()) {
+            static::loadPostedIcons();
+            $query->whereIn('date', array_keys(static::$postedIcons['posted']));
+        }
+
+        return $query;
+    }
+
+    public static function isPosted(string $date): bool
+    {
+        static::loadPostedIcons();
+
+        return isset(static::$postedIcons['posted'][substr($date, 0, 10)]);
+    }
+
+    private static function loadPostedIcons(): void
+    {
+        if (static::$postedIcons === null) {
+            static::$postedIcons = ['posted' => [], 'addable' => []];
+            $yuki = ExternalUser::where('is_yuki', true)->first();
+            if ($yuki) {
+                foreach ($yuki->attendances()->whereNotNull('attended_date')->orderBy('id')->get() as $attendance) {
+                    static::$postedIcons['posted'][$attendance->attended_date->format('Y-m-d')] ??= route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']);
+                }
+                if ($yuki->id === \Illuminate\Support\Facades\Auth::guard('external')->id()) {
+                    $candidates = YukiSetlistCandidates::for($yuki);
+                    static::$postedIcons['addable'] = collect($candidates['matched'])->concat($candidates['planned'])
+                        ->concat(collect($candidates['unmatched'])->filter(fn ($candidate) => $candidate['tour']))
+                        ->pluck('date')->flip()->all();
+                }
+            }
+        }
     }
 
     // 絞り込みのプルダウン：Yuki's Setlists に出てくるアーティスト（単独ライブとフェスの出演）と、年

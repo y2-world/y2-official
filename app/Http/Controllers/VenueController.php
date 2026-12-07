@@ -26,6 +26,7 @@ class VenueController extends Controller
 
         $artists = Artist::orderBy('id', 'asc')->get();
 
+        \App\Support\YukiSetlistRows::filterPosted($query);
         $data = $query->orderBy('date', 'desc')->get()
             ->map(fn ($setlist) => (object) [
                 'kind' => 'official',

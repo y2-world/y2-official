@@ -2,7 +2,7 @@
 @section('title', 'Yuki Official - Venue : ' . $keyword)
 @section('content')
     <div class="database-hero database-hero--nav">
-        <div class="container" style="position: relative;">
+        <div class="container live-list-page" style="position: relative;">
             @include('database._breadcrumb', ['breadcrumbs' => [
                 ['label' => "Yuki's Setlists", 'url' => '/setlists'],
                 ['label' => $keyword],
@@ -18,6 +18,7 @@
                         @endif
                     </p>
                 </div>
+                @include('sl_setlists._posted_filter')
                 <div class="setlists-search-pc" style="min-width: 320px; position: relative; overflow: visible; flex-shrink: 0; display: none;">
                     @livewire('venue-search')
                 </div>
@@ -27,6 +28,7 @@
             <button type="button" id="spSearchButtonVenue" class="sp" onclick="document.getElementById('spSearchButtonVenue').style.display='none'; document.getElementById('spSearchFormVenue').style.display='block';" style="position: absolute; bottom: -14px; right: 8px; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
                 <i class="fa-solid fa-magnifying-glass" style="font-size: 14px;"></i>
             </button>
+
 
             {{-- 検索フォーム（SP表示） --}}
             <div class="sp" id="spSearchFormVenue" style="margin-top: 10px; display: none;">
@@ -43,50 +45,17 @@
         </div>
     </div>
 
-    <div class="container-lg database-year-content">
+    <div class="container-lg database-year-content live-list-page">
         @if (!$data->isEmpty())
-            <table class="table table-striped count fixed-cols">
-                <thead>
-                    <tr>
-                        <th class="mobile col-no">#</th>
-                        <th class="mobile col-date">開催日</th>
-                        <th class="pc col-artist">アーティスト</th>
-                        <th class="sp">アーティスト / タイトル</th>
-                        <th class="pc">タイトル</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($data as $result)
-                        <tr>
-                            <td></td>
-                            <td class="td_search_date">{{ date('Y.m.d', strtotime($result->date)) }}</td>
-                            @if ($result->artist_name)
-                            <td class="pc">
-                                @if ($result->artist_url)
-                                    <a href="{{ $result->artist_url }}">{{ $result->artist_name }}</a>
-                                @else
-                                    {{ $result->artist_name }}
-                                @endif
-                            </td>
-                            <td class="sp">
-                                @if ($result->artist_url)
-                                    <a href="{{ $result->artist_url }}">{{ $result->artist_name }}</a>
-                                @else
-                                    {{ $result->artist_name }}
-                                @endif
-                                /
-                                <a href="{{ $result->url }}">{{ $result->title }}</a>
-                            </td>
-                        @else
-                            <td class="pc"></td>
-                            <td class="sp"><a href="{{ $result->url }}">{{ $result->title }}</a></td>
-                        @endif
-                        <td class="pc"><a href="{{ $result->url }}">{{ $result->title }}</a>
-                        </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
+            <div class="live-list-cards">
+                @foreach ($data as $result)
+                    @include('sl_setlists._card', [
+                        'date' => $result->date, 'number' => $loop->iteration,
+                        'title' => $result->title, 'url' => $result->url,
+                        'artistName' => $result->artist_name, 'artistUrl' => $result->artist_url,
+                    ])
+                @endforeach
+            </div>
             </div>
             <br>
         @endif

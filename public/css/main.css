@@ -2119,6 +2119,11 @@ a.plain-link:focus-visible,
         gap: 15px;
         margin-top: 0;
     }
+    /* My Setlists は左寄せ */
+    .setlists-header-row--left {
+        align-items: flex-start;
+        text-align: left;
+    }
 }
 
 @media (min-width: 769px) {
@@ -6256,35 +6261,12 @@ td.posted-cell {
     }
 }
 
-/* Yuki の My Setlists の「投稿あり」のチェック（見出しの中なので白い文字） */
-.posted-filter {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: white;
-    font-size: 0.9rem;
-    white-space: nowrap;
-    flex-shrink: 0;
-    margin: 0;
-    cursor: pointer;
-}
-.posted-filter input {
-    width: 16px;
-    height: 16px;
-    accent-color: #764ba2;
-    cursor: pointer;
-}
-.posted-filter-sp {
-    text-align: center;
-    margin-top: 10px;
-}
-
 /* My Setlists の会場の列：タイトルが長いと会場が狭くなりすぎるので、最低限の幅を持たせる（タイトルのほうを折り返す） */
 .table .venue-col {
     min-width: 16em;
 }
 
-/* Yuki の My Setlists の「投稿あり」で隠した行・表 */
+/* Yuki の My Setlists の Posted で隠した行・表 */
 .posted-hidden {
     display: none !important;
 }
@@ -6320,71 +6302,128 @@ td.posted-cell {
     opacity: 0.7;
 }
 
-/* My Setlists の一覧（カード・試し）。日付・アーティスト / タイトル / 会場・投稿の印 */
-.attendance-cards {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 12px;
-    margin-bottom: 10px;
+/* 公演の一覧のカード（sl_setlists/_card。Yuki's Setlists の一覧とマイページの参加記録の一覧）。カード全体でセットリストのページへ（タイトルのリンクを広げる）。
+   アーティスト・会場のリンクはその上に重ねて、それぞれのページへ */
+/* 折りたためる見出し（Upcoming Shows / Past Shows）。見出しの右の矢印で開いているかを見せる。見出しは小さめ */
+.live-list-accordion > summary {
+    list-style: none;
+    cursor: pointer;
 }
-@media (min-width: 992px) {
-    .attendance-cards { grid-template-columns: 1fr 1fr; }
-}
-.attendance-card {
-    display: flex;
+.live-list-accordion > summary::-webkit-details-marker { display: none; }
+.live-list-accordion > summary h3 {
+    display: inline-flex;
     align-items: center;
-    gap: 16px;
+    gap: 10px;
+    font-size: 1.3rem;
+}
+.live-list-accordion-icon {
+    font-size: 0.9rem;
+    color: #a0aec0;
+    transition: transform 0.2s ease;
+}
+.live-list-accordion:not([open]) .live-list-accordion-icon { transform: rotate(-90deg); }
+.live-list-accordion:not([open]) + .live-list-accordion > summary h3 { margin-top: 0 !important; }
+.live-list-cards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+}
+.live-list-card {
+    position: relative;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     background: white;
     border: 1px solid rgba(0, 0, 0, 0.06);
-    border-radius: 14px;
-    padding: 14px 18px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
-    transition: box-shadow 0.2s ease, border-color 0.2s ease;
-    min-width: 0;
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
-.attendance-card { cursor: pointer; }
-.attendance-card:hover {
-    box-shadow: 0 10px 24px rgba(102, 126, 234, 0.18);
+.live-list-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(102, 126, 234, 0.18);
     border-color: rgba(102, 126, 234, 0.3);
 }
-.attendance-card-date {
-    flex: 0 0 auto;
+.live-list-card-top {
     display: flex;
-    flex-direction: column;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 0.8rem;
+    color: #888;
+}
+.live-list-card-date {
+    font-weight: 600;
+    color: #667eea;
+    letter-spacing: 0.5px;
+}
+.live-list-card-title {
+    font-weight: normal;
+    overflow-wrap: anywhere;
+    color: #2d3748;
+    line-height: 1.4;
+}
+.live-list-card-title::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+}
+.live-list-card-title:hover {
+    color: #2d3748;
+    text-decoration: none;
+}
+.live-list-card-artist,
+.live-list-card-venue {
+    position: relative;
+    z-index: 1;
+    align-self: flex-start;
+    font-size: 0.85rem;
+    color: #718096;
+}
+.live-list-card-artist:hover,
+.live-list-card-venue:hover {
+    color: #667eea;
+}
+.live-list-card-top-right {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-    width: 64px;
-    padding: 8px 0;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    line-height: 1.2;
+    gap: 8px;
 }
-.attendance-card-year { font-size: 0.75rem; opacity: 0.85; }
-.attendance-card-day { font-size: 1.05rem; font-weight: 600; }
-.attendance-card-body {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+/* マイページの投稿済みの印（投稿へのリンク・「+」）。カード全体のリンクの上に重ねる */
+.live-list-card-extra {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    font-size: 0.9rem;
 }
-.attendance-card-body a { align-self: flex-start; max-width: 100%; text-decoration: none; overflow-wrap: anywhere; }
-.database-year-content .attendance-card-body a:hover { text-decoration: none; color: #667eea; }
-.attendance-card-artist { color: #764ba2; font-size: 0.85rem; }
-.attendance-card-title { color: #333; font-size: 1rem; font-weight: normal; }
-.attendance-card-venue { color: #718096; font-size: 0.85rem; }
-.attendance-card-posted { flex: 0 0 auto; width: auto; }
-.attendance-card-posted a.posted-link,
-.attendance-card-posted a.posted-link:hover { color: #764ba2; text-decoration: none; }
-.attendance-card-posted a.posted-link:hover { opacity: 0.7; }
-.attendance-card-posted a.posted-add:hover { opacity: 1; background: #764ba2; color: white; text-decoration: none; }
-@media (max-width: 768px) {
-    .attendance-cards { gap: 8px; }
-    .attendance-card { gap: 12px; padding: 10px 12px; border-radius: 12px; }
-    .attendance-card-date { width: 52px; padding: 6px 0; border-radius: 8px; }
-    .attendance-card-year { font-size: 0.65rem; }
-    .attendance-card-day { font-size: 0.9rem; }
-    .attendance-card-title { font-size: 0.9rem; }
-    .attendance-card-artist, .attendance-card-venue { font-size: 0.75rem; }
+.live-list-card-extra a.posted-link,
+.live-list-card-extra a.posted-link:hover { color: #764ba2; text-decoration: none; }
+.live-list-card-extra a.posted-link:hover { opacity: 0.7; }
+.live-list-card-extra a.posted-add:hover { opacity: 1; background: #764ba2; color: white; text-decoration: none; }
+.live-list-card-venue i {
+    font-size: 0.75rem;
+    margin-right: 2px;
+}
+/* Yuki's Setlists の一覧・マイページの参加記録の一覧（カード）のページ：PC はマイページの Timeline（col-lg-8）と同じくらいの幅で中央に置き、脇をあける */
+@media (min-width: 768px) {
+    .live-list-page { max-width: 720px; }
+}
+/* 幅を狭めた見出し：1行目はタイトルと、その右に検索欄。2行目はプルダウン */
+@media (min-width: 769px) {
+    .database-hero .live-list-page .setlists-header-row { flex-wrap: wrap; row-gap: 15px; column-gap: 20px; }
+    .database-hero .live-list-page .setlists-search-pc { flex: 0 1 320px; min-width: 0 !important; margin-left: auto; }
+    .database-hero .live-list-page .setlists-header-row .header-selects { order: 2; flex: 1 0 100%; }
+    /* 検索欄を出すので、スマホ用の虫眼鏡は出さない */
+    .database-hero .live-list-page .header-selects > .sp { display: none !important; }
+}
+@media (min-width: 992px) {
+    .live-list-page { max-width: 800px; }
+}
+@media (max-width: 767px) {
+    .live-list-cards {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
 }

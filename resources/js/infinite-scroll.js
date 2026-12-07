@@ -87,7 +87,7 @@ class InfiniteScroll {
             </style>
         `;
         // テーブルの後に追加するため、親要素（table）の親に追加
-        this.container.closest('table').parentElement.appendChild(this.loadingEl);
+        (this.container.closest('table') || this.container).parentElement.appendChild(this.loadingEl);
     }
 
     createDebugDisplay() {
@@ -109,7 +109,8 @@ class InfiniteScroll {
     }
 
     handleScroll() {
-        if (this.loading || !this.hasMore) {
+        // 一覧が見えていない（折りたたんでいる）間は読み込まない
+        if (this.loading || !this.hasMore || !this.container.offsetParent || this.container.closest('details:not([open])')) {
             return;
         }
 
