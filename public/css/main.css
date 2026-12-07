@@ -6299,35 +6299,6 @@ td.posted-cell {
 
 /* 公演の一覧のカード（sl_setlists/_card。Yuki's Setlists の一覧とマイページの参加記録の一覧）。カード全体でセットリストのページへ（タイトルのリンクを広げる）。
    アーティスト・会場のリンクはその上に重ねて、それぞれのページへ */
-/* Yuki's Setlists の一覧のカードは、文字を表のときの大きさに（PC 13px・スマホ 10px）。マイページのカードは今のまま */
-.yuki-setlists-list .live-list-card-date,
-.yuki-setlists-list .live-list-card-no,
-.yuki-setlists-list .live-list-card-artist,
-.yuki-setlists-list .live-list-card-title,
-.yuki-setlists-list .live-list-card-venue { font-size: 13px; }
-/* 日付は太字・字間をやめて、ほかの文字と同じ見た目の大きさに */
-.yuki-setlists-list .live-list-card-date { font-weight: normal; letter-spacing: 0; }
-/* カードの大きさも文字に合わせて小さく（余白・行のあいだ・カードどうしの間隔） */
-.yuki-setlists-list .live-list-cards { gap: 8px; }
-.yuki-setlists-list .live-list-card { padding: 10px 14px; gap: 2px; border-radius: 10px; }
-.yuki-setlists-list .live-list-card-title::after { border-radius: 10px; }
-/* アイコン（会場のピン・投稿の鉛筆と「+」）も文字に合わせて小さく */
-.yuki-setlists-list .live-list-card-venue i { font-size: 10px; }
-.yuki-setlists-list .live-list-card-extra { font-size: 12px; }
-.yuki-setlists-list .live-list-card-extra .posted-add { width: 17px; height: 17px; font-size: 9px; }
-@media (max-width: 767px) {
-    .yuki-setlists-list .live-list-card-date,
-    .yuki-setlists-list .live-list-card-no,
-    .yuki-setlists-list .live-list-card-artist,
-    .yuki-setlists-list .live-list-card-title,
-    .yuki-setlists-list .live-list-card-venue { font-size: 10px; }
-    .yuki-setlists-list .live-list-cards { gap: 6px; }
-    .yuki-setlists-list .live-list-card { padding: 8px 10px; gap: 1px; border-radius: 8px; }
-    .yuki-setlists-list .live-list-card-title::after { border-radius: 8px; }
-    .yuki-setlists-list .live-list-card-venue i { font-size: 8px; }
-    .yuki-setlists-list .live-list-card-extra { font-size: 10px; }
-    .yuki-setlists-list .live-list-card-extra .posted-add { width: 14px; height: 14px; font-size: 7px; }
-}
 /* 折りたためる見出し（Upcoming Shows / Past Shows）。見出しの右の矢印で開いているかを見せる。見出しは小さめ */
 .live-list-accordion > summary {
     list-style: none;

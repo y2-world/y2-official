@@ -64,7 +64,7 @@
         </div>
     </div>
 
-    <div class="container-lg database-year-content live-list-page yuki-setlists-list">
+    <div class="container-lg database-year-content live-list-page">
 
         {{-- これからのライブ。見出しを押すと折りたたむ（マイページの一覧と同じ） --}}
         @if($upcomingSetlists->count() > 0)
