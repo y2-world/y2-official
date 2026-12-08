@@ -4,7 +4,7 @@
 @section('og_title', ($user->name ?: 'ゲスト') . ' - Yuki Official')
 
 @section('content')
-<div class="stats-wrapper">
+<div class="stats-wrapper profile-page">
     <div class="container">
         <div class="row justify-content-center">
             <div class="col-xl-8">
@@ -17,7 +17,7 @@
                                 <i class="fa-solid fa-user"></i>
                             </div>
                         @endif
-                        <h1 class="stats-title" style="margin: 12px 0 0; font-size: 1.8rem;">{{ $user->name ?: 'ゲスト' }}</h1>
+                        <h1 class="stats-title profile-page-name">{{ $user->name ?: 'ゲスト' }}</h1>
                         @if ($user->bio)
                             <p class="profile-bio">{{ $user->bio }}</p>
                         @endif
@@ -213,6 +213,46 @@
     font-size: 0.9rem;
     white-space: pre-line;
     overflow-wrap: anywhere;
+}
+.profile-page .profile-page-name {
+    margin: 12px 0 0;
+    font-size: 1.8rem;
+}
+/* スマホ：名前は Stats のタイトルと同じ大きさ、3つの数字のパネルの間は Stats と同じ 10px */
+@media (max-width: 767px) {
+    .profile-page .profile-page-name {
+        font-size: 1.6rem;
+    }
+    .profile-page .stats-cards {
+        margin-left: -5px;
+        margin-right: -5px;
+    }
+    .profile-page .stats-cards > .col-4 {
+        padding-left: 5px;
+        padding-right: 5px;
+    }
+}
+/* カードの文字は Timeline の投稿・コメントのカードと同じ大きさ（スマホも PC も） */
+.profile-page .live-list-card-top {
+    font-size: 0.7rem;
+}
+.profile-page .profile-page-comment-to {
+    font-size: 0.75rem;
+}
+.profile-page .live-list-card-artist {
+    font-size: 0.85rem;
+}
+.profile-page .live-list-card-title {
+    font-size: 1.1rem;
+}
+.profile-page .live-list-card-venue {
+    font-size: 0.8rem;
+}
+.profile-page .profile-page-comment-body {
+    font-size: 0.85rem;
+}
+.profile-page .profile-page-comment-target .live-list-card-title {
+    font-size: 0.9rem;
 }
 </style>
 

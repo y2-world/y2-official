@@ -228,12 +228,10 @@
         flex: 1 1 auto;
     }
     /* 上の段（ユーザーの一覧・プルダウン・チェック）：サイトのヘッダー（高さ 56px）の下に固定。投稿が下を通るので、背景で隠す */
+    /* ユーザーの一覧と絞り込みの行。固定はせず、投稿と一緒にスクロールする（Instagram と同じ） */
     .timeline-sticky-head {
-        position: sticky;
-        top: 56px;
-        z-index: 20;
         margin: -24px -15px 0;
-        /* 下にも間をあけて、最初の投稿と見出しをくっつけない（スクロールした投稿もこの間の下に隠れる） */
+        /* 下にも間をあけて、最初の投稿と見出しをくっつけない */
         padding: 24px 15px 10px;
         background: var(--timeline-head-bg, #fff);
     }
