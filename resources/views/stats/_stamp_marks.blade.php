@@ -1,5 +1,6 @@
 {{-- スタンプ帳のマスに押すスタンプ（Yuki's のスタンプ帳とマイページのスタンプ帳で共通）。
-     LIVE・FES・弾き語りのうち2つ以上で聴いた曲は、聴いた順に重ねて押す（stamp_layers。あとで聴いた方が上。先に押した方は少し色あせさせる） --}}
+     LIVE・FES・弾き語りのうち2つ以上で聴いた曲は、聴いた順に重ねて押す（stamp_layers。あとで聴いた方が上。先に押した方は少し色あせさせる）。
+     重ねるスタンプのずれ方は4通り（曲の id で決める。並べ替えても変わらない） --}}
 @php
     $stampLayers = $stamp['stamp_layers'] ?? [];
     $layerLabels = ['live' => 'LIVE でも聴いた', 'fes' => 'フェスでも聴いた', 'hikigatari' => '弾き語り（DOUBLE ENCORE）でも聴いた'];
@@ -15,7 +16,7 @@
             @endif
         </div>
     @else
-        <div class="stamp-mark is-stacked {{ $order < count($stampLayers) - 1 ? 'is-older' : '' }} stamp-mark-layer stamp-mark-layer-{{ $layer['kind'] }}" style="--stamp-order: {{ $order }};" title="{{ $layerLabels[$layer['kind']] }}">
+        <div class="stamp-mark is-stacked {{ $order < count($stampLayers) - 1 ? 'is-older' : '' }} stamp-mark-layer stamp-mark-layer-{{ $layer['kind'] }} stamp-mark-layer-p{{ (int) ($stamp['song_id'] ?? 0) % 4 }}" style="--stamp-order: {{ $order }};" title="{{ $layerLabels[$layer['kind']] }}">
             @if ($layer['kind'] === 'hikigatari')
                 <span class="stamp-mark-text"><i class="fa-solid fa-guitar"></i></span>
             @else

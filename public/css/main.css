@@ -6221,7 +6221,7 @@ a.setlist-card:hover {
 }
 
 /* LIVE・FES・弾き語り（福山雅治の DOUBLE ENCORE）のうち2つ以上で聴いた曲は、同じマスにスタンプを重ねて押す（stats/_stamp_marks）。
-   重ねるスタンプも、それだけで押すときと同じ色。少しずらして向きも変えて押したように。聴いた順（--stamp-order）に押し、あとで聴いた方が上 */
+   重ねるスタンプも、それだけで押すときと同じ色。少しずらして向きも変えて押したように（ずれ方は4通り）。聴いた順（--stamp-order）に押し、あとで聴いた方が上 */
 .stamp-book .stamp-mark.is-stacked {
     position: relative;
     z-index: calc(3 + var(--stamp-order, 0));
@@ -6230,18 +6230,21 @@ a.setlist-card:hover {
     position: absolute;
     left: 50%;
     top: 50%;
-    translate: calc(-50% + 9%) calc(-50% + 7%);
-    rotate: 26deg;
+    translate: calc(-50% + var(--layer-dx)) calc(-50% + var(--layer-dy));
+    rotate: var(--layer-rotate);
     background: none;
 }
+/* 重ねるスタンプのずれ方は4通り（マスごとに曲で決まる。stats/_stamp_marks の stamp-mark-layer-p0〜p3）。Hanko は px でずらす */
+.stamp-mark-layer-p0 { --layer-dx: 9%; --layer-dy: 7%; --layer-rotate: 26deg; --hanko-dx: 5px; --hanko-dy: 3px; }
+.stamp-mark-layer-p1 { --layer-dx: -9%; --layer-dy: 7%; --layer-rotate: 12deg; --hanko-dx: -5px; --hanko-dy: 3px; }
+.stamp-mark-layer-p2 { --layer-dx: 8%; --layer-dy: -8%; --layer-rotate: -18deg; --hanko-dx: 4px; --hanko-dy: -4px; }
+.stamp-mark-layer-p3 { --layer-dx: -7%; --layer-dy: -9%; --layer-rotate: 38deg; --hanko-dx: -4px; --hanko-dy: -4px; }
 .stamp-book .stamp-slot-frame .stamp-mark.stamp-mark-layer-hikigatari {
     border-color: #8b5a2b;
     color: #8b5a2b;
     box-shadow: 0 0 0 3px rgba(139, 90, 43, 0.15) inset;
 }
 .stamp-book .stamp-slot-frame .stamp-mark.stamp-mark-layer-fes {
-    translate: calc(-50% - 8%) calc(-50% + 8%);
-    rotate: 12deg;
     border-color: #2f6db2;
     color: #2f6db2;
     box-shadow: 0 0 0 3px rgba(47, 109, 178, 0.15) inset;
@@ -6252,11 +6255,10 @@ a.setlist-card:hover {
     box-shadow: 0 0 0 3px rgba(178, 59, 59, 0.15) inset;
 }
 .stamp-book.is-hanko .stamp-slot-frame .stamp-mark.stamp-mark-layer {
-    translate: calc(-50% + 5px) calc(-50% + 3px);
+    translate: calc(-50% + var(--hanko-dx)) calc(-50% + var(--hanko-dy));
     box-shadow: none;
 }
 .stamp-book.is-hanko .stamp-slot-frame .stamp-mark.stamp-mark-layer-fes {
-    translate: calc(-50% - 5px) calc(-50% + 3px);
     /* Hanko の FES と同じ青 */
     border-color: #2f5f9e;
     color: #2f5f9e;

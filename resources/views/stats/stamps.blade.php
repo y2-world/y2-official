@@ -23,31 +23,24 @@
                                     <i class="fa-solid fa-palette"></i>
                                 </button>
                             @endif
-                        {{-- 「演奏曲のみ」は最初からチェックを入れておく（未演奏の曲が無いときは出さない）。最初の数も演奏曲のみで出す（stamp-book.js と同じ数え方） --}}
-                        @php
-                            $hasUnperformed = $stamps->contains('never_performed', true);
-                            $initialStamps = $hasUnperformed ? $stamps->where('never_performed', false) : $stamps;
-                            $initialTotal = $initialStamps->count();
-                            $initialDone = $initialStamps->where('done', true)->count();
-                            $initialPercentage = $initialTotal > 0 ? round($initialDone / $initialTotal * 100, 1) : 0;
-                        @endphp
                         <div class="stamp-summary-count">
-                            <span class="stamp-summary-done" id="stampSummaryDone">{{ $initialDone }}</span>
+                            <span class="stamp-summary-done" id="stampSummaryDone">{{ $doneCount }}</span>
                             <span class="stamp-summary-slash">/</span>
-                            <span class="stamp-summary-total" id="stampSummaryTotal">{{ $initialTotal }}</span>
+                            <span class="stamp-summary-total" id="stampSummaryTotal">{{ $totalCount }}</span>
                             <span class="stamp-summary-unit">songs</span>
                         </div>
                         <div class="stamp-summary-bar">
-                            <div class="stamp-summary-bar-fill" id="stampSummaryBarFill" style="width: {{ $initialPercentage }}%;"></div>
+                            <div class="stamp-summary-bar-fill" id="stampSummaryBarFill" style="width: {{ $percentage }}%;"></div>
                         </div>
-                        <div class="stamp-summary-percentage" id="stampSummaryPercentage">{{ $initialPercentage }}% complete</div>
+                        <div class="stamp-summary-percentage" id="stampSummaryPercentage">{{ $percentage }}% complete</div>
 
                         {{-- 未演奏の曲が無い（セトリの記録が無くて判断できないときも）なら、Unperformed と「演奏曲のみ」は出さない --}}
+                        @php $hasUnperformed = $stamps->contains('never_performed', true); @endphp
                         @include('stats._stamp_filter')
 
                         @if ($hasUnperformed)
                         <label class="unique-tour-label stamp-summary-toggle">
-                            <input type="checkbox" id="stampPerformedOnlyCheckbox" class="unique-tour-checkbox" checked>
+                            <input type="checkbox" id="stampPerformedOnlyCheckbox" class="unique-tour-checkbox">
                             <span class="unique-tour-text">演奏曲のみ</span>
                         </label>
                         @endif
@@ -77,7 +70,6 @@
                             <div class="stamp-hanko-head" aria-hidden="true"><span>印</span><span>タイトル</span></div>
                             @foreach ($stamps as $stamp)
                                 <div class="stamp-slot {{ $stamp['done'] ? 'is-stamped' : '' }} {{ $stamp['never_performed'] ? 'is-never-performed' : '' }} {{ $stamp['fes_only'] ? 'is-fes-only' : '' }} {{ !empty($stamp['hikigatari_only']) ? 'is-hikigatari-only' : '' }} {{ !empty($stamp['stamp_layers']) ? 'is-first-' . $stamp['stamp_layers'][0]['kind'] : '' }}"
-                                    @if ($hasUnperformed && $stamp['never_performed']) hidden @endif
                                     data-filter-keys="{{ implode(' ', $stamp['filter_keys'] ?? []) }}"
                                     data-done="{{ $stamp['done'] ? 1 : 0 }}"
                                     data-never-performed="{{ $stamp['never_performed'] ? 1 : 0 }}"
@@ -121,6 +113,6 @@
 @endsection
 
 @section('page-script')
-<script src="{{ asset('/js/stamp-book.js?v=20261208a') }}"></script>
+<script src="{{ asset('/js/stamp-book.js?v=20261208b') }}"></script>
 @include('stats._stamp_book_script')
 @endsection

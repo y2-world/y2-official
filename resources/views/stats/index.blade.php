@@ -381,7 +381,7 @@
                             @if ($hasUnperformedArtist)
                             <div class="unique-tour-toggle" style="margin-left: 0;">
                                 <label class="unique-tour-label">
-                                    <input type="checkbox" id="stampSongStatsPerformedCheckbox" class="unique-tour-checkbox" autocomplete="off" checked>
+                                    <input type="checkbox" id="stampSongStatsPerformedCheckbox" class="unique-tour-checkbox" autocomplete="off">
                                     <span class="unique-tour-text">演奏曲のみ</span>
                                 </label>
                             </div>
@@ -389,7 +389,7 @@
                             </div>
                             <div class="stats-table-container">
                                 @foreach ($hasUnperformedArtist ? ['all' => $stampBookSongStats, 'performed' => $stampBookSongStatsPerformed] : ['all' => $stampBookSongStats] as $statsKind => $stampBookSongStats)
-                                <table class="stats-table has-ratio-count" data-stamp-song-stats="{{ $statsKind }}" @if ($hasUnperformedArtist && $statsKind === 'all') style="display: none;" @endif>
+                                <table class="stats-table has-ratio-count" data-stamp-song-stats="{{ $statsKind }}" @if ($statsKind === 'performed') style="display: none;" @endif>
                                     <thead>
                                         <tr>
                                             <th class="rank-col">Rank</th>
