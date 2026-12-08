@@ -148,6 +148,22 @@ trait ComputesDbSongStamps
         return $everPerformedUserSongIds;
     }
 
+    // Stats の Stamps タブの「Unique Songs by Artist」の「演奏曲のみ」用。スタンプ帳の「演奏曲のみ」と同じく、ライブで演奏されたことがない曲を
+    // 全曲から外した曲数（未演奏かどうか判断できないときは全曲数のまま）
+    private function performedDbSongTotal(int $artistId, int $totalCount): int
+    {
+        $everPerformed = $this->everPerformedDbSongIds($artistId);
+
+        return $everPerformed === null ? $totalCount : count($everPerformed);
+    }
+
+    private function performedUserSongTotal(int $userArtistId, int $totalCount): int
+    {
+        $everPerformed = $this->everPerformedUserSongIds($userArtistId);
+
+        return $everPerformed === null ? $totalCount : count($everPerformed);
+    }
+
     // スタンプ帳の絞り込み用。シングルは表題曲（両A面は「A / B」の曲数ぶん先頭から、
     // EPは全曲）、アルバムはベスト盤も含めtracklistの収録曲すべてを対象にする。
     // exceptionは表記違いの表示名にも使われるため、曲IDがあれば収録曲として数える。

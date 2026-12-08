@@ -113,17 +113,25 @@ class StatsController extends Controller
                 }
                 $doneCount = count($playedDbSongIdsByArtist[$artistId] ?? []);
                 $totalCount = $dbSongTotalsByArtist[$artistId] ?? 0;
+                $performedTotal = $this->performedDbSongTotal((int) $artistId, $totalCount);
                 return [
                     'id' => $artist->id,
                     'name' => $artist->name,
                     'done_count' => $doneCount,
                     'total_count' => $totalCount,
                     'percentage' => $totalCount > 0 ? round($doneCount / $totalCount * 100, 1) : 0,
+                    'performed_total' => $performedTotal,
+                    'performed_percentage' => $performedTotal > 0 ? round($doneCount / $performedTotal * 100, 1) : 0,
                 ];
             })
             ->filter()
             // 公式の Database に曲が無くても、マイページで作られた同じ名前のアーティストと結び付いていれば、その曲で数えて入れる
             ->concat($this->linkedStampBookSongStats())
+            ->sortByDesc('percentage')
+            ->values();
+        // 「演奏曲のみ」にしたときの表：全曲をライブで演奏されたことがある曲だけにして数え、割合の順に並べ直す
+        $stampBookSongStatsPerformed = $stampBookSongStats
+            ->map(fn ($stat) => array_merge($stat, ['total_count' => $stat['performed_total'], 'percentage' => $stat['performed_percentage']]))
             ->sortByDesc('percentage')
             ->values();
         foreach ($stampBookSongStats as $stat) {
@@ -171,6 +179,7 @@ class StatsController extends Controller
             'monthStats',
             'artistIdsWithDbSongs',
             'stampBookSongStats',
+            'stampBookSongStatsPerformed',
             'tab'
         ));
     }
@@ -1466,11 +1475,17 @@ class StatsController extends Controller
             if ($userTitles->isEmpty()) {
                 continue;
             }
-            $heard = SlSong::where('artist_id', $artist->id)->get()
+            $heardTitles = SlSong::where('artist_id', $artist->id)->get()
                 ->filter(fn ($slSong) => isset($playedSlSongIds[$slSong->id]) && isset($userTitles[\App\Support\ArtistLink::normalize($slSong->title)]))
-                ->map(fn ($slSong) => \App\Support\ArtistLink::normalize($slSong->title))->unique()->count();
+                ->map(fn ($slSong) => \App\Support\ArtistLink::normalize($slSong->title))->unique();
+            $heard = $heardTitles->count();
             $total = $userTitles->count();
-            $stats[] = ['id' => $artist->id, 'name' => $artist->name, 'done_count' => $heard, 'total_count' => $total, 'percentage' => $total > 0 ? round($heard / $total * 100, 1) : 0];
+            // 「演奏曲のみ」：スタンプ帳（linkedUserArtistStampBook）と同じく、聴いた曲と、登録ライブで演奏されたことがある曲を数える
+            $everPerformed = $this->everPerformedUserSongIds($userArtist->id);
+            $performedTotal = $everPerformed === null ? $total : \App\Models\UserSong::whereIn('id', array_keys($everPerformed))->pluck('title')
+                ->map(fn ($t) => \App\Support\ArtistLink::normalize($t))->concat($heardTitles)->unique()->count();
+            $stats[] = ['id' => $artist->id, 'name' => $artist->name, 'done_count' => $heard, 'total_count' => $total, 'percentage' => $total > 0 ? round($heard / $total * 100, 1) : 0,
+                'performed_total' => $performedTotal, 'performed_percentage' => $performedTotal > 0 ? round($heard / $performedTotal * 100, 1) : 0];
         }
 
         return $stats;

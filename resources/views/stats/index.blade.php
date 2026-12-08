@@ -372,11 +372,24 @@
                     @if (isset($stampBookSongStats) && $stampBookSongStats->isNotEmpty())
                         <!-- Unique Songs by Artist Section -->
                         <div class="stats-section visible">
+                            {{-- 「演奏曲のみ」：スタンプ帳と同じく、ライブで演奏されたことがない曲を全曲から外した表に切り替える（変わるアーティストが無ければ出さない） --}}
+                            @php $hasUnperformedArtist = $stampBookSongStats->contains(fn ($stat) => $stat['performed_total'] !== $stat['total_count']); @endphp
+                            <div class="section-title-wrapper" style="flex-direction: column; align-items: center; gap: 10px;">
                             <h2 class="section-title">
                                 <i class="fas fa-music"></i> Unique Songs by Artist
     <span class="section-title-desc">アーティストごとの、聴いた曲の数と全曲に対する割合</span></h2>
+                            @if ($hasUnperformedArtist)
+                            <div class="unique-tour-toggle" style="margin-left: 0;">
+                                <label class="unique-tour-label">
+                                    <input type="checkbox" id="stampSongStatsPerformedCheckbox" class="unique-tour-checkbox" autocomplete="off" checked>
+                                    <span class="unique-tour-text">演奏曲のみ</span>
+                                </label>
+                            </div>
+                            @endif
+                            </div>
                             <div class="stats-table-container">
-                                <table class="stats-table has-ratio-count">
+                                @foreach ($hasUnperformedArtist ? ['all' => $stampBookSongStats, 'performed' => $stampBookSongStatsPerformed] : ['all' => $stampBookSongStats] as $statsKind => $stampBookSongStats)
+                                <table class="stats-table has-ratio-count" data-stamp-song-stats="{{ $statsKind }}" @if ($hasUnperformedArtist && $statsKind === 'all') style="display: none;" @endif>
                                     <thead>
                                         <tr>
                                             <th class="rank-col">Rank</th>
@@ -416,6 +429,7 @@
                                         @endforeach
                                     </tbody>
                                 </table>
+                                @endforeach
                                 @if(count($stampBookSongStats) > 10)
                                 <div class="show-more-container">
                                     <button class="show-more-btn" onclick="toggleStampBookSongStatsRows(this)">
@@ -487,6 +501,12 @@ function toggleStampBookSongStatsRows(button) {
         ? 'Show More <i class="fas fa-chevron-down"></i>'
         : 'Show Less <i class="fas fa-chevron-up"></i>';
 }
+
+// Unique Songs by Artist - 演奏曲のみ（未演奏の曲を全曲から外した表に切り替える）
+document.getElementById('stampSongStatsPerformedCheckbox')?.addEventListener('change', function () {
+    document.querySelector('[data-stamp-song-stats="all"]').style.display = this.checked ? 'none' : '';
+    document.querySelector('[data-stamp-song-stats="performed"]').style.display = this.checked ? '' : 'none';
+});
 
 // Most Listened Songs - Unique Tour Toggle
 @include('stats._other_rank_script')

@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Auth;
 
 class MyPageController extends Controller
 {
+    // Unique Songs by Artist の「演奏曲のみ」で、スタンプ帳と同じ「ライブで演奏されたことがある曲」の数え方を使う
+    use \App\Http\Controllers\Concerns\ComputesDbSongStamps;
+
     public function index()
     {
         // Yuki 本人のアカウントは、マイページに一部しか参加記録を登録していないので、Yuki's Setlists の記録の stats（Yuki's Stats）へ
@@ -251,12 +254,15 @@ class MyPageController extends Controller
             if ($totalSongs === 0) {
                 continue;
             }
+            $performedTotal = $this->performedDbSongTotal($artist->id, $totalSongs);
             $artistSongStats->push([
                 'id' => $ref,
                 'name' => $artist->name,
                 'unique_songs' => $uniqueSongs,
                 'total_songs' => $totalSongs,
                 'percentage' => $totalSongs > 0 ? round($uniqueSongs / $totalSongs * 100, 1) : 0,
+                'performed_total' => $performedTotal,
+                'performed_percentage' => $performedTotal > 0 ? round($uniqueSongs / $performedTotal * 100, 1) : 0,
             ]);
         }
         foreach ($userArtists as $artist) {
@@ -269,15 +275,23 @@ class MyPageController extends Controller
             if ($totalSongs === 0) {
                 continue;
             }
+            $performedTotal = $this->performedUserSongTotal($artist->id, $totalSongs);
             $artistSongStats->push([
                 'id' => $ref,
                 'name' => $artist->name,
                 'unique_songs' => $uniqueSongs,
                 'total_songs' => $totalSongs,
                 'percentage' => $totalSongs > 0 ? round($uniqueSongs / $totalSongs * 100, 1) : 0,
+                'performed_total' => $performedTotal,
+                'performed_percentage' => $performedTotal > 0 ? round($uniqueSongs / $performedTotal * 100, 1) : 0,
             ]);
         }
         $artistSongStats = $artistSongStats->sortByDesc('percentage')->values();
+        // 「演奏曲のみ」にしたときの表：全曲をライブで演奏されたことがある曲だけにして数え、割合の順に並べ直す
+        $artistSongStatsPerformed = $artistSongStats
+            ->map(fn ($stat) => array_merge($stat, ['total_songs' => $stat['performed_total'], 'percentage' => $stat['performed_percentage']]))
+            ->sortByDesc('percentage')
+            ->values();
         // スタンプ帳へのボタンとアーティストのドロップダウンは、初めてライブに行った順に並べる（表は回数・割合の順のまま）
         $firstDates = \App\Models\ExternalUserAttendance::firstDatesByArtistRef($attendances);
         $stampBookArtists = $artistSongStats->sortBy(fn ($stat) => $firstDates[$stat['id']] ?? '9999-12-31')->values();
@@ -346,6 +360,6 @@ class MyPageController extends Controller
          'topicWelcomeBack' => $topicWelcomeBack, 'topicRecentFirst' => $topicRecentFirst, 'topicRecentFirstAll' => $topicRecentFirstAll]
             = \App\Support\ArtistTopics::combined($heardByArtist);
 
-        return view('mypage.index', compact('attendances', 'overallStats', 'topSongs', 'topSongsUnique', 'artistStats', 'tabArtistStats', 'artistSongStats', 'stampBookArtists', 'venueStats', 'prefectureStats', 'yearStats', 'topicHeardRevivals', 'topicFirstHeard', 'topicWelcomeBack', 'topicRecentFirst', 'topicRecentFirstAll', 'isOwner', 'asProfile', 'statsUser'));
+        return view('mypage.index', compact('attendances', 'overallStats', 'topSongs', 'topSongsUnique', 'artistStats', 'tabArtistStats', 'artistSongStats', 'artistSongStatsPerformed', 'stampBookArtists', 'venueStats', 'prefectureStats', 'yearStats', 'topicHeardRevivals', 'topicFirstHeard', 'topicWelcomeBack', 'topicRecentFirst', 'topicRecentFirstAll', 'isOwner', 'asProfile', 'statsUser'));
     }
 }
