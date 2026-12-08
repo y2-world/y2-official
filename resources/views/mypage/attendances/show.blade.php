@@ -173,7 +173,7 @@
                     <div class="timeline-comments">
                         @forelse ($attendance->comments as $comment)
                             <div class="timeline-comment-item" data-comment-id="{{ $comment->id }}">
-                                <span class="timeline-comment-user">{{ $comment->externalUser->name ?: 'ゲスト' }} <span class="timeline-comment-posted-at">{{ $comment->created_at->format('Y.m.d H:i') }}</span></span>
+                                <span class="timeline-comment-user"><a href="{{ route('mypage.users.show', $comment->external_user_id) }}" class="timeline-comment-user-link">{{ $comment->externalUser->name ?: 'ゲスト' }}</a> <span class="timeline-comment-posted-at">{{ $comment->created_at->format('Y.m.d H:i') }}</span></span>
                                 <span class="timeline-comment-body">{{ $comment->body }}</span>
                                 <textarea class="form-control timeline-comment-body-input" maxlength="1000" rows="1" hidden>{{ $comment->body }}</textarea>
                                 @if ($comment->external_user_id === Auth::guard('external')->id())
@@ -208,7 +208,7 @@
                             <div class="same-show-comments-label">同じ公演に参加したユーザーのコメント</div>
                             @foreach ($sameShowComments as $row)
                                 <a href="{{ route('mypage.attendances.show', $row['record']) }}" class="timeline-comment-item same-show-comment">
-                                    <span class="timeline-comment-user">{{ $row['comment']->externalUser->name ?: 'ゲスト' }} <span class="timeline-comment-posted-at">{{ $row['comment']->created_at->format('Y.m.d H:i') }}</span></span>
+                                    <span class="timeline-comment-user"><span class="timeline-comment-user-link" data-nav-url="{{ route('mypage.users.show', $row['comment']->external_user_id) }}">{{ $row['comment']->externalUser->name ?: 'ゲスト' }}</span> <span class="timeline-comment-posted-at">{{ $row['comment']->created_at->format('Y.m.d H:i') }}</span></span>
                                     <span class="timeline-comment-body">{{ $row['comment']->body }}</span>
                                     <span class="same-show-comment-record">{{ $row['record']->externalUser->name ?: 'ゲスト' }}さんの記録</span>
                                 </a>

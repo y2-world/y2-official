@@ -125,6 +125,7 @@ class TimelineController extends Controller
                 'id' => $comment->id,
                 'body' => $comment->body,
                 'user_name' => $comment->externalUser->name ?: 'ゲスト',
+                'user_url' => route('mypage.users.show', $comment->external_user_id),
                 'posted_at' => $comment->created_at->format('Y.m.d H:i'),
                 'update_url' => route('mypage.timeline.comments.update', $comment),
                 'delete_url' => route('mypage.timeline.comments.destroy', $comment),
