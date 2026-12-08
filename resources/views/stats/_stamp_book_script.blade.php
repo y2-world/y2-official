@@ -38,25 +38,37 @@ document.addEventListener('DOMContentLoaded', function () {
                 longPressed = false;
                 return;
             }
+            // スタンプをいったん消して押し直す。重ねたマスは、何もない状態から聴いた順にぽんぽんと押し直す
+            const laterMarks = Array.prototype.slice.call(frame.querySelectorAll('.stamp-mark.is-stamp-in'));
+            laterMarks.forEach(function (mark) { mark.classList.remove('is-restamp'); });
             frame.classList.remove('is-tapped');
             // リフローを挟んで再度クラスを付与し、同じアニメーションを連打でも毎回再生させる
             void frame.offsetWidth;
             frame.classList.add('is-tapped');
+            laterMarks.forEach(function (mark) { mark.classList.add('is-restamp'); });
         });
-        frame.addEventListener('animationend', function () {
+        frame.addEventListener('animationend', function (e) {
+            // スタンプを重ねたマスは押した数だけ押す。最後に押す（いちばん上の）はんこの動きが終わるまで待つ
+            const marks = frame.querySelectorAll('.stamp-mark');
+            if (e.target !== frame && marks.length > 1 && e.target !== marks[marks.length - 1]) {
+                return;
+            }
             frame.classList.remove('is-tapped');
         });
     });
 
     // 済みスタンプは、スクロールして画面に入ってきた瞬間にパコンと押す
-    const stampObserver = new IntersectionObserver(function (entries, observer) {
+    // 上下どちらへスクロールしても押す：画面からすっかり出たスタンプは押す前に戻し、また入ってきたらもう一度押す
+    const stampObserver = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('is-stamp-in');
-                observer.unobserve(entry.target);
+            const mark = entry.target;
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.4) {
+                mark.classList.add('is-stamp-in');
+            } else if (!entry.isIntersecting) {
+                mark.classList.remove('is-stamp-in', 'is-restamp');
             }
         });
-    }, { threshold: 0.4 });
+    }, { threshold: [0, 0.4] });
 
     document.querySelectorAll('.stamp-slot.is-stamped .stamp-mark').forEach(function (mark) {
         stampObserver.observe(mark);

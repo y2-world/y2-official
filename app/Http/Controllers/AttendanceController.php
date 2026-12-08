@@ -1142,8 +1142,9 @@ class AttendanceController extends Controller
         $from = $request->query('from');
         if (is_string($from) && str_starts_with($from, 'profile-')) {
             $profileUserId = substr($from, strlen('profile-'));
+            // プロフィール（mypage/users/{id}）の最近の参加記録から開いたときは、そのプロフィールへ戻る
             $backUrl = ctype_digit($profileUserId)
-                ? route('mypage.users.stats', $profileUserId)
+                ? route('mypage.users.show', $profileUserId)
                 : route('mypage.index');
         } else {
             $backUrl = match ($from) {

@@ -15,9 +15,30 @@
                 @php
                     $myId = \Illuminate\Support\Facades\Auth::guard('external')->id();
                 @endphp
-                {{-- 1行目：左にプルダウン、右に「参加記録を追加 ＋」。2行目：左にチェック（スマホの幅でも重ならないように行を分ける）。
-                     timeline-filter-row はほかのページでは中央寄せのまま --}}
-                <div class="timeline-filter-row" style="justify-content: space-between; margin-bottom: 8px;">
+                {{-- 上の段（ユーザーの一覧・プルダウン・チェック）は、サイトのヘッダーの下に固定して、投稿だけをスクロールする --}}
+                <div class="timeline-sticky-head">
+                {{-- ユーザーの一覧：参加記録を投稿したことがある人（最後に投稿した順）。押すとその人のプロフィールへ。多いときは横にスクロール --}}
+                @if ($timelineUsers->isNotEmpty())
+                <div class="timeline-users">
+                    @foreach ($timelineUsers as $timelineUser)
+                        @php $isMe = (int) $timelineUser->id === (int) $myId; @endphp
+                        {{-- 自分はアイコンの枠をサイトの紫のグラデーションにする --}}
+                        <a href="{{ route('mypage.users.show', $timelineUser->id) }}" class="timeline-users-item {{ $isMe ? 'is-me' : '' }}" title="{{ $timelineUser->name }}">
+                            <span class="timeline-users-avatar-wrap">
+                                @if ($timelineUser->avatar_url)
+                                    <img src="{{ $timelineUser->avatar_url }}" alt="" class="timeline-users-avatar">
+                                @else
+                                    <span class="timeline-users-avatar timeline-users-avatar--placeholder">@if ($timelineUser->initial){{ $timelineUser->initial }}@else<i class="fa-solid fa-user"></i>@endif</span>
+                                @endif
+                            </span>
+                            <span class="timeline-users-name">{{ $timelineUser->name }}</span>
+                        </a>
+                    @endforeach
+                </div>
+                @endif
+                {{-- 1行に、左からプルダウン、チェック（参加予定・コメントを除く）、右端に「参加記録を追加 ＋」。
+                     スマホの幅では「参加記録を追加」の文字を出さず ＋ だけにして、1行に収める。timeline-filter-row はほかのページでは中央寄せのまま --}}
+                <div class="timeline-filter-row timeline-head-row">
                     <select class="timeline-user-select" onchange="if (this.value) window.location.href=this.value;">
                         @php $isMine = $filterUser && $filterUser->id === $myId; @endphp
                         <option value="{{ route('mypage.timeline.index', ['user_id' => 'all']) }}" {{ !$filterUser && !$commentsOnly ? 'selected' : '' }}>すべての投稿</option>
@@ -25,17 +46,9 @@
                         <option value="{{ route('mypage.timeline.index', ['user_id' => 'all', 'show' => 'comments']) }}" {{ !$filterUser && $commentsOnly ? 'selected' : '' }}>すべてのコメント</option>
                         <option value="{{ route('mypage.timeline.index', ['user_id' => $myId, 'show' => 'comments']) }}" {{ $isMine && $commentsOnly ? 'selected' : '' }}>自分のコメント</option>
                     </select>
-                    {{-- 参加記録（セットリスト）の追加。プルダウンの行の右端に「参加記録を追加 ＋」 --}}
-                    <a href="{{ route('mypage.attendances.create') }}" class="mypage-add-row timeline-add-row" title="参加記録を追加">
-                        <span class="mypage-add-row-label">参加記録を追加</span>
-                        <span class="mypage-add-button"><i class="fas fa-plus"></i></span>
-                    </a>
-                </div>
-                {{-- 参加予定（セットリストをまだ選んでいない投稿）を隠す。選んだ状態はブラウザに覚えておく --}}
-                <div style="display: flex; justify-content: flex-start; align-items: center; margin: 0 0 12px;">
                     @unless ($commentsOnly)
-                    {{-- 参加予定・コメントを隠すチェック。2つを横に並べる。コメントだけを出しているときは使わないので出さない --}}
-                    <div style="display: flex; gap: 16px; flex-wrap: wrap; justify-content: flex-start;">
+                    {{-- 参加予定（セットリストをまだ選んでいない投稿）・コメントを隠すチェック。選んだ状態はブラウザに覚えておく。コメントだけを出しているときは使わないので出さない --}}
+                    <div class="timeline-head-checks">
                         <label class="unique-tour-label" style="margin: 0;">
                             <input type="checkbox" id="timelineExcludePlanned" class="unique-tour-checkbox">
                             <span class="unique-tour-text">参加予定を除く</span>
@@ -46,6 +59,12 @@
                         </label>
                     </div>
                     @endunless
+                    {{-- 参加記録（セットリスト）の追加 --}}
+                    <a href="{{ route('mypage.attendances.create') }}" class="mypage-add-row timeline-add-row" title="参加記録を追加">
+                        <span class="mypage-add-row-label">参加記録を追加</span>
+                        <span class="mypage-add-button"><i class="fas fa-plus"></i></span>
+                    </a>
+                </div>
                 </div>
                 <div id="timelineList">
                     @foreach ($items as $item)
@@ -58,7 +77,7 @@
                             @endphp
                             <a href="{{ route('mypage.attendances.show', ['attendance' => $target, 'from' => 'timeline']) }}" class="timeline-card timeline-comment-card{{ $target->is_planned ? ' is-planned' : '' }}">
                                 <div class="timeline-card-meta">
-                                    <span class="timeline-card-user" data-nav-url="{{ route('mypage.users.stats', $comment->external_user_id) }}">
+                                    <span class="timeline-card-user" data-nav-url="{{ route('mypage.users.show', $comment->external_user_id) }}">
                                         @if ($comment->externalUser?->avatar_url)
                                             <img src="{{ $comment->externalUser->avatar_url }}" alt="" class="timeline-card-avatar">
                                         @else
@@ -104,7 +123,7 @@
                             <div class="timeline-card-header">
                                 <div class="timeline-card-meta">
                                     {{-- ユーザー名の左にユーザーの画像（無ければ名前の頭文字。名前も無ければ人のアイコン） --}}
-                                    <span class="timeline-card-user" data-nav-url="{{ route('mypage.users.stats', $attendance->external_user_id) }}">
+                                    <span class="timeline-card-user" data-nav-url="{{ route('mypage.users.show', $attendance->external_user_id) }}">
                                         @if ($attendance->externalUser->avatar_url)
                                             <img src="{{ $attendance->externalUser->avatar_url }}" alt="" class="timeline-card-avatar">
                                         @else
@@ -207,6 +226,122 @@
         /* カードの幅いっぱいに取る。中身の幅で縮むと、右上のバッジ・「セットリストを追加 ＋」の分を引いたユーザー名の幅（下の max-width）が
            ツアー名の短いカードで狭くなりすぎ、短い名前でも2行になる */
         flex: 1 1 auto;
+    }
+    /* 上の段（ユーザーの一覧・プルダウン・チェック）：サイトのヘッダー（高さ 56px）の下に固定。投稿が下を通るので、背景で隠す */
+    .timeline-sticky-head {
+        position: sticky;
+        top: 56px;
+        z-index: 20;
+        margin: -24px -15px 0;
+        /* 下にも間をあけて、最初の投稿と見出しをくっつけない（スクロールした投稿もこの間の下に隠れる） */
+        padding: 24px 15px 10px;
+        background: var(--timeline-head-bg, #fff);
+    }
+    /* プルダウン・チェック・「参加記録を追加 ＋」を1行に */
+    .timeline-head-row {
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        gap: 14px;
+        margin-bottom: 12px;
+    }
+    .timeline-head-checks {
+        display: flex;
+        gap: 12px;
+        min-width: 0;
+    }
+    .timeline-head-row .timeline-add-row {
+        margin-left: auto;
+        flex-shrink: 0;
+    }
+    @media (max-width: 575px) {
+        .timeline-head-row { gap: 6px; }
+        .timeline-head-checks { gap: 6px; }
+        .timeline-head-checks .unique-tour-label { gap: 3px; }
+        .timeline-head-checks .unique-tour-checkbox { width: 14px; height: 14px; margin: 0; }
+        .timeline-head-checks .unique-tour-text { font-size: 0.65rem; letter-spacing: 0; }
+        .timeline-head-row .timeline-user-select { flex-shrink: 1; min-width: 0; padding: 5px 22px 5px 10px; font-size: 0.75rem; background-position: right 8px center; }
+        .timeline-head-row .timeline-add-row .mypage-add-row-label { display: none; }
+    }
+    /* iPhone SE などの狭い画面：プルダウンと間隔をさらに詰めて、1行に収める */
+    @media (max-width: 389px) {
+        .timeline-head-row { gap: 4px; }
+        .timeline-head-checks { gap: 4px; }
+        .timeline-head-checks .unique-tour-label { gap: 2px; }
+        .timeline-head-checks .unique-tour-text { font-size: 0.6rem; }
+        .timeline-head-row .timeline-user-select { padding: 5px 18px 5px 8px; font-size: 0.7rem; background-position: right 5px center; }
+        .timeline-head-row .mypage-add-button { width: 30px; height: 30px; }
+    }
+    /* タイムラインの上のユーザーの一覧（アイコンと名前を横に並べる。はみ出す分は横にスクロール） */
+    .timeline-users {
+        display: flex;
+        gap: 14px;
+        overflow-x: auto;
+        padding: 4px 2px 10px;
+        margin-bottom: 12px;
+        scrollbar-width: thin;
+    }
+    .timeline-users-item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        width: 60px;
+        flex-shrink: 0;
+        color: #333;
+        text-decoration: none;
+    }
+    .timeline-users-item:hover {
+        color: #764ba2;
+        text-decoration: none;
+    }
+    .timeline-users-avatar {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        object-fit: cover;
+        box-shadow: none;
+        border: 2px solid #ede7f6;
+    }
+    .timeline-users-item:hover .timeline-users-avatar {
+        border-color: #764ba2;
+    }
+    .timeline-users-avatar-wrap {
+        position: relative;
+        display: inline-flex;
+    }
+    /* 自分：外側にグラデーションの輪（2px）、内側に白い線。大きさはほかの人と同じ 48px */
+    .timeline-users-item.is-me .timeline-users-avatar-wrap {
+        padding: 2px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+    .timeline-users-item.is-me .timeline-users-avatar {
+        width: 44px;
+        height: 44px;
+        border-color: #fff;
+    }
+    /* ホバー：内側の白い線も紫にして、輪を太く濃くする（ほかの人のホバーで枠が濃くなるのと同じ） */
+    .timeline-users-item.is-me:hover .timeline-users-avatar {
+        border-color: #764ba2;
+    }
+    .timeline-users-avatar--placeholder {
+        background: #ede7f6;
+        color: #764ba2;
+        font-size: 1.1rem;
+        font-weight: 600;
+        line-height: 1;
+    }
+    .timeline-users-name {
+        max-width: 100%;
+        font-size: 0.7rem;
+        line-height: 1.3;
+        text-align: center;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
     /* 画像と名前の高さをそろえる */
     .timeline-card-user {

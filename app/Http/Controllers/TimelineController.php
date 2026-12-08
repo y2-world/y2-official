@@ -69,7 +69,14 @@ class TimelineController extends Controller
             ->take(50)
             ->values();
 
-        return view('mypage.timeline.index', compact('attendances', 'items', 'filterUser', 'commentsOnly'));
+        // タイムラインの上のユーザーの一覧：参加記録を投稿したことがある人を、最後に投稿した順に。押すとその人のプロフィールへ
+        $timelineUsers = \App\Models\ExternalUser::whereHas('attendances')
+            ->withMax('attendances', 'created_at')
+            ->orderByDesc('attendances_max_created_at')
+            ->orderBy('id')
+            ->get(['id', 'name', 'avatar_url']);
+
+        return view('mypage.timeline.index', compact('attendances', 'items', 'filterUser', 'commentsOnly', 'timelineUsers'));
     }
 
     // 星評価（投稿者本人の自己評価）の更新（インライン編集からのAjax）

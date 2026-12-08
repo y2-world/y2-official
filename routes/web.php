@@ -140,6 +140,8 @@ Route::prefix('mypage')->name('mypage.')->group(function () {
 
         Route::get('/', [MyPageHubController::class, 'index'])->name('index');
         Route::get('stats', [MyPageController::class, 'index'])->name('stats');
+        // ユーザーのプロフィール（アイコン・名前・自己紹介文・Stats へのリンク・最近の参加記録・最近のコメント）
+        Route::get('users/{user}', [MyPageController::class, 'profile'])->name('users.show')->whereNumber('user');
         Route::get('users/{user}/stats', [MyPageController::class, 'show'])->name('users.stats');
         Route::get('stats/map', [MyPageController::class, 'map'])->name('stats.map');
         Route::get('users/{user}/stats/map', [MyPageController::class, 'showMap'])->name('users.stats.map');

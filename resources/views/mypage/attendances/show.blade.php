@@ -49,7 +49,7 @@
             @endif
             @unless ($isOwner)
                 <p class="database-subtitle" style="text-align: center;">
-                    by <a href="{{ route('mypage.users.stats', $attendance->external_user_id) }}" style="color: white; text-decoration: underline;">{{ $attendance->externalUser->name ?: 'ゲスト' }}</a>
+                    by <a href="{{ route('mypage.users.show', $attendance->external_user_id) }}" style="color: white; text-decoration: underline;">{{ $attendance->externalUser->name ?: 'ゲスト' }}</a>
                 </p>
             @endunless
             {{-- 同じ公演（同じツアーの同じ日）に参加した・参加予定のほかの人を、アイコン（プロフィール画像。無ければ名前の頭文字）で並べる。

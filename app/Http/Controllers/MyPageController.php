@@ -68,6 +68,80 @@ class MyPageController extends Controller
             ->mapWithKeys(fn ($v) => [$v->venue => $v->count]);
     }
 
+    // プロフィール：アイコン・名前・自己紹介文、Stats・編集のボタン、Shows / Artists / Venues の数、最近の参加記録、最近のコメント。
+    // 初期のプロフィール（10/1 に Stats へまとめる前の画面）がもと。Yuki は Yuki's Setlists の記録（Yuki's Stats と同じ数え方）で出す
+    public function profile(ExternalUser $user)
+    {
+        $isOwner = (int) Auth::guard('external')->id() === (int) $user->id;
+        // Stats：本人は自分の My Statistics、Yuki は Yuki's Stats（users.stats が転送する）、ほかの人はその人の Stats
+        $statsUrl = $isOwner ? route('mypage.stats') : route('mypage.users.stats', $user);
+        $common = [
+            'user' => $user,
+            'isOwner' => $isOwner,
+            'statsUrl' => $statsUrl,
+            'recentComments' => $this->profileComments($user),
+        ];
+
+        if ($user->is_yuki) {
+            return view('mypage.users.profile', $common + app(StatsController::class)->yukiProfile($user));
+        }
+
+        // 参加予定（セットリストを選んでいない記録）は数えない
+        $attendances = $user->attendances()
+            ->withSetlist()
+            ->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist'])
+            ->get();
+
+        $totalShows = $attendances->count();
+        $totalArtists = $attendances
+            ->map(fn ($a) => $a->db_setlist_id
+                ? 'official-' . $a->dbSetlist?->tour?->artist_id
+                : 'user-' . $a->userSetlist?->concert?->user_artist_id)
+            ->filter(fn ($ref) => $ref !== 'official-' && $ref !== 'user-')
+            ->unique()
+            ->count();
+        $totalVenues = $attendances->pluck('venue')->filter()->unique()->count();
+
+        $overallStats = [
+            'total_shows' => $totalShows,
+            'total_artists' => $totalArtists,
+            'total_venues' => $totalVenues,
+        ];
+
+        // 最近の参加記録（新しい順）。画面では3件だけ出して、残りは Show More で開く
+        $recentShows = $attendances
+            ->sortByDesc(fn ($a) => $a->attended_date?->format('Y-m-d') ?? '')
+            ->values()
+            ->map(function ($attendance) use ($user) {
+                $tour = $attendance->attendedTour;
+                $isFes = in_array((int) ($tour?->type ?? 0), [2, 3, 4], true);
+                return [
+                    'date' => $attendance->attended_date?->format('Y.m.d') ?? '-',
+                    'artist_name' => $tour?->artist && !$isFes ? $tour->artist->name : null,
+                    'title' => $tour->title ?? '-',
+                    'url' => route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'profile-' . $user->id]),
+                    'venue' => $attendance->venue,
+                ];
+            });
+
+        return view('mypage.users.profile', $common + compact('overallStats', 'recentShows'));
+    }
+
+    // そのユーザーが書いたコメント（新しい順）。ツアーが消えている投稿へのコメントは出さない
+    private function profileComments(ExternalUser $user)
+    {
+        $tourRelations = ['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist'];
+
+        return \App\Models\TimelineComment::with(array_merge(['attendance.externalUser'], array_map(fn ($r) => 'attendance.' . $r, $tourRelations)))
+            ->where('external_user_id', $user->id)
+            ->whereHas('attendance')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get()
+            ->filter(fn ($comment) => $comment->attendance->attendedTour?->artist)
+            ->values();
+    }
+
     // 他ユーザーのプロフィール（Timelineのユーザー名クリック経由）。
     // ログインしてプロフィールを見た人には、アバター・自己紹介の下に My Statistics をすべて出す
     public function show(ExternalUser $user)

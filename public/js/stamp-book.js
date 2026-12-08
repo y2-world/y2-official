@@ -259,7 +259,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }, 180);
     }
 
-    // 絞り込みを URL（?filter=…&performed=1）にも出し、その URL を開いたら同じ絞り込みで開く
+    // 絞り込みを URL（?filter=…&performed=0）にも出し、その URL を開いたら同じ絞り込みで開く
     function syncUrl() {
         try {
             const url = new URL(window.location.href);
@@ -269,8 +269,9 @@ document.addEventListener('DOMContentLoaded', function () {
             } else {
                 url.searchParams.delete('filter');
             }
-            if (checkbox && checkbox.checked) {
-                url.searchParams.set('performed', '1');
+            // 「演奏曲のみ」は最初からチェックが入っているので、外したときだけ ?performed=0 を出す
+            if (checkbox && !checkbox.checked) {
+                url.searchParams.set('performed', '0');
             } else {
                 url.searchParams.delete('performed');
             }

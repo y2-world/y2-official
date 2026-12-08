@@ -4121,6 +4121,20 @@ h5.setlist-subtitle-heading {
     box-shadow: 0 0 0 3px rgba(139, 90, 43, 0.15) inset;
 }
 
+/* スタンプを重ねたマス（stats/_stamp_marks）の枠は、先に聴いた方のスタンプの色にする */
+.stamp-slot.is-stamped.is-first-live .stamp-slot-frame {
+    border-color: #b23b3b;
+    background: rgba(178, 59, 59, 0.06);
+}
+.stamp-slot.is-stamped.is-first-fes .stamp-slot-frame {
+    border-color: #2f6db2;
+    background: rgba(47, 109, 178, 0.06);
+}
+.stamp-slot.is-stamped.is-first-hikigatari .stamp-slot-frame {
+    border-color: #8b5a2b;
+    background: rgba(139, 90, 43, 0.08);
+}
+
 .stamp-slot.is-hikigatari-only .stamp-mark-text .fa-guitar {
     font-size: 2.8em;
 }
@@ -6063,6 +6077,13 @@ a.setlist-card:hover {
     background: radial-gradient(circle, rgba(47, 95, 158, 0.07), rgba(47, 95, 158, 0) 70%);
 }
 
+/* 弾き語り（福山雅治の DOUBLE ENCORE）だけで聴いた曲は、Hanko でも Stamp と同じ茶色 */
+.stamp-book.is-hanko .stamp-slot.is-hikigatari-only .stamp-mark {
+    border-color: #8b5a2b;
+    color: #8b5a2b;
+    background: radial-gradient(circle, rgba(139, 90, 43, 0.07), rgba(139, 90, 43, 0) 70%);
+}
+
 /* テーマ：Stamps の枠の色と同じ色を、Hanko では行の左の帯にする */
 .stamp-book.is-hanko .stamp-slot:not([data-color-id=""]) .stamp-slot-frame {
     box-shadow: inset 5px 0 0 var(--stamp-deco);
@@ -6197,6 +6218,76 @@ a.setlist-card:hover {
 .stamp-book.is-hanko .stamp-mark.is-stamp-in {
     transform: rotate(-14deg) scale(1);
     opacity: 1;
+}
+
+/* LIVE・FES・弾き語り（福山雅治の DOUBLE ENCORE）のうち2つ以上で聴いた曲は、同じマスにスタンプを重ねて押す（stats/_stamp_marks）。
+   重ねるスタンプも、それだけで押すときと同じ色。少しずらして向きも変えて押したように。聴いた順（--stamp-order）に押し、あとで聴いた方が上 */
+.stamp-book .stamp-mark.is-stacked {
+    position: relative;
+    z-index: calc(3 + var(--stamp-order, 0));
+}
+.stamp-book .stamp-slot-frame .stamp-mark.stamp-mark-layer {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: calc(-50% + 9%) calc(-50% + 7%);
+    rotate: 26deg;
+    background: none;
+}
+.stamp-book .stamp-slot-frame .stamp-mark.stamp-mark-layer-hikigatari {
+    border-color: #8b5a2b;
+    color: #8b5a2b;
+    box-shadow: 0 0 0 3px rgba(139, 90, 43, 0.15) inset;
+}
+.stamp-book .stamp-slot-frame .stamp-mark.stamp-mark-layer-fes {
+    translate: calc(-50% - 8%) calc(-50% + 8%);
+    rotate: 12deg;
+    border-color: #2f6db2;
+    color: #2f6db2;
+    box-shadow: 0 0 0 3px rgba(47, 109, 178, 0.15) inset;
+}
+.stamp-book .stamp-slot-frame .stamp-mark.stamp-mark-layer-live {
+    border-color: #b23b3b;
+    color: #b23b3b;
+    box-shadow: 0 0 0 3px rgba(178, 59, 59, 0.15) inset;
+}
+.stamp-book.is-hanko .stamp-slot-frame .stamp-mark.stamp-mark-layer {
+    translate: calc(-50% + 5px) calc(-50% + 3px);
+    box-shadow: none;
+}
+.stamp-book.is-hanko .stamp-slot-frame .stamp-mark.stamp-mark-layer-fes {
+    translate: calc(-50% - 5px) calc(-50% + 3px);
+    /* Hanko の FES と同じ青 */
+    border-color: #2f5f9e;
+    color: #2f5f9e;
+}
+/* Hanko の LIVE と同じ朱色 */
+.stamp-book.is-hanko .stamp-slot-frame .stamp-mark.stamp-mark-layer-live {
+    border-color: #c8372b;
+    color: #c8372b;
+}
+.stamp-mark.stamp-mark-layer-hikigatari .fa-guitar {
+    font-size: 2.8em;
+}
+/* 先に押したスタンプは、古いインクのように少し色あせさせる（上に押したのがどちらか分かるように） */
+.stamp-book .stamp-slot-frame .stamp-mark.is-older {
+    filter: opacity(0.7);
+}
+/* ページを開いたときも、聴いた順に1つずつ押す */
+.stamp-mark.is-stacked.is-stamp-in {
+    animation-delay: calc(var(--stamp-order, 0) * 0.3s);
+}
+/* マスを押したときは、スタンプをいったん消して押し直す（JS が is-restamp を付ける）。
+   0.3秒後に押す。重ねたマスは、何もない状態から聴いた順に押し直す（1つ目はほかのスタンプと同じ0.3秒後、2つ目はその0.3秒後） */
+.stamp-book .stamp-slot-frame.js-stamp-tap .stamp-mark.is-stamp-in.is-restamp {
+    animation: stampReIn 0.35s ease-out both;
+    animation-delay: calc((var(--stamp-order, 0) + 1) * 0.3s);
+}
+/* stampIn と同じ動き。名前を変えて、押すたびに最初からやり直させる */
+@keyframes stampReIn {
+    0% { transform: rotate(-14deg) scale(1.6); opacity: 0; }
+    70% { transform: rotate(-14deg) scale(0.92); opacity: 1; }
+    100% { transform: rotate(-14deg) scale(1); opacity: 1; }
 }
 
 /* Manage My Artists のツアーの画面：「全セットリスト登録済」（「ツアーを追加」と同じ行の左端） */

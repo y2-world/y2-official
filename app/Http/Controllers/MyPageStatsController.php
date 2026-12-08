@@ -463,6 +463,10 @@ class MyPageStatsController extends Controller
         // 福山雅治のDOUBLE ENCORE（2つ目以降のアンコール）は弾き語りなので、そこでしか聴いていない曲はギター柄のスタンプにする
         $playedDbSongIdsDoubleEncore = [];
         $playedDbSongIdsOutsideDoubleEncore = [];
+        // LIVE・FES・弾き語りのうち2つ以上で聴いた曲は、スタンプを聴いた順に重ねる（StampLayers）。セトリごとに、初めて参加した日
+        $firstDates = [];
+        $attendedDates = $this->firstAttendedDates($externalUser, 'db_setlist_id', $setlists);
+        $isHikigatariArtist = (int) $artistId === \App\Support\EncoreBlocks::HIKIGATARI_ARTIST_ID;
         foreach ($setlists as $setlist) {
             $isFes = !in_array((int) ($setlist->tour->type ?? 0), [0, 1], true);
             $encore = array_values((array) ($setlist->encore ?? []));
@@ -475,11 +479,14 @@ class MyPageStatsController extends Controller
                         $playedDbSongIdsNormal[(int) $s['song']] = true;
                     }
                     $encoreIndex = $position - count($setlist->setlist ?? []);
-                    if ($encoreIndex >= 0 && ($encoreBlocks[$encoreIndex] ?? 0) >= \App\Support\EncoreBlocks::DOUBLE_ENCORE) {
+                    $isDoubleEncore = $encoreIndex >= 0 && ($encoreBlocks[$encoreIndex] ?? 0) >= \App\Support\EncoreBlocks::DOUBLE_ENCORE;
+                    if ($isDoubleEncore) {
                         $playedDbSongIdsDoubleEncore[(int) $s['song']] = true;
                     } else {
                         $playedDbSongIdsOutsideDoubleEncore[(int) $s['song']] = true;
                     }
+                    $kind = $isFes ? 'fes' : ($isDoubleEncore && $isHikigatariArtist ? 'hikigatari' : 'live');
+                    \App\Support\StampLayers::keepFirst($firstDates, (int) $s['song'], $kind, $attendedDates[$setlist->id] ?? null);
                 }
             }
         }
@@ -497,7 +504,7 @@ class MyPageStatsController extends Controller
 
         $dbSongs = DbSong::where('artist_id', $artistId)->orderBy('sort_order')->get();
         $performed = $this->performedStats((int) $artistId);
-        $stamps = $dbSongs->map(function (DbSong $song) use ($playedDbSongIds, $everPerformedDbSongIds, $fesOnlyDbSongIds, $hikigatariDbSongIds, $stampFilters, $heard, $performed) {
+        $stamps = $dbSongs->map(function (DbSong $song) use ($playedDbSongIds, $everPerformedDbSongIds, $fesOnlyDbSongIds, $hikigatariDbSongIds, $firstDates, $stampFilters, $heard, $performed) {
             return \App\Support\StampHeardOrder::attributes($heard[$song->id] ?? null) + [
                 'song_id' => $song->id,
                 'performed_last' => $performed[$song->id]['performed_last'] ?? null,
@@ -513,6 +520,7 @@ class MyPageStatsController extends Controller
                 'never_performed' => $everPerformedDbSongIds !== null && !isset($everPerformedDbSongIds[$song->id]),
                 'fes_only' => isset($fesOnlyDbSongIds[$song->id]),
                 'hikigatari_only' => isset($hikigatariDbSongIds[$song->id]),
+                'stamp_layers' => \App\Support\StampLayers::order($firstDates[$song->id] ?? [], isset($fesOnlyDbSongIds[$song->id]), isset($hikigatariDbSongIds[$song->id])),
                 'filter_keys' => $this->stampFilterKeys($song->id, $stampFilters),
                 'track_titles' => $this->stampTrackTitles($song->id, $stampFilters),
                 'versions' => $this->stampVersions($song->id, $stampFilters, $performed[$song->id]['performed_titles'] ?? []),
@@ -548,10 +556,14 @@ class MyPageStatsController extends Controller
 
         $playedUserSongIdsNormal = [];
         $playedUserSongIdsFes = [];
+        // LIVE と FES の両方で聴いた曲は、スタンプを聴いた順に重ねる（StampLayers）
+        $firstDates = [];
+        $attendedDates = $this->firstAttendedDates($externalUser, 'user_setlist_id', $setlists);
         foreach ($setlists as $setlist) {
             $isFes = !in_array((int) ($setlist->concert->type ?? 0), [0, 1], true);
             foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $s) {
                 if (isset($s['song']) && is_numeric($s['song'])) {
+                    \App\Support\StampLayers::keepFirst($firstDates, (int) $s['song'], $isFes ? 'fes' : 'live', $attendedDates[$setlist->id] ?? null);
                     if ($isFes) {
                         $playedUserSongIdsFes[(int) $s['song']] = true;
                     } else {
@@ -570,7 +582,7 @@ class MyPageStatsController extends Controller
 
         $userSongs = UserSong::where('user_artist_id', $artistId)->orderBy('sort_order')->get();
         $performed = $this->performedStats((int) $artistId, true);
-        $stamps = $userSongs->map(function (UserSong $song) use ($playedUserSongIds, $everPerformedUserSongIds, $fesOnlyUserSongIds, $stampFilters, $heard, $performed) {
+        $stamps = $userSongs->map(function (UserSong $song) use ($playedUserSongIds, $everPerformedUserSongIds, $fesOnlyUserSongIds, $firstDates, $stampFilters, $heard, $performed) {
             return \App\Support\StampHeardOrder::attributes($heard[$song->id] ?? null) + [
                 'song_id' => $song->id,
                 'performed_last' => $performed[$song->id]['performed_last'] ?? null,
@@ -582,6 +594,7 @@ class MyPageStatsController extends Controller
                 'done' => isset($playedUserSongIds[$song->id]),
                 'never_performed' => $everPerformedUserSongIds !== null && !isset($everPerformedUserSongIds[$song->id]),
                 'fes_only' => isset($fesOnlyUserSongIds[$song->id]),
+                'stamp_layers' => \App\Support\StampLayers::order($firstDates[$song->id] ?? [], isset($fesOnlyUserSongIds[$song->id]), false),
                 'filter_keys' => $this->stampFilterKeys($song->id, $stampFilters),
                 'track_titles' => $this->stampTrackTitles($song->id, $stampFilters),
                 'versions' => $this->stampVersions($song->id, $stampFilters, $performed[$song->id]['performed_titles'] ?? []),
@@ -594,6 +607,17 @@ class MyPageStatsController extends Controller
 
     // 聴いた記録（スタンプの並べ替え：First heard・Most heard・Last heard）。参加記録ごとに、参加したセットリストの曲を見る。
     // [曲の id => StampHeardOrder::add の記録]（回数は参加した公演の数）
+    // セトリごとの、初めて参加した日（[setlist id => 日付]）。スタンプを聴いた順に重ねるのに使う
+    private function firstAttendedDates($externalUser, string $setlistColumn, $setlists): array
+    {
+        $dates = [];
+        foreach ($externalUser->attendances()->whereIn($setlistColumn, $setlists->pluck('id'))->get([$setlistColumn, 'attended_date']) as $attendance) {
+            \App\Support\StampLayers::keepFirst($dates, (int) $attendance->$setlistColumn, 'date', $attendance->attended_date);
+        }
+
+        return array_map(fn ($d) => $d['date'], $dates);
+    }
+
     private function heardStats($externalUser, string $setlistColumn, $setlists): array
     {
         $setlists = $setlists->keyBy('id');
