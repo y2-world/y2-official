@@ -101,3 +101,30 @@
         @endforeach
     </div>
 @endforeach
+
+{{-- セトリのカードを、スタンプ帳の一覧（Stamp / Hanko の切り替え）と同じく上から順に浮き出させる。ページを開いたときと、Setlists のタブに戻ったとき --}}
+@once
+<script>
+(function () {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    function riseIn() {
+        var panel = document.querySelector('[data-live-tab-panel="setlist"]') || document;
+        var order = 0;
+        panel.querySelectorAll('.setlist-card').forEach(function (card) {
+            card.classList.remove('is-rise-in');
+            // 曲が多いときに最後の方が出るまで待たされないよう、遅延は頭打ちにする（スタンプ帳と同じ）
+            card.style.animationDelay = Math.min(order++, 24) * 18 + 'ms';
+            void card.offsetWidth;
+            card.classList.add('is-rise-in');
+        });
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+        var panel = document.querySelector('[data-live-tab-panel="setlist"]');
+        if (!panel || !panel.hidden) riseIn();
+    });
+    document.addEventListener('live-tab-opened', function (e) {
+        if (e.detail === 'setlist') riseIn();
+    });
+})();
+</script>
+@endonce

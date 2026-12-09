@@ -4061,6 +4061,11 @@ h5.setlist-subtitle-heading {
     animation: stampFilterIn 0.35s ease-out both;
 }
 
+/* 参加記録のページのセトリのカードも、同じ動きで上から順に浮き出る（_setlist_cards の JS で class を付ける） */
+.setlist-card.is-rise-in {
+    animation: stampFilterIn 0.35s ease-out both;
+}
+
 @keyframes stampFilterIn {
     from {
         opacity: 0;
