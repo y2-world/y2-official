@@ -229,7 +229,8 @@ class SlSetlistController extends Controller
     // セトリの下の、その公演の stats（初めて聴いた曲・久しぶりに聴いた曲・久しぶりに演奏された曲・初披露の曲）。Yuki の参加記録（Yuki's Setlists）で見る。
     // アーティストごと（フェスは出演したアーティストごと）。[['artist' => Artist, 'stats' => ArtistTopics::attendanceSummary, 'songUrl', 'tourUrl'], ...]。
     // 「このツアー」は、その日を含む Database のそのアーティスト（組になっているアーティストを含む）のライブ
-    private function liveStats(SlSetlist $setlist): array
+    // Yuki's Setlists の公演の投稿（参加記録のページ）でも、その出演者の分を使う
+    public function liveStats(SlSetlist $setlist): array
     {
         if ($setlist->date === null || substr((string) $setlist->date, 0, 10) > now()->toDateString()) {
             return [];

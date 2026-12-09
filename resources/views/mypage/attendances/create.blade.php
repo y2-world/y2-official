@@ -12,8 +12,20 @@
             'venue' => $candidate['venue'],
             'date' => \Illuminate\Support\Carbon::parse($candidate['date'])->format('Y.m.d'),
             'url' => route('mypage.attendances.form', ['setlistId' => 'official-' . $choice['pattern']->id, 'date' => $candidate['date'], 'venue' => $candidate['venue'], 'selected_daily_songs' => $choice['daily']]),
-        ]))->values();
-        $commonKeys = !empty($filterDate) && ($matchedCards->count() > 1 || !empty($chooseMode)) && empty($yukiCandidates['planned'])
+        ]))
+            // Database にライブが無い公演：Yuki's Setlists の公演のまま投稿する（ライブ名は Yuki's Setlists の公演名）
+            ->concat(collect($yukiCandidates['slOnly'] ?? [])->map(fn ($candidate) => [
+                'artist' => $candidate['artist'],
+                'showTitle' => $candidate['title'],
+                'rawDate' => $candidate['date'],
+                'tour' => $candidate['title'],
+                'venue' => $candidate['venue'],
+                'date' => \Illuminate\Support\Carbon::parse($candidate['date'])->format('Y.m.d'),
+                'url' => route('mypage.attendances.sl_form', ['slSetlistId' => $candidate['setlist']->id, 'artistId' => $candidate['artist_id']]),
+            ]))
+            // 新しい公演が上（Database のある公演と無い公演が混ざっても日付の順）
+            ->sortByDesc('rawDate')->values();
+        $commonKeys = !empty($filterDate) && ($matchedCards->count() > 1 || !empty($chooseMode)) && empty($yukiCandidates['planned']) && empty($yukiCandidates['slPlanned'])
             // 波ダッシュ（〜・～・~）の違いだけのものは同じとみなす（Database のライブ名で書き方が揃っていないことがある）
             ? array_values(array_filter(['tour', 'venue', 'date'], fn ($key) => $matchedCards->map(fn ($card) => preg_replace('/[〜～~]/u', '~', \App\Support\ArtistLink::normalize((string) $card[$key])))->unique()->count() === 1))
             : [];
@@ -40,7 +52,7 @@
             ]])
             <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">参加記録を追加</p>
             {{-- Yuki 本人のアカウントは Yuki's Setlists の公演から選ぶので「セットリストを選択」 --}}
-            <h1 class="database-title" style="text-align: center;">{{ (!empty($yukiCandidates['matched']) || !empty($yukiCandidates['planned'])) && !$chooseArtist ? 'セットリストを選択' : 'アーティストを選択' }}</h1>
+            <h1 class="database-title" style="text-align: center;">{{ (!empty($yukiCandidates['matched']) || !empty($yukiCandidates['planned']) || !empty($yukiCandidates['slOnly']) || !empty($yukiCandidates['slPlanned'])) && !$chooseArtist ? 'セットリストを選択' : 'アーティストを選択' }}</h1>
             @if ($common)
                 @isset($common['tour'])<p class="database-subtitle" style="text-align: center; margin-bottom: 0;">{{ $common['tour'] }}</p>@endisset
                 @if (isset($common['venue']) || isset($common['date']))
@@ -65,18 +77,21 @@
 
                 {{-- Yuki 本人のアカウントだけ：Yuki's Setlists の公演（まだ登録していない日）から選ぶ。選ぶと、パターン・参加日・日替わりの曲を入れた状態で
                      参加日・会場の入力画面へ（パターンが2つ以上ある公演は、パターンごとに出す） --}}
-                @if (!empty($yukiCandidates['matched']) || !empty($yukiCandidates['planned']) || (!empty($chooseMode) && $listCards->isNotEmpty()))
+                @if (!empty($yukiCandidates['matched']) || !empty($yukiCandidates['planned']) || !empty($yukiCandidates['slOnly']) || !empty($yukiCandidates['slPlanned']) || (!empty($chooseMode) && $listCards->isNotEmpty()))
                     {{-- 一覧はツアーを選ぶ画面と同じ形（1行ずつ縦に並べる）。1行目はアーティスト、2行目はツアータイトル、3行目は会場と日付 --}}
-                    @if (!empty($yukiCandidates['planned']))
+                    @if (!empty($yukiCandidates['planned']) || !empty($yukiCandidates['slPlanned']))
                         <div data-hide-while-adding style="margin-bottom: 32px;">
                             <div class="setlist-card-section-label" style="margin-top: 0;">参加予定</div>
                             <div class="select-card-list">
                                 {{-- これからの公演（Yuki's Setlists に日付・会場があるもの）は、「参加予定」の見出しを付けていちばん上に。押すと、その日付・会場の参加予定の登録へ --}}
-                                @foreach ($yukiCandidates['planned'] ?? [] as $candidate)
-                                    <a href="{{ route('mypage.attendances.planned', ['tourId' => 'official-' . $candidate['tour']->id, 'date' => $candidate['date'], 'venue' => $candidate['venue']]) }}" class="select-card">
+                                {{-- Database にライブが無い公演は、Yuki's Setlists の公演のまま参加予定に（日付の近い順に混ぜる） --}}
+                                @foreach (collect($yukiCandidates['planned'] ?? [])->map(fn ($candidate) => $candidate + ['url' => route('mypage.attendances.planned', ['tourId' => 'official-' . $candidate['tour']->id, 'date' => $candidate['date'], 'venue' => $candidate['venue']]), 'tourTitle' => $candidate['tour']->title])
+                                    ->concat(collect($yukiCandidates['slPlanned'] ?? [])->map(fn ($candidate) => $candidate + ['url' => route('mypage.attendances.sl_form', ['slSetlistId' => $candidate['setlist']->id, 'artistId' => $candidate['artist_id']]), 'tourTitle' => $candidate['title']]))
+                                    ->sortBy('date')->values() as $candidate)
+                                    <a href="{{ $candidate['url'] }}" class="select-card">
                                         <span class="select-card-body">
                                             <span class="select-card-meta">{{ $candidate['artist'] }}</span>
-                                            <span class="select-card-title">{{ $candidate['tour']->title }}</span>
+                                            <span class="select-card-title">{{ $candidate['tourTitle'] }}</span>
                                             <span class="select-card-meta">{{ $candidate['venue'] }}・{{ \Illuminate\Support\Carbon::parse($candidate['date'])->format('Y.m.d') }}</span>
                                         </span>
                                         <i class="fa-solid fa-chevron-right select-card-arrow"></i>
@@ -94,7 +109,7 @@
                                     <div class="select-card select-card--done" aria-disabled="true">
                                         <span class="select-card-body">
                                             <span class="select-card-title">{{ $card['artist'] }}</span>
-                                            <span class="select-card-meta">登録済み</span>
+                                            <span class="select-card-meta">投稿済み</span>
                                         </span>
                                     </div>
                                     @continue

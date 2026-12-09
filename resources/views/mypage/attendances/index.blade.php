@@ -26,7 +26,7 @@
         $showPostedCol = $targetUser->is_yuki;
         // 行・カードの data-posted（Posted で隠す行を JS が見分ける）
         $postedAttr = fn ($attendance) => $showPostedCol ? ' data-posted="' . (($attendance->posted ?? false) ? '1' : '0') . '"' : '';
-        // 投稿していない公演は、本人が見ているときだけ「+」（その日の公演から参加記録を追加する画面へ）。Database にその日のライブが無い公演には出さない
+        // 投稿していない公演は、本人が見ているときだけ「+」（その日の公演から参加記録を追加する画面へ）。Database にライブが無い公演は Yuki's Setlists の公演のまま投稿する
         // フェスは1組でも投稿していれば投稿済みのアイコン（投稿へのリンク。残りの出演者は参加記録のページの「+」から）
         $postedInner = function ($attendance) use ($isSelf, $yukiAddableDates) {
             $date = $attendance->attended_date?->format('Y-m-d');

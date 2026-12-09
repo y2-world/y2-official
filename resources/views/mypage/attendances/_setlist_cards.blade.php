@@ -79,7 +79,8 @@
                     }
                 } else {
                     $title = $alternativeTitle ?: $data['song'];
-                    $link = null;
+                    // Yuki's Setlists の公演の投稿で、Database の曲につながっていない曲は、Yuki's Setlists のその曲のページへ
+                    $link = $data['_link'] ?? null;
                 }
             @endphp
             @if ($link)

@@ -24,8 +24,11 @@
                 @endif
             </p>
             @php
-                // ツアー名からライブのページへ（公式は Database、ユーザー登録はそのライブのページ）
-                $tourLink = $tour ? ($isOfficial ? route('live.show', $tour->id) : route('mypage.user_concerts.show', $tour->id)) : null;
+                // ツアー名からライブのページへ（公式は Database、ユーザー登録はそのライブのページ）。
+                // Yuki's Setlists の公演の投稿は Database のライブではないので、リンクにしない
+                $tourLink = $isSlPost
+                    ? null
+                    : ($tour ? ($isOfficial ? route('live.show', $tour->id) : route('mypage.user_concerts.show', $tour->id)) : null);
             @endphp
             <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ $tour->title }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a>@else{{ $tour->title ?? '' }}@endif</h1>
             @php
@@ -91,12 +94,13 @@
     <div class="container database-year-content">
         <div class="row justify-content-center">
             <div class="col-xl-9">
-                {{-- フェス：参加アーティスト（タブの上。どのタブでも出す。この記録のアーティストと、同じ人が同じフェスで投稿したほかのアーティストを投稿した順に。ほかのアーティストは押すとその参加記録へ。
+                {{-- フェス：参加アーティスト（タブの上。どのタブでも出す。この記録のアーティストと、同じ人が同じフェスで投稿したほかのアーティストを出演順（Yuki's Setlists のステージの順）に。ほかのアーティストは押すとその参加記録へ。
                      まだ投稿していない出演者がいれば「+」。フェスは1組だけでも出す） --}}
                 @if ($showFesArtists)
                     @php $sameFesAttendances = $sameFesAttendances->collect(); @endphp
                     <div class="same-fes-artists">
-                        @foreach ($sameFesAttendances->push($attendance)->sortBy('id') as $other)
+                        {{-- 並びは出演順（Yuki's Setlists のステージの順）。分からないものは投稿した順で後ろに --}}
+                        @foreach ($sameFesAttendances->push($attendance)->sortBy(fn ($other) => [($fesStageOrder ?? [])[\App\Support\ArtistLink::normalize((string) $other->attendedTour?->artist?->name)] ?? 9999, $other->id]) as $other)
                             @if ($other->id === $attendance->id)
                                 <span class="same-fes-artist same-fes-artist--current">{{ $tour instanceof \App\Models\DbConcert ? $tour->stageName() : $artist->name }}</span>
                             @else
@@ -143,7 +147,12 @@
                         'liveCommentCount' => $attendance->comments->count(),
                     ])
                     <div class="setlist" data-live-tab-panel="setlist" style="width: 100%;">
-                        @include('mypage.attendances._setlist_cards', ['setlistModel' => $isOfficial ? $attendance->dbSetlist : $attendance->userSetlist, 'songs' => $songs, 'kind' => $isOfficial ? 'official' : 'user', 'isFromTimeline' => $isFromTimeline, 'posterParam' => $posterParam, 'selectedDailySongs' => $attendance->selected_daily_songs ?? []])
+                        @if ($isSlPost && !$slSetlistModel)
+                            {{-- Yuki's Setlists の公演が消えて、つながりが外れた投稿 --}}
+                            <p style="text-align: center; color: #999; padding: 20px 0;">セットリストが見つかりません。</p>
+                        @else
+                        @include('mypage.attendances._setlist_cards', ['setlistModel' => $isSlPost ? $slSetlistModel : ($isOfficial ? $attendance->dbSetlist : $attendance->userSetlist), 'songs' => $songs, 'kind' => $isOfficial ? 'official' : 'user', 'isFromTimeline' => $isFromTimeline, 'posterParam' => $posterParam, 'selectedDailySongs' => $attendance->selected_daily_songs ?? []])
+                        @endif
                     </div>
                     @if ($hasLiveStats)
                         <div data-live-tab-panel="analyze" hidden>

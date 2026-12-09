@@ -129,6 +129,7 @@ class YukiSetlistRows
                     $candidates = YukiSetlistCandidates::for($yuki);
                     static::$postedIcons['addable'] = collect($candidates['matched'])->concat($candidates['planned'])
                         ->concat(collect($candidates['unmatched'])->filter(fn ($candidate) => $candidate['tour']))
+                        ->concat($candidates['slOnly'])->concat($candidates['slPlanned'])
                         ->pluck('date')->flip()->all();
                 }
             }

@@ -187,6 +187,9 @@ Route::prefix('mypage')->name('mypage.')->group(function () {
             Route::get('create/setlists/{setlistId}', [AttendanceController::class, 'form'])->name('form')->where('setlistId', '(official|user)-[0-9]+');
             // 参加予定（セットリストパターンを選ばずに、参加日・会場だけ登録する）
             Route::get('create/tours/{tourId}/planned', [AttendanceController::class, 'plannedForm'])->name('planned')->where('tourId', '(official|user)-[0-9]+');
+            // Database にライブが無い公演（Yuki 本人）：Yuki's Setlists の公演のまま投稿する（フェスは出演者ごと）
+            Route::get('create/yuki-setlists/{slSetlistId}/artists/{artistId}', [AttendanceController::class, 'slForm'])->name('sl_form')->where(['slSetlistId' => '[0-9]+', 'artistId' => '[0-9]+']);
+            Route::post('create/yuki-setlists', [AttendanceController::class, 'slStore'])->name('sl_store');
             Route::post('/', [AttendanceController::class, 'store'])->name('store');
             // 参加予定の記録にセットリスト（パターン）を付ける
             Route::get('{attendance}/add-setlist', [AttendanceController::class, 'addSetlist'])->name('add_setlist');

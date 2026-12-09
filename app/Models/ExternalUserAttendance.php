@@ -12,6 +12,8 @@ class ExternalUserAttendance extends Model
         'user_setlist_id',
         'db_concert_id',
         'user_concert_id',
+        'sl_setlist_id',
+        'sl_artist_id',
         'attended_date',
         'venue',
         'selected_daily_songs',
@@ -55,22 +57,46 @@ class ExternalUserAttendance extends Model
         return $this->belongsTo(UserConcert::class, 'user_concert_id');
     }
 
-    // 参加予定：まだセットリストパターンを選んでいない記録（統計には数えない・投稿にセトリを載せない）
+    // Database にライブが無い公演の投稿（Yuki 本人）：Yuki's Setlists の公演を直接指す。セトリは Yuki's Setlists から出す
+    public function slSetlist()
+    {
+        return $this->belongsTo(SlSetlist::class, 'sl_setlist_id');
+    }
+
+    // その公演の出演者（フェスはこの出演者のステージだけを出す）
+    public function slArtist()
+    {
+        return $this->belongsTo(Artist::class, 'sl_artist_id');
+    }
+
+    // Yuki's Setlists の公演を指す投稿か（Yuki's Setlists の公演が消えて、つながりが外れたものも）
+    public function getIsSlPostAttribute(): bool
+    {
+        return (bool) $this->sl_artist_id && !$this->db_setlist_id && !$this->user_setlist_id && !$this->db_concert_id && !$this->user_concert_id;
+    }
+
+    // 参加予定：まだセットリストパターンを選んでいない記録（統計には数えない・投稿にセトリを載せない）。
+    // Yuki's Setlists の公演の投稿は、公演日の前だけ参加予定（公演日からは Yuki's Setlists のセトリをそのまま出す）
     public function getIsPlannedAttribute(): bool
     {
+        if ($this->is_sl_post) {
+            return $this->attended_date && $this->attended_date->toDateString() > now()->toDateString();
+        }
+
         return !$this->db_setlist_id && !$this->user_setlist_id;
     }
 
     // 参加予定の記録に、セットリストを追加できるか（公演日以降）
     public function getCanAddSetlistAttribute(): bool
     {
-        return $this->is_planned && $this->attended_date && $this->attended_date->toDateString() <= now()->toDateString();
+        return $this->is_planned && !$this->is_sl_post && $this->attended_date && $this->attended_date->toDateString() <= now()->toDateString();
     }
 
-    // 公式のツアー（db_concerts）の記録か。参加予定の記録はパターンが無いので、ツアーの列でも見る
+    // 公式のツアー（db_concerts）の記録か。参加予定の記録はパターンが無いので、ツアーの列でも見る。
+    // Yuki's Setlists の公演の投稿も、アーティストは公式のアーティストなので公式
     public function getIsOfficialAttribute(): bool
     {
-        return (bool) ($this->db_setlist_id || $this->db_concert_id);
+        return (bool) ($this->db_setlist_id || $this->db_concert_id || $this->is_sl_post);
     }
 
     // 統計など「実際に参加したライブ」だけを数えるところで使う（参加予定を除く）
@@ -91,12 +117,43 @@ class ExternalUserAttendance extends Model
     // どちらの場合でも同じ書き方（$attendance->attendedTour）でツアー・ライブを取得できるようにする。
     public function getAttendedTourAttribute()
     {
+        // Yuki's Setlists の公演の投稿は、Database のライブの形（保存しない DbConcert）にして、一覧・タイムラインの表をそのまま使う
+        if ($this->is_sl_post) {
+            return $this->slTour();
+        }
         $setlist = $this->attendedSetlist;
         if (!$setlist) {
             // 参加予定の記録は、ツアー・ライブを直接指している
             return $this->db_concert_id ? $this->dbConcert : ($this->user_concert_id ? $this->userConcert : null);
         }
         return $this->db_setlist_id ? $setlist->tour : $setlist->concert;
+    }
+
+    // Yuki's Setlists の公演を、保存しない DbConcert にしたもの（id は無い。名前・種類・アーティスト・日付・会場だけ）
+    private $slTourCache = null;
+
+    public function slTour(): ?DbConcert
+    {
+        if (!$this->is_sl_post) {
+            return null;
+        }
+        if ($this->slTourCache) {
+            return $this->slTourCache;
+        }
+        $setlist = $this->slSetlist;
+        $tour = new DbConcert();
+        $tour->forceFill([
+            'title' => $setlist?->title ?? '',
+            // フェスは Database のフェス（type 2）と同じに。単独のライブは単発ライブ（type 1）
+            'type' => $setlist?->fes ? 2 : 1,
+            'fes' => (bool) $setlist?->fes,
+            'artist_id' => $this->sl_artist_id,
+            'date1' => $setlist?->date ?? $this->attended_date,
+            'venue' => $setlist?->venue ?? $this->venue,
+        ]);
+        $tour->setRelation('artist', $this->slArtist);
+
+        return $this->slTourCache = $tour;
     }
 
     // 参加記録から、アーティストごとに初めてライブに行った日（"official-{id}" / "user-{id}" => 'Y-m-d'）。
