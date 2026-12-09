@@ -8,7 +8,7 @@
 @section('content')
     {{-- その日の Yuki の投稿にカバー写真があれば、見出しの背景に出す（投稿のページと同じ。誰にでも） --}}
     @php $heroCover = \App\Support\YukiSetlistRows::coverFor($setlists->date ? (string) $setlists->date : null); @endphp
-    <div class="database-hero database-hero--detail{{ $heroCover ? ' has-cover-image' : '' }}" @if ($heroCover) style="--cover-image: url('{{ $heroCover }}');" @endif>
+    <div class="database-hero database-hero--detail{{ $heroCover ? ' has-cover-image cover-zoomable' : '' }}" @if ($heroCover) style="--cover-image: url('{{ $heroCover }}');" @endif>
         <div class="container" style="position: relative;">
             @if (!$setlists->fes && $setlists->artist)
                 <p class="database-subtitle" style="">
@@ -518,4 +518,15 @@
         }
     @endphp
     @include('partials._song_highlight', ['highlightPaths' => array_map(fn ($id) => '/setlists/songs/' . $id, $highlightSlSongIds)])
+
+    @if ($heroCover)
+        @include('mypage.attendances._cover_lightbox')
+        <script>
+        // 見出しの写真のところ（リンク・ボタン以外）を押すと、カバー写真をポップアップで出す（投稿のページと同じ）
+        document.querySelector('.database-hero.has-cover-image').addEventListener('click', function (e) {
+            if (e.target.closest('a, button, input, select, textarea, label')) return;
+            openCoverLightbox(@json($heroCover));
+        });
+        </script>
+    @endif
 @endsection
