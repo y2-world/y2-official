@@ -119,7 +119,9 @@
                             ]);
                             $isOwner = $attendance->external_user_id === \Illuminate\Support\Facades\Auth::guard('external')->id();
                         @endphp
-                        <a href="{{ route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'timeline']) }}" class="timeline-card{{ $attendance->is_planned ? ' is-planned' : '' }}" data-attendance-id="{{ $attendance->id }}">
+                        <a href="{{ route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'timeline']) }}" class="timeline-card{{ $attendance->is_planned ? ' is-planned' : '' }}{{ $attendance->cover_image_url ? ' has-cover' : '' }}" data-attendance-id="{{ $attendance->id }}"
+                            {{-- カバー写真があれば、カードの背景にも出す（文字が読めるように暗く重ねる） --}}
+                            @if ($attendance->cover_image_url) style="--cover-image: url('{{ $attendance->cover_image_url }}');" @endif>
                             <div class="timeline-card-header">
                                 <div class="timeline-card-meta">
                                     {{-- ユーザー名の左にユーザーの画像（無ければ名前の頭文字。名前も無ければ人のアイコン） --}}
@@ -447,6 +449,24 @@
         font-size: 0.8rem;
     }
     /* バッジと重なるのはいちばん上のユーザー名の行だけなので、その行だけバッジの手前で折り返す */
+    /* カバー写真のある投稿：カードの背景に写真を敷き、文字を白に */
+    .timeline-card.has-cover {
+        background: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6)), var(--cover-image) center / cover no-repeat;
+        border-color: transparent;
+    }
+    .timeline-card.has-cover .timeline-card-user,
+    .timeline-card.has-cover .timeline-card-title,
+    .timeline-card.has-cover .timeline-card-artist,
+    .timeline-card.has-cover .timeline-card-comment-count {
+        color: #fff;
+    }
+    .timeline-card.has-cover .timeline-card-sub,
+    .timeline-card.has-cover .timeline-card-posted-at {
+        color: rgba(255, 255, 255, 0.8);
+    }
+    .timeline-card.has-cover .timeline-stars i:not(.is-filled) {
+        color: rgba(255, 255, 255, 0.45);
+    }
     .timeline-card.is-planned .timeline-card-user {
         max-width: calc(100% - 72px);
     }
