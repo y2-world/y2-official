@@ -91,15 +91,13 @@
                     {{-- カバー写真：投稿ページの見出しの背景に出す（客席から撮った写真など）。選んだ写真はその場で下に出す --}}
                     <div class="mb-3">
                         <label for="cover_image" class="form-label">カバー写真</label>
+                        {{-- 写真の右上の × で外す（保存は「更新」で） --}}
                         <div class="attendance-cover-preview" id="coverPreview" @if (!$attendance->cover_image_url) hidden @endif
-                            @if ($attendance->cover_image_url) style="background-image: url('{{ $attendance->cover_image_url }}');" @endif></div>
+                            @if ($attendance->cover_image_url) style="background-image: url('{{ $attendance->cover_image_url }}');" @endif>
+                            <button type="button" class="attendance-cover-remove" id="coverRemove" title="カバー写真を外す" aria-label="カバー写真を外す"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <input type="hidden" id="remove_cover_image" name="remove_cover_image" value="0">
                         <input type="file" class="form-control" id="cover_image" name="cover_image" accept="image/*">
-                        @if ($attendance->cover_image_url)
-                            <div class="form-check" style="margin-top: 6px;">
-                                <input class="form-check-input" type="checkbox" value="1" id="remove_cover_image" name="remove_cover_image">
-                                <label class="form-check-label" for="remove_cover_image">カバー写真を外す</label>
-                            </div>
-                        @endif
                     </div>
                     @include('mypage.attendances._cover_lightbox')
                     <script>
@@ -108,7 +106,6 @@
                         var preview = document.getElementById('coverPreview');
                         var hero = document.getElementById('editHero');
                         var remove = document.getElementById('remove_cover_image');
-                        var savedUrl = @json($attendance->cover_image_url);
                         var show = function (url) {
                             preview.hidden = !url;
                             preview.style.backgroundImage = url ? 'url("' + url + '")' : '';
@@ -142,7 +139,7 @@
                             var submitButton = input.form.querySelector('button[type="submit"]');
                             var file = input.files && input.files[0];
                             if (!file || !file.type.startsWith('image/')) return;
-                            if (remove) remove.checked = false;
+                            remove.value = '0';
                             show(URL.createObjectURL(file));
                             // 縮めているあいだは「更新」を押せないようにする
                             if (submitButton) submitButton.disabled = true;
@@ -162,9 +159,12 @@
                             openCoverLightbox(currentUrl());
                         });
                         preview.addEventListener('click', function () { openCoverLightbox(currentUrl()); });
-                        // 「カバー写真を外す」を付けたら見出しも写真なしに、外したら元の写真に戻す
-                        if (remove) remove.addEventListener('change', function () {
-                            if (remove.checked) { input.value = ''; show(null); } else { show(savedUrl); }
+                        // × を押したら写真なしにする（見出しとプレビューも消す。保存は「更新」で）
+                        document.getElementById('coverRemove').addEventListener('click', function (e) {
+                            e.stopPropagation();
+                            input.value = '';
+                            remove.value = '1';
+                            show(null);
                         });
                     })();
                     </script>

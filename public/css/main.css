@@ -6718,3 +6718,22 @@ a[rel="next"][style*="linear-gradient"]:hover {
         width: 100%;
     }
 }
+/* 編集画面：カバー写真のプレビューの右上の ×（押すと写真を外す） */
+.attendance-cover-preview { position: relative; }
+.attendance-cover-remove {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+.attendance-cover-remove:hover { background: rgba(0, 0, 0, 0.75); }
