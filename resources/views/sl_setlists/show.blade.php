@@ -4,6 +4,8 @@
 @section('og_title', $setlists->title)
 @section('og_description', date('Y.m.d', strtotime($setlists->date)) . ' - ' . $setlists->venue)
 @section('og_type', 'article')
+{{-- LINE などで送ったときのプレビュー画像：この公演のカバー写真（無ければサイトの画像） --}}
+@section('og_image', \App\Support\YukiSetlistRows::coverFor($setlists->id) ?? '')
 
 @section('content')
     {{-- この公演のカバー写真（公演に付けた写真、無ければこの公演の Yuki の投稿の写真）があれば、見出しの背景に出す（投稿のページと同じ。誰にでも） --}}
