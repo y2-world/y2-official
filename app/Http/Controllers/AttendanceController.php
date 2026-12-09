@@ -897,8 +897,21 @@ class AttendanceController extends Controller
 
         $selectedDailySongs = request('selected_daily_songs', []);
         $attachTarget = $this->attachTarget($kind, (int) $tour->id);
+        $coverUrl = $this->slCoverFor($kind, $tour, $scheduleOptions);
 
-        return view('mypage.attendances.form', compact('setlistId', 'kind', 'setlist', 'tour', 'defaultAttendedDate', 'scheduleOptions', 'selectedDailySongs', 'attachTarget'));
+        return view('mypage.attendances.form', compact('setlistId', 'kind', 'setlist', 'tour', 'defaultAttendedDate', 'scheduleOptions', 'selectedDailySongs', 'attachTarget', 'coverUrl'));
+    }
+
+    // Yuki が Yuki's Setlists の公演から投稿するとき（参加日が1つに決まっているとき）は、その公演にもう付いているカバー写真を最初から選んでおく
+    // （保存すると、写真を選ばなくてもその写真になる：shareFesCover）
+    private function slCoverFor(string $kind, $tour, array $scheduleOptions): ?string
+    {
+        if ($kind !== 'official' || count($scheduleOptions) !== 1 || !Auth::guard('external')->user()?->is_yuki) {
+            return null;
+        }
+        $date = substr((string) $scheduleOptions[0]['date'], 0, 10);
+
+        return \App\Support\YukiSetlistRows::coverFor(\App\Support\YukiSetlistCandidates::setlistIdOn($date, $tour->artist_id ? (int) $tour->artist_id : null));
     }
 
     // パターンを選んだときの参加日・会場の候補。パターンにスケジュールから選んだ公演日（schedule_dates）があれば、その日だけ。
@@ -1023,8 +1036,9 @@ class AttendanceController extends Controller
         }
         $selectedDailySongs = [];
         $attachTarget = null;
+        $coverUrl = $this->slCoverFor($kind, $tour, $scheduleOptions);
 
-        return view('mypage.attendances.form', compact('setlistId', 'kind', 'setlist', 'tour', 'defaultAttendedDate', 'scheduleOptions', 'selectedDailySongs', 'attachTarget', 'planned', 'tourId'));
+        return view('mypage.attendances.form', compact('setlistId', 'kind', 'setlist', 'tour', 'defaultAttendedDate', 'scheduleOptions', 'selectedDailySongs', 'attachTarget', 'planned', 'tourId', 'coverUrl'));
     }
 
     private function storePlanned(Request $request)
@@ -1124,7 +1138,10 @@ class AttendanceController extends Controller
             return redirect()->route('mypage.attendances.show', $posted)->with('success', 'この公演はすでに登録されています。');
         }
 
-        return view('mypage.attendances.sl_form', compact('setlist', 'artist', 'date'));
+        // この公演にもう付いているカバー写真を最初から選んでおく（form と同じ）
+        $coverUrl = \App\Support\YukiSetlistRows::coverFor($setlist->id);
+
+        return view('mypage.attendances.sl_form', compact('setlist', 'artist', 'date', 'coverUrl'));
     }
 
     public function slStore(Request $request)

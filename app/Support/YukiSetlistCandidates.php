@@ -122,8 +122,13 @@ class YukiSetlistCandidates
         if (!$attendance->attended_date) {
             return null;
         }
-        $sameDay = collect($sameDay ?? SlSetlist::whereDate('date', $attendance->attended_date->format('Y-m-d'))->get());
-        $artistId = static::artistIdOf($attendance);
+        return static::setlistIdOn($attendance->attended_date->format('Y-m-d'), static::artistIdOf($attendance), $sameDay);
+    }
+
+    // その日・そのアーティストの Yuki's Setlists の公演（setlistIdOf と同じ決め方）。決まらなければ null
+    public static function setlistIdOn(string $date, ?int $artistId, $sameDay = null): ?int
+    {
+        $sameDay = collect($sameDay ?? SlSetlist::whereDate('date', $date)->get());
         $hits = $artistId ? $sameDay->filter(fn ($setlist) => isset(static::stages($setlist)[$artistId])) : collect();
         if ($hits->count() === 1) {
             return (int) $hits->first()->id;
