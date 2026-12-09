@@ -931,9 +931,10 @@ class AttendanceController extends Controller
                 ),
             ],
             'venue' => ['required', 'string', 'max:255'],
+            'cover_image' => ['nullable', 'image', 'max:5120'],
         ], [
             'attended_date.unique' => 'この公演はすでに登録されています。',
-        ]);
+        ] + self::COVER_IMAGE_MESSAGES);
 
         if (!$setlist) {
             abort(404);
@@ -961,7 +962,7 @@ class AttendanceController extends Controller
                 ->setStatusCode(422);
         }
 
-        $data = $validator->validated();
+        $data = $this->withCoverImage($request, $validator->validated());
         $data[$kind === 'official' ? 'db_setlist_id' : 'user_setlist_id'] = $id;
         $data['selected_daily_songs'] = $selectedDailySongs;
 
@@ -1029,9 +1030,10 @@ class AttendanceController extends Controller
                 Rule::unique('external_user_attendances')->where(fn ($query) => $query->where('external_user_id', $userId)->where($column, $id)),
             ],
             'venue' => ['required', 'string', 'max:255'],
+            'cover_image' => ['nullable', 'image', 'max:5120'],
         ], [
             'attended_date.unique' => 'この公演はすでに参加予定に登録されています。',
-        ]);
+        ] + self::COVER_IMAGE_MESSAGES);
 
         // 同じ公演（同じツアーの同じ日）を、パターンを選んですでに登録していても止める
         $validator->after(function ($validator) use ($request, $userId, $kind, $tour) {
@@ -1045,7 +1047,7 @@ class AttendanceController extends Controller
             return redirect()->route('mypage.attendances.planned', $tourId)->withErrors($validator)->withInput();
         }
 
-        $attendance = Auth::guard('external')->user()->attendances()->create($validator->validated() + [$column => $tour->id]);
+        $attendance = Auth::guard('external')->user()->attendances()->create($this->withCoverImage($request, $validator->validated()) + [$column => $tour->id]);
 
         return redirect()->route('mypage.attendances.show', $attendance)
             ->with('success', '参加予定を追加しました。');
@@ -1315,9 +1317,7 @@ class AttendanceController extends Controller
             'remove_cover_image' => ['nullable', 'boolean'],
         ], [
             'attended_date.unique' => 'この公演はすでに登録されています。',
-            'cover_image.image' => 'カバー写真には画像を選んでください。',
-            'cover_image.max' => 'カバー写真は 5MB までです。',
-        ]);
+        ] + self::COVER_IMAGE_MESSAGES);
         // 参加日を変えて、同じ公演（同じツアーの同じ日）のほかの記録と重なるときも止める（参加予定とパターンを選んだ記録のあいだも）
         $validator->after(function ($validator) use ($request, $attendance) {
             if ($validator->errors()->has('attended_date') || !$request->filled('attended_date')) {
@@ -1339,18 +1339,33 @@ class AttendanceController extends Controller
 
         $data = $validator->validated();
 
-        // カバー写真はプロフィール画像と同じく Cloudinary に置く（ULID でファイル名の重なりを避ける）
-        if ($request->hasFile('cover_image')) {
-            $path = $request->file('cover_image')->storeAs('attendance-covers', (string) str()->ulid(), 'cloudinary');
-            $data['cover_image_url'] = Storage::disk('cloudinary')->url($path);
-        } elseif ($request->boolean('remove_cover_image')) {
+        $data = $this->withCoverImage($request, $data);
+        if (!$request->hasFile('cover_image') && $request->boolean('remove_cover_image')) {
             $data['cover_image_url'] = null;
         }
-        unset($data['cover_image'], $data['remove_cover_image']);
+        unset($data['remove_cover_image']);
 
         $attendance->update($data);
 
         return redirect()->route('mypage.attendances.show', $attendance)->with('success', '参加記録を更新しました。');
+    }
+
+    private const COVER_IMAGE_MESSAGES = [
+        'cover_image.image' => 'カバー写真には画像を選んでください。',
+        'cover_image.max' => 'カバー写真は 5MB までです。',
+    ];
+
+    // カバー写真が選ばれていれば Cloudinary に置き（プロフィール画像と同じ。ULID でファイル名の重なりを避ける）、cover_image_url に入れる。
+    // 選ばれていなければ何も変えない（今のカバー写真はそのまま）
+    private function withCoverImage(Request $request, array $data): array
+    {
+        if ($request->hasFile('cover_image')) {
+            $path = $request->file('cover_image')->storeAs('attendance-covers', (string) str()->ulid(), 'cloudinary');
+            $data['cover_image_url'] = Storage::disk('cloudinary')->url($path);
+        }
+        unset($data['cover_image']);
+
+        return $data;
     }
 
     public function destroy(ExternalUserAttendance $attendance)

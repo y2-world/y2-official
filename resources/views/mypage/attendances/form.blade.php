@@ -37,7 +37,7 @@
 
                 @if ($attachTarget)
                     {{-- 参加予定にセットリストを付ける：参加日・会場は参加予定で決めたものをそのまま使う --}}
-                    <form method="POST" action="{{ route('mypage.attendances.store') }}">
+                    <form method="POST" action="{{ route('mypage.attendances.store') }}" enctype="multipart/form-data">
                         @csrf
                         <input type="hidden" name="setlist_id" value="{{ $setlistId }}">
                         <input type="hidden" name="attended_date" value="{{ $attachTarget->attended_date?->format('Y-m-d') }}">
@@ -56,7 +56,7 @@
                         <button type="submit" class="btn btn-outline-dark w-100">セットリストを追加</button>
                     </form>
                 @elseif (count($scheduleOptions) === 1)
-                    <form method="POST" action="{{ route('mypage.attendances.store') }}">
+                    <form method="POST" action="{{ route('mypage.attendances.store') }}" enctype="multipart/form-data">
                         @csrf
                         @if (!empty($planned))
                             <input type="hidden" name="planned_tour_id" value="{{ $tourId }}">
@@ -76,10 +76,12 @@
                             <label class="form-label">会場</label>
                             <div class="form-control" style="background-color: #f8f9fa;">{{ $scheduleOptions[0]['venue'] }}</div>
                         </div>
+                        {{-- カバー写真（あとから編集でも付けられる） --}}
+                        @include('mypage.attendances._cover_field')
                         <button type="submit" class="btn btn-outline-dark w-100">登録</button>
                     </form>
                 @elseif (count($scheduleOptions) > 1)
-                    <form method="POST" action="{{ route('mypage.attendances.store') }}">
+                    <form method="POST" action="{{ route('mypage.attendances.store') }}" enctype="multipart/form-data">
                         @csrf
                         @if (!empty($planned))
                             <input type="hidden" name="planned_tour_id" value="{{ $tourId }}">
@@ -102,6 +104,8 @@
                                 @endforeach
                             </select>
                         </div>
+                        {{-- カバー写真（あとから編集でも付けられる） --}}
+                        @include('mypage.attendances._cover_field')
                         <button type="submit" class="btn btn-outline-dark w-100">登録</button>
                     </form>
                     <script>
@@ -112,7 +116,7 @@
                     });
                     </script>
                 @else
-                    <form method="POST" action="{{ route('mypage.attendances.store') }}">
+                    <form method="POST" action="{{ route('mypage.attendances.store') }}" enctype="multipart/form-data">
                         @csrf
                         @if (!empty($planned))
                             <input type="hidden" name="planned_tour_id" value="{{ $tourId }}">
@@ -130,6 +134,8 @@
                             <label for="venue" class="form-label">会場</label>
                             <input type="text" class="form-control" id="venue" name="venue" value="{{ old('venue', $tour->venue ?? '') }}" required>
                         </div>
+                        {{-- カバー写真（あとから編集でも付けられる） --}}
+                        @include('mypage.attendances._cover_field')
                         <button type="submit" class="btn btn-outline-dark w-100">登録</button>
                     </form>
                 @endif
