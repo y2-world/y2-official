@@ -109,6 +109,17 @@ class YukiSetlistRows
         return $query;
     }
 
+    // その日の Yuki の投稿のカバー写真（Yuki's Setlists の一覧のカードと公演のページの見出しの背景）。ログインしていなくても出す。無ければ null
+    public static function coverFor(?string $date): ?string
+    {
+        if (!$date) {
+            return null;
+        }
+        static::loadPostedIcons();
+
+        return static::$postedIcons['covers'][substr($date, 0, 10)] ?? null;
+    }
+
     public static function isPosted(string $date): bool
     {
         static::loadPostedIcons();
@@ -119,11 +130,14 @@ class YukiSetlistRows
     private static function loadPostedIcons(): void
     {
         if (static::$postedIcons === null) {
-            static::$postedIcons = ['posted' => [], 'addable' => []];
+            static::$postedIcons = ['posted' => [], 'addable' => [], 'covers' => []];
             $yuki = ExternalUser::where('is_yuki', true)->first();
             if ($yuki) {
                 foreach ($yuki->attendances()->whereNotNull('attended_date')->orderBy('id')->get() as $attendance) {
                     static::$postedIcons['posted'][$attendance->attended_date->format('Y-m-d')] ??= route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']);
+                    if ($attendance->cover_image_url) {
+                        static::$postedIcons['covers'][$attendance->attended_date->format('Y-m-d')] ??= $attendance->cover_image_url;
+                    }
                 }
                 if ($yuki->id === \Illuminate\Support\Facades\Auth::guard('external')->id()) {
                     $candidates = YukiSetlistCandidates::for($yuki);

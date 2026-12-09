@@ -4,7 +4,10 @@
      $coverUrl（参加記録のカバー写真。あれば Timeline と同じくカードの背景にする）。
      カード全体でセットリストのページへ。アーティスト・会場・投稿済みの印はそれぞれの行き先へ --}}
 @php
-    // Yuki's Setlists の一覧（$cardExtra を渡さない）は、ログインしているときだけマイページと同じ投稿の印
+    // Yuki's Setlists の一覧（$cardExtra を渡さない）は、Yuki の投稿のカバー写真を背景に（誰にでも）。投稿の印はログインしているときだけ（マイページと同じ）
+    if (!isset($cardExtra)) {
+        $coverUrl = \App\Support\YukiSetlistRows::coverFor($date ?? null);
+    }
     $cardExtra = $cardExtra ?? \App\Support\YukiSetlistRows::postedIcon($date ?? null);
 @endphp
 <div class="live-list-card{{ !empty($coverUrl) ? ' has-cover' : '' }}"{!! $cardAttrs ?? '' !!} @if (!empty($coverUrl)) style="--cover-image: url('{{ $coverUrl }}');" @endif>

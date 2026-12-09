@@ -1487,3 +1487,14 @@ if (!function_exists('subtitleWithScheduleVenues')) {
         return preg_replace('/\s+(?=(?<![\d.])\d{1,2}\.\d{1,2}(?![\d]))/u', "\n", $out);
     }
 }
+
+// 見出しのタイトルの「›」が1つだけ次の行に落ちないよう、最後の2文字と「›」をつなげる。[前の部分, 最後の2文字]
+// 1文字だけだと、Safari では閉じかっこ（”など）の前で改行して「”›」だけが落ちることがあるので2文字。語の途中では改行しないので、英語の語はまとめて動く
+if (!function_exists('splitTitleTail')) {
+    function splitTitleTail(?string $title): array
+    {
+        $title = rtrim((string) $title);
+
+        return [mb_substr($title, 0, -2), mb_substr($title, -2)];
+    }
+}

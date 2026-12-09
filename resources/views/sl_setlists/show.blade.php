@@ -6,7 +6,9 @@
 @section('og_type', 'article')
 
 @section('content')
-    <div class="database-hero database-hero--detail">
+    {{-- その日の Yuki の投稿にカバー写真があれば、見出しの背景に出す（投稿のページと同じ。誰にでも） --}}
+    @php $heroCover = \App\Support\YukiSetlistRows::coverFor($setlists->date ? (string) $setlists->date : null); @endphp
+    <div class="database-hero database-hero--detail{{ $heroCover ? ' has-cover-image' : '' }}" @if ($heroCover) style="--cover-image: url('{{ $heroCover }}');" @endif>
         <div class="container" style="position: relative;">
             @if (!$setlists->fes && $setlists->artist)
                 <p class="database-subtitle" style="">
@@ -16,8 +18,9 @@
                 </p>
             @endif
             {{-- Database のライブと結び付いているときは、ツアー名から Database のライブページへ --}}
-            {{-- タイトルの最後の1文字と「>」は改行しない1つのかたまりにする（「>」だけが次の行に落ちないように） --}}
-            <h1 class="database-title" style="">@if ($titleConcertId)<a href="{{ route('live.show', $titleConcertId) }}" class="header-link">{{ mb_substr(rtrim((string) $setlists->title), 0, -1) }}<span style="white-space: nowrap;">{{ mb_substr(rtrim((string) $setlists->title), -1) }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></span></a>@else{{ $setlists->title }}@endif</h1>
+            {{-- タイトルの最後の2文字と「>」は改行しない1つのかたまりにする（「>」や閉じかっこだけが次の行に落ちないように。splitTitleTail） --}}
+            @php [$titleHead, $titleTail] = splitTitleTail($setlists->title ?? ''); @endphp
+            <h1 class="database-title" style="">@if ($titleConcertId)<a href="{{ route('live.show', $titleConcertId) }}" class="header-link">{{ $titleHead }}<span style="white-space: nowrap;">{{ $titleTail }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></span></a>@else{{ $setlists->title }}@endif</h1>
             <p class="database-subtitle" style="">
                 {{ date('Y.m.d', strtotime($setlists->date)) }}@if (filled($setlists->note)) {{ $setlists->note }}@endif<br>
                 <a href="{{ url('/venue?keyword=' . urlencode($setlists->venue)) }}" class="header-link">
