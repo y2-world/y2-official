@@ -227,7 +227,9 @@
         /* 世界地図は横長で見出しを重ねる海が無いので、見出しは地図の上に置く */
         .venue-map-layout.is-world { grid-template-areas: "head" "map" "panel" "foot"; }
         .venue-map-layout.is-world .venue-map-head { grid-area: head; }
-        .venue-map-layout.is-world.is-zoomed .venue-map-head { display: block; }
+        /* 世界地図は横長すぎるので、枠は 4:3 にする。拡大中は見出しを隠し、上の空いた所も使って縦長（3:4）にする */
+        /* 高さは JS（apply の frameHeight）で決める。拡大中は地図をヘッダーのすぐ下から出す（見出しは隠れる） */
+        .venue-map-layout.is-world.is-zoomed { min-height: 0 !important; align-content: start; }
         /* 「海外 1か国　78会場」は2行目に */
         .venue-map-extra { display: block; margin-top: 2px; }
         .venue-map-extra .venue-map-count { font-size: 0.75rem; }
@@ -445,11 +447,28 @@
     });
     var resetBtn = document.querySelector('[data-zoom="reset"]');
 
+    // 見えている範囲の大きさ。地図の枠の縦横の比に合わせる（スマホの世界地図は枠が地図より縦長なので、拡大すると枠いっぱいに広がる）
+    function mobileWorld() {
+        return layoutEl.classList.contains('is-world') && window.innerWidth < 992;
+    }
+    // スマホの世界地図の枠の高さ：ふだんは幅の 3/4。拡大中はヘッダーのすぐ下から、色の見本の上まで（画面の高さいっぱい）
+    function frameHeight() {
+        var w = svg.getBoundingClientRect().width;
+        return view.s > 1 ? Math.max(w * 3 / 4, window.innerHeight - 56 - 110) : w * 3 / 4;
+    }
+    function viewSize() {
+        // 枠の比：スマホの世界地図は frameHeight の高さ、ほかは地図の比のまま
+        var ar = mobileWorld() ? svg.getBoundingClientRect().width / frameHeight() : B.w / B.h;
+        var w0 = Math.max(B.w, B.h * ar);
+        return { w: w0 / view.s, h: w0 / ar / view.s };
+    }
     function apply() {
         view.s = Math.min(MAX, Math.max(1, view.s));
-        var w = B.w / view.s, h = B.h / view.s;
-        view.cx = Math.min(B.x + B.w - w / 2, Math.max(B.x + w / 2, view.cx));
-        view.cy = Math.min(B.y + B.h - h / 2, Math.max(B.y + h / 2, view.cy));
+        var size = viewSize(), w = size.w, h = size.h;
+        svg.style.height = mobileWorld() ? frameHeight() + 'px' : '';
+        // 地図より広く見えている向きは真ん中に置き、狭いときは地図の外へ出ないようにする
+        view.cx = w >= B.w ? B.x + B.w / 2 : Math.min(B.x + B.w - w / 2, Math.max(B.x + w / 2, view.cx));
+        view.cy = h >= B.h ? B.y + B.h / 2 : Math.min(B.y + B.h - h / 2, Math.max(B.y + h / 2, view.cy));
         svg.setAttribute('viewBox', (view.cx - w / 2) + ' ' + (view.cy - h / 2) + ' ' + w + ' ' + h);
         // 拡大していないときは、地図の上でもページをスクロールできるようにする
         svg.style.touchAction = view.s > 1 ? 'none' : 'pan-y';
@@ -501,7 +520,7 @@
         } else if (drag && e.touches.length === 1) {
             e.preventDefault();
             var t = e.touches[0];
-            var scale = (B.w / view.s) / svg.getBoundingClientRect().width;
+            var scale = viewSize().w / svg.getBoundingClientRect().width;
             view.cx -= (t.clientX - drag.x) * scale;
             view.cy -= (t.clientY - drag.y) * scale;
             if (Math.hypot(t.clientX - drag.x, t.clientY - drag.y) > 2) moved = true;
@@ -526,7 +545,7 @@
     });
     window.addEventListener('mousemove', function (e) {
         if (!mouse) return;
-        var scale = (B.w / view.s) / svg.getBoundingClientRect().width;
+        var scale = viewSize().w / svg.getBoundingClientRect().width;
         view.cx -= (e.clientX - mouse.x) * scale;
         view.cy -= (e.clientY - mouse.y) * scale;
         if (Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y) > 2) moved = true;
