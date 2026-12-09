@@ -109,15 +109,15 @@ class YukiSetlistRows
         return $query;
     }
 
-    // その日の Yuki の投稿のカバー写真（Yuki's Setlists の一覧のカードと公演のページの見出しの背景）。ログインしていなくても出す。無ければ null
-    public static function coverFor(?string $date): ?string
+    // その公演のカバー写真（Yuki's Setlists の公演に付けた写真、無ければその公演の記録の Yuki の投稿の写真）。Yuki's Setlists の一覧のカードと公演のページの見出しの背景。ログインしていなくても出す。無ければ null
+    public static function coverFor($setlistId): ?string
     {
-        if (!$date) {
+        if (!$setlistId) {
             return null;
         }
         static::loadPostedIcons();
 
-        return static::$postedIcons['covers'][substr($date, 0, 10)] ?? null;
+        return static::$postedIcons['covers'][(int) $setlistId] ?? null;
     }
 
     public static function isPosted(string $date): bool
@@ -131,12 +131,27 @@ class YukiSetlistRows
     {
         if (static::$postedIcons === null) {
             static::$postedIcons = ['posted' => [], 'addable' => [], 'covers' => []];
+            // Yuki's Setlists の公演に付けた写真（投稿していない公演にも付けられる。投稿の写真と共用）
+            // 公演ごと（同じ日でも別の公演なら別の写真）
+            foreach (SlSetlist::whereNotNull('cover_image_url')->get(['id', 'cover_image_url']) as $setlist) {
+                static::$postedIcons['covers'][(int) $setlist->id] = $setlist->cover_image_url;
+            }
             $yuki = ExternalUser::where('is_yuki', true)->first();
             if ($yuki) {
                 foreach ($yuki->attendances()->whereNotNull('attended_date')->orderBy('id')->get() as $attendance) {
                     static::$postedIcons['posted'][$attendance->attended_date->format('Y-m-d')] ??= route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']);
-                    if ($attendance->cover_image_url) {
-                        static::$postedIcons['covers'][$attendance->attended_date->format('Y-m-d')] ??= $attendance->cover_image_url;
+                }
+                // 投稿の写真は、その投稿がどの公演の記録か決まるときだけ、その公演に
+                $covered = $yuki->attendances()->whereNotNull('attended_date')->whereNotNull('cover_image_url')
+                    ->with(['dbSetlist.tour', 'dbConcert', 'userSetlist.concert.artist', 'userConcert.artist'])->orderBy('id')->get();
+                if ($covered->isNotEmpty()) {
+                    $slByDate = SlSetlist::whereIn('date', $covered->map(fn ($attendance) => $attendance->attended_date->format('Y-m-d'))->unique()->values())
+                        ->get()->groupBy(fn ($setlist) => substr((string) $setlist->date, 0, 10));
+                    foreach ($covered as $attendance) {
+                        $setlistId = YukiSetlistCandidates::setlistIdOf($attendance, $slByDate[$attendance->attended_date->format('Y-m-d')] ?? collect());
+                        if ($setlistId) {
+                            static::$postedIcons['covers'][$setlistId] ??= $attendance->cover_image_url;
+                        }
                     }
                 }
                 if ($yuki->id === \Illuminate\Support\Facades\Auth::guard('external')->id()) {

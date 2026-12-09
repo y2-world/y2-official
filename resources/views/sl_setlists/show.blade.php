@@ -6,9 +6,19 @@
 @section('og_type', 'article')
 
 @section('content')
-    {{-- その日の Yuki の投稿にカバー写真があれば、見出しの背景に出す（投稿のページと同じ。誰にでも） --}}
-    @php $heroCover = \App\Support\YukiSetlistRows::coverFor($setlists->date ? (string) $setlists->date : null); @endphp
-    <div class="database-hero database-hero--detail{{ $heroCover ? ' has-cover-image cover-zoomable' : '' }}" @if ($heroCover) style="--cover-image: url('{{ $heroCover }}');" @endif>
+    {{-- この公演のカバー写真（公演に付けた写真、無ければこの公演の Yuki の投稿の写真）があれば、見出しの背景に出す（投稿のページと同じ。誰にでも） --}}
+    @php
+        $heroCover = \App\Support\YukiSetlistRows::coverFor($setlists->id);
+        // Yuki 本人は、見出しの写真のアイコンからカバー写真を足せる（投稿していない公演にも。投稿の写真と共用）
+        $canEditCover = (bool) \Illuminate\Support\Facades\Auth::guard('external')->user()?->is_yuki;
+    @endphp
+    <div class="database-hero database-hero--detail{{ $heroCover ? ' has-cover-image cover-zoomable' : '' }}{{ $canEditCover ? ' has-hero-edit hero-edit-top' : '' }}" @if ($heroCover) style="--cover-image: url('{{ $heroCover }}');" @endif>
+        @if ($canEditCover)
+            {{-- 写真のアイコンで、カバー写真の欄（投稿の編集と同じ。右上の × で外す）を出す。見出しの角に置く（投稿のページの編集ボタンと同じ。スマホは右上、PC は右下） --}}
+            <div class="hero-edit-actions">
+                <button type="button" class="hero-edit-btn hero-edit-btn--icon" id="coverDialogOpen" title="カバー写真" aria-label="カバー写真"><i class="fa-solid fa-image"></i></button>
+            </div>
+        @endif
         <div class="container" style="position: relative;">
             @if (!$setlists->fes && $setlists->artist)
                 <p class="database-subtitle" style="">
@@ -16,6 +26,9 @@
                         {{ $setlists->artist->name }}
                     </a>
                 </p>
+            @elseif ($canEditCover)
+                {{-- フェスはアーティスト名の行が無いので、スマホで右上の写真のボタンにタイトルが重ならないよう、その行の高さを空けておく（投稿のページと同じ） --}}
+                <p class="database-subtitle is-artist-empty"></p>
             @endif
             {{-- Database のライブと結び付いているときは、ツアー名から Database のライブページへ --}}
             {{-- タイトルの最後の2文字と「>」は改行しない1つのかたまりにする（「>」や閉じかっこだけが次の行に落ちないように。splitTitleTail） --}}
@@ -27,6 +40,9 @@
                     {{ $setlists->venue }}
                 </a>
             </p>
+            @if ($errors->has('cover_image'))
+                <p class="database-subtitle" style="color: #ffd7d7;">{{ $errors->first('cover_image') }}</p>
+            @endif
 
             {{-- 曲の検索（セットリストの一覧・曲のページと同じ）。虫眼鏡アイコン（SP表示のみ、見出しブロックの右下）：押すとフォームが開き、ボタン自体は隠れる --}}
             <button type="button" id="spSearchButtonSetlist" class="sp" onclick="document.getElementById('spSearchButtonSetlist').style.display='none'; document.getElementById('spSearchFormSetlist').style.display='block';" style="position: absolute; bottom: -14px; right: 8px; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
@@ -519,8 +535,41 @@
     @endphp
     @include('partials._song_highlight', ['highlightPaths' => array_map(fn ($id) => '/setlists/songs/' . $id, $highlightSlSongIds)])
 
+    @if ($canEditCover)
+        {{-- カバー写真の欄（投稿の編集と同じ）。保存でこの公演と、この公演の Yuki の投稿に --}}
+        <div class="cover-dialog" id="coverDialog" hidden role="dialog" aria-modal="true" aria-label="カバー写真">
+            <form method="POST" action="{{ route('setlists.cover', $setlists->id) }}" enctype="multipart/form-data" class="cover-dialog-body">
+                @csrf
+                @include('mypage.attendances._cover_field', ['coverUrl' => $heroCover])
+                <div class="cover-dialog-actions">
+                    <button type="button" class="btn btn-outline-secondary" id="coverDialogClose">キャンセル</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+        <script>
+        (function () {
+            var dialog = document.getElementById('coverDialog');
+            document.getElementById('coverDialogOpen').addEventListener('click', function () { dialog.hidden = false; });
+            // キャンセル・外側を押したら閉じる（選んだ写真・× は元に戻す）
+            var original = @json($heroCover);
+            var close = function () {
+                dialog.hidden = true;
+                document.getElementById('cover_image').value = '';
+                document.getElementById('remove_cover_image').value = '0';
+                var preview = document.getElementById('coverPreview');
+                preview.hidden = !original;
+                preview.style.backgroundImage = original ? 'url("' + original + '")' : '';
+            };
+            document.getElementById('coverDialogClose').addEventListener('click', close);
+            dialog.addEventListener('click', function (e) { if (e.target === dialog) close(); });
+        })();
+        </script>
+    @endif
     @if ($heroCover)
-        @include('mypage.attendances._cover_lightbox')
+        @unless ($canEditCover)
+            @include('mypage.attendances._cover_lightbox')
+        @endunless
         <script>
         // 見出しの写真のところ（リンク・ボタン以外）を押すと、カバー写真をポップアップで出す（投稿のページと同じ）
         document.querySelector('.database-hero.has-cover-image').addEventListener('click', function (e) {

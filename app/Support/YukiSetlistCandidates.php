@@ -110,6 +110,43 @@ class YukiSetlistCandidates
         return $userArtist instanceof \App\Models\UserArtist ? \App\Support\ArtistLink::officialFor($userArtist)?->id : null;
     }
 
+    // Yuki の投稿が Yuki's Setlists のどの公演の記録か（カバー写真の共用に使う）。
+    // 公演から投稿したもの（sl_setlist_id）はその公演。ほかは同じ日の公演のうち、投稿のアーティストが出た公演が1つならそれ。
+    // その日の公演が1つだけならそれ。同じ日に同じアーティストの公演が2つ以上あるなど決まらなければ null。
+    // $sameDay：その日の公演（まとめて調べるときに渡す。渡さなければ読む）
+    public static function setlistIdOf(\App\Models\ExternalUserAttendance $attendance, $sameDay = null): ?int
+    {
+        if ($attendance->sl_setlist_id) {
+            return (int) $attendance->sl_setlist_id;
+        }
+        if (!$attendance->attended_date) {
+            return null;
+        }
+        $sameDay = collect($sameDay ?? SlSetlist::whereDate('date', $attendance->attended_date->format('Y-m-d'))->get());
+        $artistId = static::artistIdOf($attendance);
+        $hits = $artistId ? $sameDay->filter(fn ($setlist) => isset(static::stages($setlist)[$artistId])) : collect();
+        if ($hits->count() === 1) {
+            return (int) $hits->first()->id;
+        }
+
+        return $hits->isEmpty() && $sameDay->count() === 1 ? (int) $sameDay->first()->id : null;
+    }
+
+    // その公演の記録の Yuki の投稿（setlistIdOf がその公演になるもの）
+    public static function attendancesOf(SlSetlist $setlist, ExternalUser $yuki)
+    {
+        if (!$setlist->date) {
+            return collect();
+        }
+        $date = substr((string) $setlist->date, 0, 10);
+        $sameDay = SlSetlist::whereDate('date', $date)->get();
+
+        return $yuki->attendances()->whereDate('attended_date', $date)
+            ->with(['dbSetlist.tour', 'dbConcert', 'userSetlist.concert.artist', 'userConcert.artist'])->get()
+            ->filter(fn ($attendance) => static::setlistIdOf($attendance, $sameDay) === (int) $setlist->id)
+            ->values();
+    }
+
     // そのアーティストのその日を含むライブ
     private static function tourOn(int $artistId, string $date): ?DbConcert
     {

@@ -34,6 +34,8 @@ use App\Http\Controllers\UserSongController;
 |
 */
 
+// Yuki's Setlists の公演のカバー写真（Yuki 本人だけ。投稿の写真と共用）
+Route::post('setlists/{id}/cover', [App\Http\Controllers\SlSetlistController::class, 'updateCover'])->middleware('auth:external')->name('setlists.cover')->whereNumber('id');
 Route::resource('setlists', 'SlSetlistController');
 Route::resource('venue', 'VenueController');
 Route::get('setlists/songs/{id}', [App\Http\Controllers\SlSongController::class, 'show']);

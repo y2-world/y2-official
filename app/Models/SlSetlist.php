@@ -37,6 +37,8 @@ class SlSetlist extends Model
         'fes_encore',
         'fes_blocks',
         'fes_blocks_encore',
+        // カバー写真（Yuki の投稿のカバー写真と共用）
+        'cover_image_url',
     ];
 
     protected static function booted()

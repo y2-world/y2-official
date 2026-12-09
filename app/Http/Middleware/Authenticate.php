@@ -18,7 +18,8 @@ class Authenticate extends Middleware
             return null;
         }
 
-        if ($request->is('mypage*')) {
+        // Yuki's Setlists のカバー写真の保存（マイページのログインが要る）も、マイページのログインへ
+        if ($request->is('mypage*') || $request->is('setlists/*/cover')) {
             return route('mypage.login');
         }
 

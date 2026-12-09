@@ -50,7 +50,7 @@
             <div class="live-list-cards">
                 @foreach ($data as $result)
                     @include('sl_setlists._card', [
-                        'date' => $result->date, 'number' => $loop->iteration,
+                        'setlistId' => $result->setlist_id ?? null, 'date' => $result->date, 'number' => $loop->iteration,
                         'title' => $result->title, 'url' => $result->url,
                         'artistName' => $result->artist_name, 'artistUrl' => $result->artist_url,
                     ])

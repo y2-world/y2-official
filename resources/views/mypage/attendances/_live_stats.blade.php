@@ -127,7 +127,7 @@ document.addEventListener('change', function (e) {
         }
         return array_values($groups);
     };
-    $groupSongs = fn ($group) => implode('', array_map(fn ($row) => '<div>' . $topicSongLink($row) . '</div>', $group['songs']));
+    $groupSongs = fn ($group) => implode('', array_map(fn ($row) => '<div class="topic-group-song">' . $topicSongLink($row) . '</div>', $group['songs']));
     $welcomeBackGroups = $groupByPrevious($liveStats['welcomeBack'], fn ($row) => $row['from']['date'] . '|' . $row['from']['title']);
 @endphp
 @if (count($welcomeBackGroups))

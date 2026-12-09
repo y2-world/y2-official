@@ -30,6 +30,7 @@ class VenueController extends Controller
         $data = $query->orderBy('date', 'desc')->get()
             ->map(fn ($setlist) => (object) [
                 'kind' => 'official',
+                'setlist_id' => $setlist->id,
                 'date' => $setlist->date,
                 'artist_name' => $setlist->artist->name ?? null,
                 'artist_url' => $setlist->artist_id ? url('/setlists/artists', $setlist->artist_id) : null,

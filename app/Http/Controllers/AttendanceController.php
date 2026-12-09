@@ -1518,16 +1518,24 @@ class AttendanceController extends Controller
 
     // フェスのカバー写真は、同じフェスの投稿（アーティストごとの記録）で共通にする。
     // 写真を付けた・外したときは、同じフェスのほかの投稿も同じにする。写真を選ばずに投稿したときは、同じフェスのほかの投稿の写真を使う
+    // Yuki の投稿は、Yuki's Setlists のその公演の写真とも共用（付けた・外したら公演にも。写真を選ばずに投稿したら公演の写真を使う）。
+    // 同じ日でも別の公演とは共用しない。どの公演か決まらなければ共用しない
     private function shareFesCover(Request $request, ExternalUserAttendance $attendance): void
     {
         $others = $this->sameFesAttendances($attendance);
-        if ($others->isEmpty()) {
-            return;
-        }
+        $slSetlistId = $attendance->externalUser?->is_yuki ? \App\Support\YukiSetlistCandidates::setlistIdOf($attendance) : null;
+        $slSetlists = $slSetlistId ? \App\Models\SlSetlist::whereKey($slSetlistId) : null;
         if ($request->hasFile('cover_image') || $request->boolean('remove_cover_image')) {
-            ExternalUserAttendance::whereIn('id', $others->pluck('id'))->update(['cover_image_url' => $attendance->cover_image_url]);
-        } elseif (!$attendance->cover_image_url && ($cover = $others->first(fn ($other) => $other->cover_image_url)?->cover_image_url)) {
-            $attendance->update(['cover_image_url' => $cover]);
+            if ($others->isNotEmpty()) {
+                ExternalUserAttendance::whereIn('id', $others->pluck('id'))->update(['cover_image_url' => $attendance->cover_image_url]);
+            }
+            $slSetlists?->update(['cover_image_url' => $attendance->cover_image_url]);
+        } elseif (!$attendance->cover_image_url) {
+            $cover = $others->first(fn ($other) => $other->cover_image_url)?->cover_image_url
+                ?? $slSetlists?->whereNotNull('cover_image_url')->value('cover_image_url');
+            if ($cover) {
+                $attendance->update(['cover_image_url' => $cover]);
+            }
         }
     }
 

@@ -68,7 +68,7 @@
         <div class="live-list-cards">
             @foreach ($setlists as $setlist)
                 @include('sl_setlists._card', [
-                    'date' => $setlist->date, 'number' => $loop->iteration,
+                    'setlistId' => $setlist->id, 'date' => $setlist->date, 'number' => $loop->iteration,
                     'title' => $setlist->title, 'url' => route('setlists.show', $setlist->id) . '?from=year',
                     'artistName' => $setlist->artist_id && $setlist->artist ? $setlist->artist->name : null,
                     'artistUrl' => $setlist->artist_id ? url('/setlists/artists', $setlist->artist_id) : null,

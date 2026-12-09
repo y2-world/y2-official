@@ -6772,6 +6772,31 @@ a[rel="next"][style*="linear-gradient"]:hover {
 }
 .attendance-cover-remove:hover { background: rgba(0, 0, 0, 0.75); }
 
+/* Yuki's Setlists の公演ページ：写真のアイコンで出すカバー写真の欄（投稿の編集と同じ欄） */
+.cover-dialog {
+    position: fixed;
+    inset: 0;
+    z-index: 1500;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.cover-dialog[hidden] { display: none; }
+.cover-dialog-body {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    width: 100%;
+    max-width: 480px;
+}
+.cover-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
 /* 参加記録を追加のパターンを選ぶ画面：パターンは1つずつカードなので、セトリはカードの幅いっぱいに使う（350px で曲名を折り返さない） */
 .setlist-pick-body .setlist-row,
 .setlist-pick-body .setlist-group-wrap,
@@ -6807,4 +6832,15 @@ tr.table-empty-row > td {
     color: #999 !important;
     text-align: center !important;
     padding: 12px 0 !important;
+}
+
+/* Welcome Back・Long-Awaited Returns：同じ公演・ツアーにまとめた曲。1曲の中の折り返しは詰め、曲と曲の間を空ける（折り返しが別の曲に見えないように）。
+   PC は曲名の列が細くなりすぎないように幅を取る */
+.topic-group-song { line-height: 1.5; }
+.topic-group-song + .topic-group-song { margin-top: 8px; }
+.stats-table.topic-pc td.song-title:has(.topic-group-song) { min-width: 14em; }
+@media (max-width: 768px) {
+    .stats-table-stacked .topic-group-song + .topic-group-song {
+        margin-top: 3px;
+    }
 }

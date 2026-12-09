@@ -124,6 +124,40 @@ class SlSetlistController extends Controller
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
+    // カバー写真を足す・替える・外す（Yuki 本人だけ）。写真は Yuki の投稿と共用：同じ日の Yuki の投稿（フェスは出演者ごとの投稿すべて）にも同じ写真を付ける
+    public function updateCover(Request $request, $id)
+    {
+        $user = \Illuminate\Support\Facades\Auth::guard('external')->user();
+        abort_unless($user?->is_yuki, 403);
+        $setlist = SlSetlist::findOrFail($id);
+        $request->validate([
+            'cover_image' => ['nullable', 'image', 'max:5120'],
+            'remove_cover_image' => ['nullable', 'boolean'],
+        ], [
+            'cover_image.image' => 'カバー写真には画像を選んでください。',
+            'cover_image.max' => 'カバー写真は 5MB までです。',
+        ]);
+
+        if ($request->hasFile('cover_image')) {
+            // 投稿のカバー写真と同じ置き場所（Cloudinary。ULID でファイル名の重なりを避ける）
+            $path = $request->file('cover_image')->storeAs('attendance-covers', (string) str()->ulid(), 'cloudinary');
+            $cover = \Illuminate\Support\Facades\Storage::disk('cloudinary')->url($path);
+        } elseif ($request->boolean('remove_cover_image')) {
+            $cover = null;
+        } else {
+            return back();
+        }
+
+        // この公演の記録の Yuki の投稿にも同じ写真を（同じ日でも別の公演の投稿は替えない）
+        $setlist->update(['cover_image_url' => $cover]);
+        $attendanceIds = \App\Support\YukiSetlistCandidates::attendancesOf($setlist, $user)->pluck('id');
+        if ($attendanceIds->isNotEmpty()) {
+            \App\Models\ExternalUserAttendance::whereIn('id', $attendanceIds)->update(['cover_image_url' => $cover]);
+        }
+
+        return back()->with('success', $cover ? 'カバー写真を保存しました。' : 'カバー写真を外しました。');
+    }
+
     public function show(Request $request, $id)
     {
         // メモリリミットを増やす
