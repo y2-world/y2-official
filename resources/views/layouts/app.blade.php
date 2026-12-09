@@ -467,6 +467,30 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
 </script>
 @livewireScripts
 <script src="{{ asset('js/app.js') }}"></script>
+<script>
+// 見出しのタイトル（.database-title）を、日本語も単語の切れ目で折り返す。
+// CSS（word-break: keep-all）だけだと、空白なしで続く日本語が1行に入らないときに単語の途中で切れるので、
+// ブラウザの単語の区切り（Intl.Segmenter）で単語と単語の間にだけ改行してよい印（<wbr>）を入れる。記号の前後には入れない（「!」「」」だけが次の行に行かないように）
+(function () {
+    if (!window.Intl || !Intl.Segmenter) return;
+    var segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
+    document.querySelectorAll('.database-title').forEach(function (title) {
+        var walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+        var nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(function (node) {
+            var segments = Array.from(segmenter.segment(node.nodeValue));
+            if (segments.length < 2) return;
+            var fragment = document.createDocumentFragment();
+            segments.forEach(function (segment, i) {
+                if (i > 0 && segment.isWordLike && segments[i - 1].isWordLike) fragment.appendChild(document.createElement('wbr'));
+                fragment.appendChild(document.createTextNode(segment.segment));
+            });
+            node.parentNode.replaceChild(fragment, node);
+        });
+    });
+})();
+</script>
 </body>
 </html>
 {{-- <footer id='footer'>

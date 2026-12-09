@@ -1702,6 +1702,9 @@ body:has(.popup.open) .navbar.fixed-top {
     margin: 0 0 4px;
     letter-spacing: -0.5px;
     line-height: 1.4;
+    /* 見出しのタイトルは単語の途中で折り返さない（日本語は続いた文字を1つの語として扱い、空白・記号のところで折り返す）。1語が長すぎて1行に入らないときだけ途中で折り返す */
+    word-break: keep-all;
+    overflow-wrap: break-word;
 }
 
 .database-subtitle {
