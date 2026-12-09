@@ -59,4 +59,28 @@ class VenueMap
     {
         return json_decode(file_get_contents(resource_path('data/japan_prefectures.json')), true);
     }
+
+    // 世界地図の形（resources/data/world_countries.json。paths・names は ISO の2文字の国コードごと、small は小さい国の中心）
+    public static function worldShapes(): array
+    {
+        return json_decode(file_get_contents(resource_path('data/world_countries.json')), true);
+    }
+
+    // 地図の国の正式な名前と違う、よく使う呼び方
+    private const COUNTRY_ALIASES = [
+        'アメリカ' => 'US', '米国' => 'US', 'USA' => 'US', 'イギリス' => 'GB', '英国' => 'GB', 'UK' => 'GB',
+        '韓国' => 'KR', '中国' => 'CN', 'ロシア' => 'RU', 'ベトナム' => 'VN', 'ラオス' => 'LA', 'イラン' => 'IR',
+        'シリア' => 'SY', 'ボリビア' => 'BO', 'ベネズエラ' => 'VE', 'タンザニア' => 'TZ', 'モルドバ' => 'MD',
+        'チェコ' => 'CZ', 'オランダ' => 'NL', 'ブルネイ' => 'BN', '北朝鮮' => 'KP',
+    ];
+
+    // 会場の国の名前（日本語）を地図の国コードにする。地図に無い名前は null
+    public static function countryCode(string $name, array $world): ?string
+    {
+        $name = trim($name);
+        if (isset(self::COUNTRY_ALIASES[$name])) return self::COUNTRY_ALIASES[$name];
+        $code = array_search($name, $world['names'], true);
+
+        return $code === false ? null : $code;
+    }
 }

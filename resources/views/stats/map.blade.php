@@ -30,6 +30,32 @@
             ))->values()->all(),
         ];
     }
+    // 世界地図：海外の会場は国の名前から地図の国を決める。日本は国内の回数の合計で染める（押すと国内の会場の一覧）
+    $world = \App\Support\VenueMap::worldShapes();
+    $worldCountries = [];
+    foreach ($overseasList as $code => $c) {
+        $iso = \App\Support\VenueMap::countryCode($c['name'], $world);
+        if (!$iso) continue;
+        $worldCountries[$iso] ??= ['code' => $code, 'count' => 0];
+        $worldCountries[$iso]['count'] += $c['count'];
+    }
+    $domesticCount = array_sum(array_map(fn ($p) => $p['overseas'] ? 0 : $p['count'], $prefectures));
+    if ($domesticCount) {
+        $worldCountries['JP'] = ['code' => 'japan', 'count' => $domesticCount];
+        // 世界地図で日本を押したときの一覧：国内の会場を回数の多い順に
+        $domesticVenues = collect($prefectures)->reject(fn ($p) => $p['overseas'])->flatMap(fn ($p) => $p['venues'])
+            ->sortByDesc('count')->values();
+        $panelData['japan'] = [
+            'name' => '日本',
+            'count' => $domesticCount,
+            'venueCount' => $domesticVenues->count(),
+            'venues' => $domesticVenues->map(fn ($v) => ['html' => $venueLink($v['venue']), 'count' => $v['count']])->all(),
+        ];
+    }
+    foreach ($worldCountries as &$wc) {
+        $wc['level'] = \App\Support\VenueMap::level($wc['count']);
+    }
+    unset($wc);
     $levels = \App\Support\VenueMap::LEVELS;
     // 行った会場の数（都道府県が未設定の会場も入れる）
     $totalVenues = array_sum(array_map(fn ($p) => count($p['venues']), $prefectures)) + count($map['unassigned']);
@@ -44,7 +70,9 @@
                     <div class="venue-map-layout">
                         <div class="venue-map-head">
                             <h1 class="stats-title venue-map-title">{{ $title }}</h1>
-                            <p class="stats-subtitle venue-map-subtitle"><strong class="venue-map-total">{{ count($prefectures) - count($overseas) }}<span> / 47</span></strong> 都道府県<span class="venue-map-extra">@if ($overseas)<small class="venue-map-count">海外 {{ count($overseas) }}か国</small>@endif<small class="venue-map-count">{{ $totalVenues }}会場</small></span></p>
+                            <p class="stats-subtitle venue-map-subtitle venue-map-japan-only"><strong class="venue-map-total">{{ count($prefectures) - count($overseas) }}<span> / 47</span></strong> 都道府県<span class="venue-map-extra">@if ($overseas)<small class="venue-map-count">海外 {{ count($overseas) }}か国</small>@endif<small class="venue-map-count">{{ $totalVenues }}会場</small></span></p>
+                            {{-- 世界地図のとき：行った国の数（日本も入れる） --}}
+                            <p class="stats-subtitle venue-map-subtitle venue-map-world-only"><strong class="venue-map-total">{{ count($overseas) + ($domesticCount ? 1 : 0) }}</strong> か国<span class="venue-map-extra"><small class="venue-map-count">{{ $totalVenues }}会場</small></span></p>
                         </div>
                         <div class="venue-map-figure">
                             <div class="venue-map-canvas">
@@ -61,6 +89,26 @@
                                     </path>
                                 @endforeach
                                 </g>
+                                {{-- 世界地図（右下のボタンで日本地図と切り替える） --}}
+                                <g id="venueMapWorld" style="display: none;">
+                                @foreach ($world['paths'] as $iso => $d)
+                                    @php $wc = $worldCountries[$iso] ?? null; @endphp
+                                    <path d="{{ $d }}" data-pref="{{ $wc['code'] ?? 'world:' . $iso }}"
+                                        class="venue-map-pref{{ $wc ? ' is-visited' : '' }}"
+                                        fill="{{ $levelColors[$wc['level'] ?? 0] }}">
+                                        <title>{{ $world['names'][$iso] }} {{ $wc['count'] ?? 0 }}回</title>
+                                    </path>
+                                @endforeach
+                                {{-- 小さくて見えない国は、行っていれば点で示す --}}
+                                @foreach ($worldCountries as $iso => $wc)
+                                    @if (isset($world['small'][$iso]))
+                                        <circle cx="{{ $world['small'][$iso][0] }}" cy="{{ $world['small'][$iso][1] }}" r="4" data-pref="{{ $wc['code'] }}"
+                                            class="venue-map-pref is-visited" fill="{{ $levelColors[$wc['level']] }}">
+                                            <title>{{ $world['names'][$iso] }} {{ $wc['count'] }}回</title>
+                                        </circle>
+                                    @endif
+                                @endforeach
+                                </g>
                             </svg>
                             {{-- スマホ：地図の拡大・縮小（拡大中は指でなぞって動かせる。2本指でも拡大・縮小できる） --}}
                             <div class="venue-map-zoom">
@@ -68,12 +116,11 @@
                                 <button type="button" data-zoom="out" aria-label="縮小"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
                                 <button type="button" data-zoom="reset" aria-label="元に戻す" hidden><i class="fa-solid fa-expand"></i></button>
                             </div>
-                                {{-- 海外は地図に無いので、押したときだけ一覧に国と会場を出す --}}
-                                @if ($overseas)
-                                    <button type="button" class="venue-map-overseas" data-pref-link="overseas">
-                                        <i class="fa-solid fa-earth-americas"></i> 海外<small class="venue-map-count">{{ count($overseas) }}か国</small>
-                                    </button>
-                                @endif
+                                {{-- 右下：世界地図と日本地図の切り替え --}}
+                                <button type="button" class="venue-map-switch" id="venueMapSwitch">
+                                    <span class="venue-map-japan-only" aria-label="世界地図"><i class="fa-solid fa-earth-asia"></i></span>
+                                    <span class="venue-map-world-only">日本</span>
+                                </button>
                             </div>
                         </div>
 
@@ -103,7 +150,8 @@
                                     <span><i style="background: {{ $levelColors[$i + 1] }}"></i>{{ $min }}{{ isset($levels[$i + 1]) ? ($levels[$i + 1] - 1 > $min ? '〜' . ($levels[$i + 1] - 1) : '') : '〜' }}回</span>
                                 @endforeach
                             </div>
-                            <p class="venue-map-credit">地図：国土地理院「地球地図日本」をもとにした jpn-atlas（BSD-3-Clause, © 2018 Dan Henri）を加工して作成</p>
+                            <p class="venue-map-credit venue-map-world-only">世界地図：Natural Earth（パブリックドメイン）をもとにした world-atlas（ISC, © 2013-2019 Michael Bostock）を加工して作成</p>
+                            <p class="venue-map-credit venue-map-japan-only">地図：国土地理院「地球地図日本」をもとにした jpn-atlas（BSD-3-Clause, © 2018 Dan Henri）を加工して作成</p>
                         </div>
                     </div>
 
@@ -176,6 +224,10 @@
         .venue-map-title { font-size: 1.15rem; margin-bottom: 2px; }
         .venue-map-subtitle { font-size: 0.8rem; }
         .venue-map-layout.is-zoomed .venue-map-head { display: none; }
+        /* 世界地図は横長で見出しを重ねる海が無いので、見出しは地図の上に置く */
+        .venue-map-layout.is-world { grid-template-areas: "head" "map" "panel" "foot"; }
+        .venue-map-layout.is-world .venue-map-head { grid-area: head; }
+        .venue-map-layout.is-world.is-zoomed .venue-map-head { display: block; }
         /* 「海外 1か国　78会場」は2行目に */
         .venue-map-extra { display: block; margin-top: 2px; }
         .venue-map-extra .venue-map-count { font-size: 0.75rem; }
@@ -210,24 +262,37 @@
         .venue-map-foot .venue-map-legend, .venue-map-foot .venue-map-credit { justify-content: flex-start; text-align: left; }
         /* カードの大きさは、どの都道府県を選んでも同じ（会場5件ぐらいの高さ。多いときは中でスクロール） */
         .venue-map-panel { padding: 24px !important; margin-top: 16px !important; height: 324px; }
+        /* 世界地図は横長なので、地図の列を広くする */
+        .venue-map-layout.is-world { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+        /* 世界地図のときは、ページの横幅いっぱいまで使う */
+        .venue-map-wrapper:has(.is-world) > .container { max-width: none; }
+        .venue-map-wrapper:has(.is-world) .col-xl-10 { flex: 0 0 100%; max-width: 100%; }
+        .venue-map-layout.is-world .venue-map-svg { cursor: grab; }
     }
-    .venue-map-pref { stroke: #fff; stroke-width: 0.6; stroke-linejoin: round; }
+    /* 境目は、白い県どうしでも分かるように色を付ける（世界地図も同じ色） */
+    .venue-map-pref { stroke: #a9aedd; stroke-width: 0.6; stroke-linejoin: round; }
     .venue-map-pref { cursor: pointer; }
     .venue-map-pref.is-visited:hover { filter: brightness(0.92); }
     .venue-map-pref.is-selected { stroke: #ffb703; stroke-width: 1; }
     .venue-map-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; margin-top: 8px; font-size: 0.8rem; color: #fff; }
     .venue-map-legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 4px; vertical-align: -2px; }
-    /* 海外のボタンは、地図の左下（九州の下の海の上）に重ねる */
-    .venue-map-overseas { position: absolute; left: 0; bottom: 2%; z-index: 5; background: #fff; border: 1px solid #d5d8ef; border-radius: 999px; padding: 4px 12px; font-size: 0.8rem; color: #555; cursor: pointer; }
-    .venue-map-overseas:hover, .venue-map-overseas.is-selected { border-color: #667eea; color: #667eea; }
+    /* 世界地図と日本地図の切り替えのボタンは、地図の右下に重ねる */
+    .venue-map-switch { position: absolute; right: 0; bottom: 2%; z-index: 5; background: #fff; border: 1px solid #d5d8ef; border-radius: 999px; padding: 4px 12px; font-size: 0.8rem; color: #555; cursor: pointer; }
+    .venue-map-switch:hover { border-color: #667eea; color: #667eea; }
+    .venue-map-layout:not(.is-world) .venue-map-world-only, .venue-map-layout.is-world .venue-map-japan-only { display: none !important; }
+    /* 世界地図の国の境目は、白い国どうしでも分かるように色を付ける */
+    #venueMapWorld .venue-map-pref { stroke: #a9aedd; stroke-width: 0.6; }
+    #venueMapWorld .venue-map-pref.is-selected { stroke: #ffb703; stroke-width: 1.2; }
     .venue-map-svg { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
     .venue-map-canvas { position: relative; }
     /* 拡大のボタンは、北海道の下（東北の右の海の上）に縦に並べる */
     .venue-map-zoom { position: absolute; right: 3%; top: 38%; display: flex; flex-direction: column; gap: 8px; z-index: 5; }
     .venue-map-zoom button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.5); background: rgba(255, 255, 255, 0.2); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; }
     .venue-map-zoom button[hidden] { display: none; }
+    /* 世界地図では、拡大のボタンは左下（南大西洋の上）に横に並べる */
+    .venue-map-layout.is-world .venue-map-zoom { top: auto; right: auto; left: 0; bottom: 2%; flex-direction: row; }
     /* PC は地図が大きいので、拡大のボタンは出さない */
-    @media (min-width: 992px) { .venue-map-zoom { display: none; } }
+    @media (min-width: 992px) { .venue-map-layout:not(.is-world) .venue-map-zoom { display: none; } }
     .venue-map-count { font-size: 0.6em; margin-left: 0.5em; opacity: 0.85; }
     /* 一覧は詰めて出す（Statistics の表より行を細く） */
     .venue-map-panel .section-title { font-size: 1.3rem; margin-bottom: 12px; padding-bottom: 8px; }
@@ -242,13 +307,17 @@
     var data = @json($panelData);
     // 行っていない都道府県も押せる（「0回 0会場」）
     var prefNames = @json(\App\Models\VenuePrefecture::NAMES);
+    var worldNames = @json($world['names']);
     var title = document.getElementById('venueMapPanelTitle');
     var rows = document.getElementById('venueMapPanelRows');
 
     function show(code) {
-        var pref = data[code] || (prefNames[code] && code !== 'overseas' ? { name: prefNames[code], count: 0, venueCount: 0, venues: [] } : null);
+        var empty = function (name) { return { name: name, count: 0, venueCount: 0, venues: [] }; };
+        var pref = data[code]
+            || (prefNames[code] && code !== 'overseas' ? empty(prefNames[code]) : null)
+            || (code.indexOf('world:') === 0 && worldNames[code.slice(6)] ? empty(worldNames[code.slice(6)]) : null);
         if (!pref) return;
-        document.querySelectorAll('.venue-map-pref, .venue-map-overseas').forEach(function (el) { el.classList.toggle('is-selected', (el.dataset.pref || el.dataset.prefLink) === code); });
+        document.querySelectorAll('.venue-map-pref').forEach(function (el) { el.classList.toggle('is-selected', (el.dataset.pref || el.dataset.prefLink) === code); });
         var layout = document.querySelector('.venue-map-layout');
         var first = !layout.classList.contains('has-selection');
         var panel = document.getElementById('venueMapPanel');
@@ -281,7 +350,7 @@
         document.querySelector('#venueMapPanel .stats-table-container').scrollTop = 0;
         var hasCountry = pref.venues.some(function (v) { return v.country; });
         document.getElementById('venueMapCountryHead').style.display = hasCountry ? '' : 'none';
-        rows.innerHTML = pref.venues.length ? '' : '<tr><td colspan="3" style="color: #999; text-align: center;">まだ訪れていません</td></tr>';
+        rows.innerHTML = pref.venues.length ? '' : '<tr class="table-empty-row"><td colspan="3" style="color: #999; text-align: center;">まだ訪れていません</td></tr>';
         rows.innerHTML += pref.venues.map(function (v) {
             var country = document.createElement('td');
             country.textContent = v.country || '';
@@ -306,6 +375,74 @@
     var B = { x: base.x, y: base.y, w: base.width, h: base.height };
     var view = { s: 1, cx: B.x + B.w / 2, cy: B.y + B.h / 2 };
     var MAX = 6, STEP = 1.6;
+    // 日本地図と世界地図の切り替え。地図の範囲を入れ替えて、拡大は元に戻す
+    var boxes = { japan: B, world: (function (v) { return { x: v[0], y: v[1], w: v[2], h: v[3] }; })(@json($world['viewBox'])) };
+    var layoutEl = document.querySelector('.venue-map-layout');
+    function switchTo(mode) {
+        var isWorld = mode === 'world';
+        layoutEl.classList.toggle('is-world', isWorld);
+        document.getElementById('venueMapShapes').style.display = isWorld ? 'none' : '';
+        document.getElementById('venueMapWorld').style.display = isWorld ? '' : 'none';
+        svg.setAttribute('aria-label', isWorld ? '世界地図' : '日本地図');
+        B = boxes[mode]; MAX = isWorld ? 12 : 6;
+        view = { s: 1, cx: B.x + B.w / 2, cy: B.y + B.h / 2 };
+        apply();
+        var url = new URL(window.location.href);
+        if (isWorld) url.searchParams.set('view', 'world'); else url.searchParams.delete('view');
+        history.replaceState(null, '', url);
+    }
+    // 世界地図の中の日本のまわり（切り替えのアニメーションで、ここから広げる・ここへ寄る）
+    function japanBox() {
+        var el = document.querySelector('#venueMapWorld [data-pref="japan"], #venueMapWorld [data-pref="world:JP"]');
+        var bb = el.getBBox(), W = boxes.world, ar = W.w / W.h;
+        var h = Math.max(bb.height, bb.width / ar) * 1.3, w = h * ar;
+        return { x: bb.x + bb.width / 2 - w / 2, y: bb.y + bb.height / 2 - h / 2, w: w, h: h };
+    }
+    // 地図の範囲を from から to へ、ms ミリ秒かけてなめらかに動かす
+    function tween(from, to, ms, done) {
+        var t0 = performance.now();
+        (function step(now) {
+            var t = Math.min(1, (now - t0) / ms), e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            svg.setAttribute('viewBox', ['x', 'y', 'w', 'h'].map(function (k) { return from[k] + (to[k] - from[k]) * e; }).join(' '));
+            if (t < 1) requestAnimationFrame(step); else if (done) done();
+        })(t0);
+    }
+    // 切り替え。animate のときは、世界へは日本から広がるように、日本へは日本に寄ってから日本地図がふわっと出るようにする
+    var animating = false;
+    function setMode(mode, animate) {
+        if (!animate) { switchTo(mode); return; }
+        if (animating) return;
+        animating = true;
+        svg.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+        if (mode === 'world') {
+            svg.style.opacity = '0';
+            svg.style.transform = 'scale(0.96)';
+            setTimeout(function () {
+                switchTo('world');
+                var from = japanBox();
+                svg.setAttribute('viewBox', from.x + ' ' + from.y + ' ' + from.w + ' ' + from.h);
+                svg.style.opacity = '';
+                svg.style.transform = '';
+                tween(from, boxes.world, 900, function () { apply(); animating = false; });
+            }, 250);
+        } else {
+            var v = svg.viewBox.baseVal;
+            tween({ x: v.x, y: v.y, w: v.width, h: v.height }, japanBox(), 700, function () {
+                svg.style.opacity = '0';
+                setTimeout(function () {
+                    switchTo('japan');
+                    svg.style.transform = 'scale(0.96)';
+                    svg.getBoundingClientRect();
+                    svg.style.opacity = '';
+                    svg.style.transform = '';
+                    animating = false;
+                }, 250);
+            });
+        }
+    }
+    document.getElementById('venueMapSwitch').addEventListener('click', function () {
+        setMode(layoutEl.classList.contains('is-world') ? 'japan' : 'world', true);
+    });
     var resetBtn = document.querySelector('[data-zoom="reset"]');
 
     function apply() {
@@ -376,6 +513,27 @@
         if (e.touches.length < 2) pinch = null;
         if (e.touches.length === 0) drag = null;
     });
+    // PC：マウスのホイールで拡大・縮小、拡大中はドラッグで動かす
+    svg.addEventListener('wheel', function (e) {
+        if (!layoutEl.classList.contains('is-world')) return;
+        e.preventDefault();
+        zoomAt(e.deltaY < 0 ? 1.25 : 1 / 1.25, e.clientX, e.clientY);
+    }, { passive: false });
+    var mouse = null;
+    svg.addEventListener('mousedown', function (e) {
+        moved = false;
+        if (view.s > 1) { mouse = { x: e.clientX, y: e.clientY }; e.preventDefault(); }
+    });
+    window.addEventListener('mousemove', function (e) {
+        if (!mouse) return;
+        var scale = (B.w / view.s) / svg.getBoundingClientRect().width;
+        view.cx -= (e.clientX - mouse.x) * scale;
+        view.cy -= (e.clientY - mouse.y) * scale;
+        if (Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y) > 2) moved = true;
+        mouse = { x: e.clientX, y: e.clientY };
+        apply();
+    });
+    window.addEventListener('mouseup', function () { mouse = null; });
     // 動かしたあとのタップは、都道府県を選ばない
     svg.addEventListener('click', function (e) {
         if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; }
@@ -384,7 +542,9 @@
 
     // ランキングから来たとき（?pref=13）は、その都道府県を開いておく
     var initial = @json($selected);
-    if (initial && data[initial]) show(initial);
+    // 世界地図で見ていたとき（?view=world）や、国を選んでいたときは、世界地図で開く
+    if (@json(request('view') === 'world') || (initial && /^(country:|world:|japan$)/.test(initial))) setMode('world');
+    if (initial) show(initial);
 })();
 </script>
 @endsection
