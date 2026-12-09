@@ -157,8 +157,13 @@ class DbSongController extends Controller
         $songStats = (new \App\Support\ArtistTopics((int) $songs->artist_id))->songStats((int) $songs->id);
         $songListens = null;
         if ($songStats && $secondTab === 'yuki') {
-            $songListens = \App\Support\ArtistTopics::songListens((int) $songs->id, (new StatsController())
-                ->yukiHeard($songs->artist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get())['heard']);
+            $yukiHeardShows = (new StatsController())
+                ->yukiHeard($songs->artist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get())['heard'];
+            $songListens = \App\Support\ArtistTopics::songListens((int) $songs->id, $yukiHeardShows);
+            // Yuki's Listens は回数の順位も出す（Yuki's Setlists の曲のページと同じ）
+            if ($songListens && ($rank = \App\Support\ArtistTopics::listenRank((int) $songs->id, $yukiHeardShows))) {
+                $songListens['count_rank'] = $rank;
+            }
         } elseif ($songStats && $secondTab === 'mine') {
             $songListens = \App\Support\ArtistTopics::songListens((int) $songs->id, \App\Support\ArtistTopics::heardFromAttendances(
                 $externalUser->attendances()->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($q) => $q->ofSongArtist($songs->artist_id))->get()));

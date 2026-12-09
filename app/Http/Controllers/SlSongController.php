@@ -44,6 +44,11 @@ class SlSongController extends Controller
         $songListens = \App\Support\ArtistTopics::songListens(0, $setlists->filter(fn ($s) => $s->date)->map(fn ($s) => [
             'date' => substr((string) $s->date, 0, 10), 'title' => $s->title, 'url' => route('setlists.show', $s->id), 'song_ids' => [0],
         ])->values()->all());
+        // 聴いた回数の、アーティストの曲の中での順位（聴いたことのある曲の中で。Performances と同じ形）
+        if ($songListens) {
+            $heardCounts = SlSong::heardCounts((int) $song->artist_id);
+            $songListens['count_rank'] = ['rank' => 1 + count(array_filter($heardCounts, fn ($count) => $count > $songListens['count'])), 'of' => count($heardCounts)];
+        }
         $hasAnalyzeTab = $songStats || $songListens;
         if ($hasAnalyzeTab && $request->query('tab') === 'analyze') {
             $initialTab = 'analyze';

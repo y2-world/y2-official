@@ -433,6 +433,27 @@ class ArtistTopics
     // 曲のページの Analyze の、その人が聴いた記録（$heard はその人のそのアーティストの参加記録）。
     // count：聴いた公演の数、first / last：初めて・最後に聴いた公演、since_years：最後に聴いてから今日まで、
     // gaps：前に聴いた公演から次に聴いた公演まで1年以上あいたところ（長い順。stats の Welcome Back と同じ1年以上）。聴いていなければ null
+    // 聴いた回数の、アーティストの曲の中での順位（聴いたことのある曲の中で。今日までの公演、1公演に何回出てきても1回）。$heard は songListens と同じ
+    public static function listenRank(int $songId, array $heard): ?array
+    {
+        $today = now()->toDateString();
+        $counts = [];
+        foreach ($heard as $show) {
+            if ($show['date'] > $today) {
+                continue;
+            }
+            foreach (array_unique($show['song_ids']) as $id) {
+                $counts[$id] = ($counts[$id] ?? 0) + 1;
+            }
+        }
+        if (!isset($counts[$songId])) {
+            return null;
+        }
+        $mine = $counts[$songId];
+
+        return ['rank' => 1 + count(array_filter($counts, fn ($count) => $count > $mine)), 'of' => count($counts)];
+    }
+
     public static function songListens(int $songId, array $heard): ?array
     {
         $today = now()->toDateString();

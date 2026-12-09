@@ -253,6 +253,35 @@ class SlSong extends Model
         ->values();
     }
 
+    // アーティストの曲ごとの、聴いた公演の数（今日までのセットリストで、1公演に何回出てきても1回。文字のまま入っている曲は曲名で照合。heardOrderIds と同じ）。[曲の id => 回数]
+    public static function heardCounts(int $artistId): array
+    {
+        $songs = static::where('artist_id', $artistId)->get(['id', 'title']);
+        $idSet = $songs->pluck('id')->flip();
+        $idByTitle = $songs->pluck('id', 'title');
+        $expandFes = fn ($items) => collect($items ?? [])->flatMap(fn ($item) => ($item['type'] ?? 'song') === 'block' ? ($item['songs'] ?? []) : [$item])->all();
+
+        $counts = [];
+        foreach (SlSetlist::where('date', '<=', now()->toDateString())->get() as $setlist) {
+            $entries = array_merge((array) ($setlist->setlist ?? []), (array) ($setlist->encore ?? []), $expandFes($setlist->fes_setlist), $expandFes($setlist->fes_encore));
+            $inShow = [];
+            foreach ($entries as $entry) {
+                $song = $entry['song'] ?? null;
+                $id = is_numeric($song)
+                    ? (isset($idSet[(int) $song]) ? (int) $song : null)
+                    : ($idByTitle[trim(preg_replace('/\s*\[[^\]]+\]/u', '', (string) $song))] ?? null);
+                if ($id !== null) {
+                    $inShow[$id] = true;
+                }
+            }
+            foreach (array_keys($inShow) as $id) {
+                $counts[$id] = ($counts[$id] ?? 0) + 1;
+            }
+        }
+
+        return $counts;
+    }
+
     // アーティストの曲を「聴いた順」（はじめてセットリストに出てきた公演の日付順、同じ公演ならセットリストの順）に並べた id。
     // 曲ページの Previous / Next と番号に使う。まだ聴いていない曲（これからの公演だけ・どこにも無い）は、そのあとに id 順
     public static function heardOrderIds(int $artistId): array

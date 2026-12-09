@@ -182,6 +182,10 @@ class AttendanceController extends Controller
                 // Yuki 本人は Yuki's Setlists で数える（上の $yukiHeard）
                 if ($songStats && $yukiHeard !== null) {
                     $songListens = \App\Support\ArtistTopics::songListens((int) $song->id, $yukiHeard);
+                    // Yuki's Listens は回数の順位も出す（Yuki's Setlists の曲のページと同じ）
+                    if ($songListens && ($rank = \App\Support\ArtistTopics::listenRank((int) $song->id, $yukiHeard))) {
+                        $songListens['count_rank'] = $rank;
+                    }
                     if ($request->query('tab') === 'analyze') {
                         $secondTab = 'analyze';
                     }

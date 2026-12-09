@@ -26,12 +26,13 @@
         'Live Debut' => $tourLink($overview['first']),
         'Last Performed' => $overview['count'] > 1 ? $tourLink($overview['last']) : null,
         'Performances' => e($overview['shows']['count']) . '回 <span style="font-size: 0.8em; color: #888;">(' . e($rankText($overview['shows'])) . ')</span>',
-        'Tours / Lives' => e($overview['count']) . '本 <span style="font-size: 0.8em; color: #888;">(' . e($rankText($overview['count_rank'])) . ')</span>',
+        'Tours / Shows' => e($overview['count']) . '本 <span style="font-size: 0.8em; color: #888;">(' . e($rankText($overview['count_rank'])) . ')</span>',
         // 最後に演奏したライブ（の最終日）から今日まで。1年以上あいているときだけ
         'Not Played For' => $overview['since_years'] >= 1 ? e($years($overview['since_years'])) : null,
     ]) : [];
     $listenRows = $songListens ? array_filter([
-        'Times' => e($songListens['count']),
+        // 順位（Yuki's Listens：アーティストの曲の中で）があれば Performances と同じく添える
+        'Times' => e($songListens['count']) . '回' . (isset($songListens['count_rank']) ? ' <span style="font-size: 0.8em; color: #888;">(' . e($rankText($songListens['count_rank'])) . ')</span>' : ''),
         'First Listen' => $showLink($songListens['first']),
         'Last Listen' => $songListens['count'] > 1 ? $showLink($songListens['last']) : null,
         'Not Heard For' => $songListens['since_years'] >= 1 ? e($years($songListens['since_years'])) : null,
