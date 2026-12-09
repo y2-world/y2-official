@@ -66,7 +66,8 @@
                                 <span class="section-title-desc">最近の参加記録</span></h2>
                             <div class="live-list-cards">
                                 @foreach ($recentShows as $show)
-                                    <div class="live-list-card" @if ($loop->index >= 3) data-read-more hidden @endif>
+                                    <div class="live-list-card{{ !empty($show['cover_image_url']) ? ' has-cover' : '' }}" @if ($loop->index >= 3) data-read-more hidden @endif
+                                        @if (!empty($show['cover_image_url'])) style="--cover-image: url('{{ $show['cover_image_url'] }}');" @endif>
                                         <div class="live-list-card-top">
                                             <span class="live-list-card-date">{{ $show['date'] }}</span>
                                         </div>

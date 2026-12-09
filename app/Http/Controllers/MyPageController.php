@@ -121,6 +121,8 @@ class MyPageController extends Controller
                     'title' => $tour->title ?? '-',
                     'url' => route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'profile-' . $user->id]),
                     'venue' => $attendance->venue,
+                    // カバー写真（あれば My Setlists・Timeline と同じくカードの背景にする）
+                    'cover_image_url' => $attendance->cover_image_url,
                 ];
             });
 

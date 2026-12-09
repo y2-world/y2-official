@@ -498,7 +498,8 @@ class StatsController extends Controller
             ->orderByDesc('id')
             ->get()
             ->map(function ($setlist) use ($posted, $yuki) {
-                $attendance = $posted->get($setlist->date?->format('Y-m-d'), collect())->first();
+                $sameDay = $posted->get($setlist->date?->format('Y-m-d'), collect());
+                $attendance = $sameDay->first();
                 return [
                     'date' => $setlist->date?->format('Y.m.d') ?? '-',
                     // フェスはアーティストを出さない（初期のプロフィールと同じ）
@@ -508,6 +509,8 @@ class StatsController extends Controller
                         ? route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'profile-' . $yuki->id])
                         : route('setlists.show', $setlist->id),
                     'venue' => $setlist->venue,
+                    // 投稿のカバー写真（カードの背景。My Setlists と同じく、その投稿に無ければ同じ日のほかの投稿の写真）
+                    'cover_image_url' => $attendance?->cover_image_url ?: $sameDay->first(fn ($a) => $a->cover_image_url)?->cover_image_url,
                 ];
             });
 
