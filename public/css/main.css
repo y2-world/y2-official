@@ -6724,10 +6724,9 @@ a[rel="next"][style*="linear-gradient"]:hover {
         right: 12px;
         justify-content: flex-end;
     }
-    /* タイトルが長いと（フェスはアーティスト名の行が無いので上に寄る）右上の編集ボタンに重なるので、左右にボタンの分をあける（真ん中のまま） */
-    .hero-edit-top .database-title {
-        padding-left: 36px;
-        padding-right: 36px;
+    /* フェスはアーティスト名の行が無く、タイトルが上に寄って右上の編集ボタンに重なるので、アーティスト名の行の高さだけ空けておく（単独ライブと同じ位置になる） */
+    .hero-edit-top .database-subtitle.is-artist-empty::before {
+        content: '\00a0';
     }
 }
 /* 編集ボタンをペンのアイコンだけの丸いボタンにする（投稿ページ） */

@@ -11,7 +11,7 @@
                 ['label' => 'My Page', 'url' => route('mypage.index')],
                 ['label' => $tour->title ?? '参加記録'],
             ]])
-            <p class="database-subtitle" style="">
+            <p class="database-subtitle{{ $artist && !in_array((int) $tour->type, [2], true) ? '' : ' is-artist-empty' }}" style="">
                 {{-- type=0（ツアー）・1（単発ライブ）以外は複数アーティスト出演のフェス等のため、単独アーティスト名は表示しない --}}
                 @if ($artist && !in_array((int) $tour->type, [2], true))
                     @php
