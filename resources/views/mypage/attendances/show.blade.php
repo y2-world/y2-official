@@ -4,7 +4,7 @@
 @section('content')
     {{-- 編集ボタンの分の下の余白（has-hero-edit）は、ボタンが出る本人の記録だけ --}}
     {{-- カバー写真があれば、見出しの背景に出す（文字が読めるように暗く重ねる） --}}
-    <div class="database-hero database-hero--detail{{ $isOwner ? ' has-hero-edit' : '' }}{{ $attendance->cover_image_url ? ' has-cover-image cover-zoomable' : '' }}"
+    <div class="database-hero database-hero--detail{{ $isOwner ? ' has-hero-edit hero-edit-top' : '' }}{{ $attendance->cover_image_url ? ' has-cover-image cover-zoomable' : '' }}"
         @if ($attendance->cover_image_url) style="--cover-image: url('{{ $attendance->cover_image_url }}');" @endif>
         <div class="container">
             @include('database._breadcrumb', ['breadcrumbs' => [
@@ -46,7 +46,7 @@
             @if ($isOwner)
                 {{-- 参加日・会場の編集と削除は、編集の画面（attendances.edit）で --}}
                 <div class="hero-edit-actions">
-                    <a href="{{ route('mypage.attendances.edit', $attendance) }}" class="hero-edit-btn">編集</a>
+                    <a href="{{ route('mypage.attendances.edit', $attendance) }}" class="hero-edit-btn hero-edit-btn--icon" title="編集" aria-label="編集"><i class="fa-solid fa-pen"></i></a>
                 </div>
             @endif
             @unless ($isOwner)

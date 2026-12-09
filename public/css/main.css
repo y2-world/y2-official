@@ -6629,10 +6629,11 @@ a[rel="next"][style*="linear-gradient"]:hover {
     padding-top: 70px;
     padding-bottom: 70px;
 }
+/* スマホはカバー写真があっても、ふだんの見出しと同じ高さ（上の余白を増やさない） */
 @media (max-width: 768px) {
     .database-hero.has-cover-image {
-        padding-top: 50px;
-        padding-bottom: 50px;
+        padding-top: 25px;
+        padding-bottom: 25px;
     }
 }
 .attendance-cover-preview {
@@ -6680,3 +6681,40 @@ a[rel="next"][style*="linear-gradient"]:hover {
 }
 .cover-lightbox-close:hover { background: rgba(255, 255, 255, 0.3); }
 .attendance-cover-preview { cursor: zoom-in; }
+
+/* 投稿ページ（スマホ）：編集ボタンは右上の角に置き、見出しの上下の余白をそろえる（下に置くとボタンの分だけ下が長くなる） */
+@media (max-width: 768px) {
+    .database-hero.database-hero--detail.has-hero-edit.hero-edit-top:not(.is-hero-editing) {
+        padding-bottom: 25px;
+    }
+    .hero-edit-top .hero-edit-actions {
+        top: 10px;
+        bottom: auto;
+        left: auto;
+        right: 12px;
+        justify-content: flex-end;
+    }
+}
+/* 編集ボタンをペンのアイコンだけの丸いボタンにする（投稿ページ） */
+.hero-edit-btn.hero-edit-btn--icon {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+}
+/* スマホ：カバー写真があるときは見出しを 4:3 にし、文字は上下の真ん中に置く（文字が多くて収まらないときは高さを伸ばす） */
+@media (max-width: 768px) {
+    .database-hero.has-cover-image {
+        aspect-ratio: 4 / 3;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    .database-hero.has-cover-image > .container {
+        width: 100%;
+    }
+}
