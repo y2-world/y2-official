@@ -782,6 +782,7 @@ class AttendanceController extends Controller
 
             return Auth::guard('external')->user()->attendances()->create($attendanceData);
         });
+        $this->shareFesCover($request, $attendance);
 
         // 参加予定にセットリストを付けたときは「セットリストを追加」、新しく記録を作ったときは「参加記録を追加」
         return redirect()->route('mypage.attendances.show', $attendance)
@@ -989,11 +990,13 @@ class AttendanceController extends Controller
             ->where($kind === 'official' ? 'db_concert_id' : 'user_concert_id', $tour->id)->orderBy('id')->first();
         if ($planned) {
             $planned->update($data + ['db_concert_id' => null, 'user_concert_id' => null]);
+            $this->shareFesCover($request, $planned);
             return redirect()->route('mypage.attendances.show', $planned)
                 ->with('success', '参加予定の記録にセットリストを追加しました。');
         }
 
         $attendance = Auth::guard('external')->user()->attendances()->create($data);
+        $this->shareFesCover($request, $attendance);
 
         return redirect()->route('mypage.attendances.show', $attendance)
             ->with('success', '参加記録を追加しました。');
@@ -1057,6 +1060,7 @@ class AttendanceController extends Controller
         }
 
         $attendance = Auth::guard('external')->user()->attendances()->create($this->withCoverImage($request, $validator->validated()) + [$column => $tour->id]);
+        $this->shareFesCover($request, $attendance);
 
         return redirect()->route('mypage.attendances.show', $attendance)
             ->with('success', '参加予定を追加しました。');
@@ -1144,6 +1148,7 @@ class AttendanceController extends Controller
             'venue' => trim((string) $setlist->venue),
         ]);
         $attendance = Auth::guard('external')->user()->attendances()->create($data);
+        $this->shareFesCover($request, $attendance);
 
         return redirect()->route('mypage.attendances.show', $attendance)->with('success', '参加記録を追加しました。');
     }
@@ -1356,18 +1361,8 @@ class AttendanceController extends Controller
         // フェス名・会場は空白・全角半角・波ダッシュ（〜・～）の違いを無視して比べる（Database でアーティストごとに書き方が違うことがある）
         $sameFesAttendances = collect();
         $sameFesAddUrl = null;
-        $fesKey = fn ($text) => preg_replace('/[〜～~]/u', '~', \App\Support\ArtistLink::normalize((string) $text));
         if ($tour && $attendance->attended_date) {
-            $sameFesAttendances = ExternalUserAttendance::with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist'])
-                ->where('external_user_id', $attendance->external_user_id)
-                ->where('id', '!=', $attendance->id)
-                ->whereDate('attended_date', $attendance->attended_date)
-                ->orderBy('id')->get()
-                ->filter(fn ($other) => $other->attendedTour && $other->attendedTour->artist
-                    && $fesKey($other->attendedTour->artist->name) !== $fesKey($artist->name)
-                    && ($fesKey($other->attendedTour->title) === $fesKey($tour->title) || $fesKey($other->venue) === $fesKey($attendance->venue))
-                    && $other->attendedTour->artist)
-                ->values();
+            $sameFesAttendances = $this->sameFesAttendances($attendance);
             // Yuki 本人が見ているときは、そのフェスでまだ投稿していない出演者がいれば「+」（My Setlists の「+」と同じ、その日の公演から追加）
             if ($isOwner && $attendance->externalUser?->is_yuki) {
                 $date = $attendance->attended_date->format('Y-m-d');
@@ -1487,6 +1482,7 @@ class AttendanceController extends Controller
         unset($data['remove_cover_image']);
 
         $attendance->update($data);
+        $this->shareFesCover($request, $attendance);
 
         return redirect()->route('mypage.attendances.show', $attendance)->with('success', '参加記録を更新しました。');
     }
@@ -1498,6 +1494,43 @@ class AttendanceController extends Controller
 
     // カバー写真が選ばれていれば Cloudinary に置き（プロフィール画像と同じ。ULID でファイル名の重なりを避ける）、cover_image_url に入れる。
     // 選ばれていなければ何も変えない（今のカバー写真はそのまま）
+    // 同じ人が同じフェス（同じ日で、フェス名か会場が同じ、ほかのアーティスト）に投稿したほかの記録。
+    // ライブの種類（type）では決めない（同じフェスでも、主催のアーティストは単発ライブ（type 1）で登録していることがある）。
+    // フェス名・会場は空白・全角半角・波ダッシュ（〜・～）の違いを無視して比べる（Database でアーティストごとに書き方が違うことがある）
+    private function sameFesAttendances(ExternalUserAttendance $attendance)
+    {
+        $tour = $attendance->attendedTour;
+        if (!$tour?->artist || !$attendance->attended_date) {
+            return collect();
+        }
+        $fesKey = fn ($text) => preg_replace('/[〜～~]/u', '~', \App\Support\ArtistLink::normalize((string) $text));
+
+        return ExternalUserAttendance::with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist'])
+            ->where('external_user_id', $attendance->external_user_id)
+            ->where('id', '!=', $attendance->id)
+            ->whereDate('attended_date', $attendance->attended_date)
+            ->orderBy('id')->get()
+            ->filter(fn ($other) => $other->attendedTour && $other->attendedTour->artist
+                && $fesKey($other->attendedTour->artist->name) !== $fesKey($tour->artist->name)
+                && ($fesKey($other->attendedTour->title) === $fesKey($tour->title) || $fesKey($other->venue) === $fesKey($attendance->venue)))
+            ->values();
+    }
+
+    // フェスのカバー写真は、同じフェスの投稿（アーティストごとの記録）で共通にする。
+    // 写真を付けた・外したときは、同じフェスのほかの投稿も同じにする。写真を選ばずに投稿したときは、同じフェスのほかの投稿の写真を使う
+    private function shareFesCover(Request $request, ExternalUserAttendance $attendance): void
+    {
+        $others = $this->sameFesAttendances($attendance);
+        if ($others->isEmpty()) {
+            return;
+        }
+        if ($request->hasFile('cover_image') || $request->boolean('remove_cover_image')) {
+            ExternalUserAttendance::whereIn('id', $others->pluck('id'))->update(['cover_image_url' => $attendance->cover_image_url]);
+        } elseif (!$attendance->cover_image_url && ($cover = $others->first(fn ($other) => $other->cover_image_url)?->cover_image_url)) {
+            $attendance->update(['cover_image_url' => $cover]);
+        }
+    }
+
     private function withCoverImage(Request $request, array $data): array
     {
         if ($request->hasFile('cover_image')) {
