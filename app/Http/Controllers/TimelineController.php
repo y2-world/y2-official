@@ -36,9 +36,9 @@ class TimelineController extends Controller
         // ?show=comments：コメントだけ（プルダウンの「すべてのコメント」「自分のコメント」）
         $commentsOnly = $request->input('show') === 'comments';
 
-        // 投稿は、更新した（評価・参加日・カバー写真などを直した）ら上に来るよう、更新した順に並べる
+        // 投稿は投稿した順（あとから写真や評価を足しても上に来ない。昔の投稿に写真を足すと最近の投稿が下に行ってしまうため）
         $attendances = $commentsOnly ? collect() : $query
-            ->orderByDesc('updated_at')
+            ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(50)
             ->get();
@@ -63,8 +63,8 @@ class TimelineController extends Controller
         $attendances = $attendances->filter(fn ($attendance) => $attendance->attendedTour?->artist);
         $comments = $comments->filter(fn ($comment) => $comment->attendance->attendedTour?->artist);
 
-        // 投稿（更新した時）とコメントを新しい順に混ぜて、合わせて50件
-        $items = $attendances->map(fn ($attendance) => ['type' => 'attendance', 'model' => $attendance, 'at' => $attendance->updated_at ?? $attendance->created_at])
+        // 投稿とコメントを新しい順に混ぜて、合わせて50件
+        $items = $attendances->map(fn ($attendance) => ['type' => 'attendance', 'model' => $attendance, 'at' => $attendance->created_at])
             ->concat($comments->map(fn ($comment) => ['type' => 'comment', 'model' => $comment, 'at' => $comment->created_at]))
             ->sortByDesc(fn ($item) => $item['at']?->getTimestamp() ?? 0)
             ->take(50)
