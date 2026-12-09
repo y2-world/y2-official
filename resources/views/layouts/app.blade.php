@@ -25,8 +25,9 @@
 
     <!-- Twitter Card Meta Tags -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="{{ $ogTitle }}">
-    <meta name="twitter:description" content="{{ $ogDescription }}">
+    {{-- タイトル・説明は yieldContent でもうエスケープ済みなので、og: と同じくそのまま出す（{{ }} だと二重にエスケープされ「&#039;」が文字のまま出る） --}}
+    <meta name="twitter:title" content="{!! str_replace('&#039;', "'", $ogTitle) !!}">
+    <meta name="twitter:description" content="{!! str_replace('&#039;', "'", $ogDescription) !!}">
     <meta name="twitter:image" content="{{ $ogImage }}">
 
     <!-- Fonts -->

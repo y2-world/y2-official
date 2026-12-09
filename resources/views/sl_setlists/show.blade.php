@@ -1,7 +1,8 @@
 @extends('layouts.app')
 @section('title', 'Yuki Official - ' . $setlists->title)
 
-@section('og_title', $setlists->title)
+{{-- LINE などで送ったときのリンクの名前：アーティスト - タイトル（フェスはタイトルだけ） --}}
+@section('og_title', (!$setlists->fes && $setlists->artist ? $setlists->artist->name . ' - ' : '') . $setlists->title)
 @section('og_description', date('Y.m.d', strtotime($setlists->date)) . ' - ' . $setlists->venue)
 @section('og_type', 'article')
 {{-- LINE などで送ったときのプレビュー画像：この公演のカバー写真（無ければサイトの画像） --}}
