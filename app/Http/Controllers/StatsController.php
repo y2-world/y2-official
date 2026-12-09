@@ -509,8 +509,8 @@ class StatsController extends Controller
                         ? route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'profile-' . $yuki->id])
                         : route('setlists.show', $setlist->id),
                     'venue' => $setlist->venue,
-                    // 投稿のカバー写真（カードの背景。My Setlists と同じく、その投稿に無ければ同じ日のほかの投稿の写真）
-                    'cover_image_url' => $attendance?->cover_image_url ?: $sameDay->first(fn ($a) => $a->cover_image_url)?->cover_image_url,
+                    // その公演のカバー写真（カードの背景。Yuki's Setlists の一覧と同じ：公演に付けた写真、無ければその公演の投稿の写真）
+                    'cover_image_url' => \App\Support\YukiSetlistRows::coverFor($setlist->id),
                 ];
             });
 

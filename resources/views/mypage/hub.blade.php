@@ -11,9 +11,22 @@
                 <div class="element js-fadein">
                     <div style="text-align: center;">
                         <h1 class="stats-title" style="margin-bottom: 0;">My Page</h1>
-                        @if (Auth::guard('external')->user()->name)
-                            <p class="stats-subtitle" style="margin-top: 4px;">{{ Auth::guard('external')->user()->name }}</p>
-                        @endif
+                        {{-- 自分のアイコンと名前。押すとプロフィールへ --}}
+                        @php $me = Auth::guard('external')->user(); @endphp
+                        <a href="{{ route('mypage.users.show', $me->id) }}" class="hub-profile-link">
+                            @if ($me->avatar_url)
+                                <img src="{{ $me->avatar_url }}" alt="" class="hub-profile-avatar">
+                            @else
+                                <span class="hub-profile-avatar hub-profile-avatar--placeholder">@if ($me->initial){{ $me->initial }}@else<i class="fa-solid fa-user"></i>@endif</span>
+                            @endif
+                            <span>{{ $me->name ?: 'ゲスト' }}</span>
+                        </a>
+                        <style>
+                            .hub-profile-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 1.1rem; color: rgba(255, 255, 255, 0.9); text-decoration: none; }
+                            .hub-profile-link:hover { color: #fff; text-decoration: none; }
+                            .hub-profile-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255, 255, 255, 0.8); }
+                            .hub-profile-avatar--placeholder { display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.2); color: #fff; font-size: 0.75rem; }
+                        </style>
                     </div>
 
                     <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 32px;">
