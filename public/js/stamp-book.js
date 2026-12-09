@@ -190,7 +190,7 @@ document.addEventListener('DOMContentLoaded', function () {
             slot.classList.remove('is-filter-in');
             if (show && animate) {
                 // 件数が多いときに最後の方が出るまで待たされないよう、遅延は頭打ちにする
-                slot.style.animationDelay = Math.min(order++, 24) * 18 + 'ms';
+                slot.style.animationDelay = Math.min(order++, 24) * 40 + 'ms';
                 void slot.offsetWidth;
                 slot.classList.add('is-filter-in');
             }

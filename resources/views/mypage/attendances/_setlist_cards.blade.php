@@ -113,7 +113,7 @@
         panel.querySelectorAll('.setlist-card').forEach(function (card) {
             card.classList.remove('is-rise-in');
             // 曲が多いときに最後の方が出るまで待たされないよう、遅延は頭打ちにする（スタンプ帳と同じ）
-            card.style.animationDelay = Math.min(order++, 24) * 18 + 'ms';
+            card.style.animationDelay = Math.min(order++, 24) * 40 + 'ms';
             void card.offsetWidth;
             card.classList.add('is-rise-in');
         });
