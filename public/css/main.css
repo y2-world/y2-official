@@ -6585,6 +6585,26 @@ td.posted-cell {
     font-size: 0.75rem;
     margin-right: 2px;
 }
+/* マイページの一覧：カバー写真のある参加記録は、Timeline のカードと同じく写真を背景に敷き、文字を白に */
+.live-list-card.has-cover {
+    background: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6)), var(--cover-image) center / cover no-repeat;
+    border-color: transparent;
+}
+.live-list-card.has-cover .live-list-card-date,
+.live-list-card.has-cover .live-list-card-title,
+.live-list-card.has-cover .live-list-card-title:hover,
+.live-list-card.has-cover .live-list-card-extra a.posted-link {
+    color: #fff;
+}
+.live-list-card.has-cover .live-list-card-top,
+.live-list-card.has-cover .live-list-card-artist,
+.live-list-card.has-cover .live-list-card-venue {
+    color: rgba(255, 255, 255, 0.8);
+}
+.live-list-card.has-cover .live-list-card-artist:hover,
+.live-list-card.has-cover .live-list-card-venue:hover {
+    color: #fff;
+}
 /* Yuki's Setlists の一覧・マイページの参加記録の一覧（カード）のページ：PC はマイページの Timeline（col-lg-8）と同じくらいの幅で中央に置き、脇をあける */
 @media (min-width: 768px) {
     .live-list-page { max-width: 720px; }

@@ -66,8 +66,8 @@ class YukiSetlistRows
                 'attendedTour' => (object) ['title' => $setlist->title, 'type' => $isFes ? 2 : 0, 'artist' => $isFes ? null : $artists->get($setlist->artist_id)],
                 'url' => $attendance ? route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']) : route('setlists.show', $setlist->id),
                 'posted' => (bool) $attendance,
-                // 一覧のカードは Yuki's Setlists のセットリストのページへ（投稿へは投稿の印から）
-                'setlist_url' => route('setlists.show', $setlist->id),
+                // 投稿のカバー写真（マイページの一覧のカードの背景。フェスでその投稿に無ければ、同じ日のほかの投稿の写真）
+                'cover_image_url' => $attendance?->cover_image_url ?: $sameDay->first(fn ($a) => $a->cover_image_url)?->cover_image_url,
             ];
         });
     }

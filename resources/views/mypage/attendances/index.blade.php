@@ -27,11 +27,11 @@
         // 行・カードの data-posted（Posted で隠す行を JS が見分ける）
         $postedAttr = fn ($attendance) => $showPostedCol ? ' data-posted="' . (($attendance->posted ?? false) ? '1' : '0') . '"' : '';
         // 投稿していない公演は、本人が見ているときだけ「+」（その日の公演から参加記録を追加する画面へ）。Database にライブが無い公演は Yuki's Setlists の公演のまま投稿する
-        // フェスは1組でも投稿していれば投稿済みのアイコン（投稿へのリンク。残りの出演者は参加記録のページの「+」から）
+        // 投稿した公演は、カードを押すと投稿のページが開くので印は出さない（フェスは1組でも投稿していれば投稿済み。残りの出演者は参加記録のページの「+」から）
         $postedInner = function ($attendance) use ($isSelf, $yukiAddableDates) {
             $date = $attendance->attended_date?->format('Y-m-d');
             if ($attendance->posted ?? false) {
-                return '<a href="' . e($attendance->url) . '" class="posted-link" title="投稿済み" aria-label="投稿済み"><i class="fa-solid fa-pen-to-square"></i></a>';
+                return '';
             }
 
             return $isSelf && $date && isset($yukiAddableDates[$date])
@@ -334,14 +334,15 @@
                         @include('sl_setlists._card', [
                             'date' => $attendance->attended_date?->toDateString(),
                             'number' => $group['countDown'] ? $group['rows']->count() - $loop->index : $loop->iteration,
-                            // Yuki の一覧は、カードは Yuki's Setlists のセットリストのページへ（投稿へは投稿の印から）
-                            'title' => $tour->title ?? '-', 'url' => $attendance->setlist_url ?? $attendanceUrl($attendance),
+                            // カードは投稿のページへ。Yuki の一覧で投稿していない公演は Yuki's Setlists のセットリストのページへ
+                            'title' => $tour->title ?? '-', 'url' => $attendanceUrl($attendance),
                             'artistName' => $tour?->artist && !$isFes && !$artistId ? $tour->artist->name : null,
                             'artistUrl' => $artistRef ? route('mypage.attendances.index', $userIdParam + ['artist_id' => $artistRef]) : null,
                             'venue' => !$venue ? $attendance->venue : null,
                             'venueUrl' => $attendance->venue ? route('mypage.attendances.index', $userIdParam + ['venue' => $attendance->venue]) : null,
                             'cardAttrs' => $postedAttr($attendance),
                             'cardExtra' => $showPostedCol ? $postedInner($attendance) : '',
+                            'coverUrl' => $attendance->cover_image_url ?? null,
                         ])
                     @endforeach
                 </div>
