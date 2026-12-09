@@ -16,6 +16,12 @@
             @endif
             <h1 class="database-title" style="">{{ $song->title }}</h1>
 
+            {{-- この曲のアーティスト表記名（グループのメンバーのソロ曲など）。アーティストのボタンより上に出す。
+                 Database の曲に表記があるときは、そちらを優先する（下の曲の情報では出さない） --}}
+            @php $songCredit = filled($dbSong?->credit) ? $dbSong->credit : $song->credit; @endphp
+            @if (filled($songCredit))
+                <p class="database-subtitle" style="margin-top: 0;">{{ $songCredit }}</p>
+            @endif
             <div style="font-size: 1rem; color: rgba(255, 255, 255, 0.9); line-height: 1.8;">
                 {{-- 歌った人をボタンで並べて、それぞれのページへ（Database のフェスの参加アーティストのボタンと同じ形）。2人以上で歌った曲（ふたりのステージなど）は全員 --}}
                 @if ($song->artist)
@@ -26,14 +32,9 @@
                     </div>
                 @endif
             </div>
-            {{-- この曲のアーティスト表記名（グループのメンバーのソロ曲など）。アーティスト名の下に出す（Database の曲のページと同じ）。
-                 Database の曲に表記があるときは、そちらを優先する（下の曲の情報に出る） --}}
-            @if (filled($song->credit) && blank($dbSong?->credit))
-                <p class="database-subtitle" style="margin-top: 0;">{{ $song->credit }}</p>
-            @endif
             {{-- Database の曲に結び付いていれば、Database の曲のページと同じ曲の情報を出す --}}
             @if ($dbSong)
-                @include('db_songs._song_info', ['dbSong' => $dbSong])
+                @include('db_songs._song_info', ['dbSong' => $dbSong, 'hideCredit' => true])
             @endif
 
             {{-- 虫眼鏡アイコン（SP表示のみ、見出しブロックの右下）：押すとフォームが開き、ボタン自体は隠れる --}}

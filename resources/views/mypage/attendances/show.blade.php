@@ -3,7 +3,9 @@
 
 @section('content')
     {{-- 編集ボタンの分の下の余白（has-hero-edit）は、ボタンが出る本人の記録だけ --}}
-    <div class="database-hero database-hero--detail{{ $isOwner ? ' has-hero-edit' : '' }}">
+    {{-- カバー写真があれば、見出しの背景に出す（文字が読めるように暗く重ねる） --}}
+    <div class="database-hero database-hero--detail{{ $isOwner ? ' has-hero-edit' : '' }}{{ $attendance->cover_image_url ? ' has-cover-image cover-zoomable' : '' }}"
+        @if ($attendance->cover_image_url) style="--cover-image: url('{{ $attendance->cover_image_url }}');" @endif>
         <div class="container">
             @include('database._breadcrumb', ['breadcrumbs' => [
                 ['label' => 'My Page', 'url' => route('mypage.index')],
@@ -268,4 +270,15 @@
         initTimelineCard(document.querySelector('.timeline-card--plain'));
     });
     </script>
+
+    @if ($attendance->cover_image_url)
+        @include('mypage.attendances._cover_lightbox')
+        <script>
+        // 見出しの写真のところ（リンク・ボタン以外）を押すと、カバー写真をポップアップで出す
+        document.querySelector('.database-hero.has-cover-image').addEventListener('click', function (e) {
+            if (e.target.closest('a, button, input, select, textarea, label')) return;
+            openCoverLightbox(@json($attendance->cover_image_url));
+        });
+        </script>
+    @endif
 @endsection

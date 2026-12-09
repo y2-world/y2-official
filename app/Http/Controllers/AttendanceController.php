@@ -16,6 +16,7 @@ use App\Support\JapaneseNameSorter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
@@ -1309,8 +1310,13 @@ class AttendanceController extends Controller
                 )->ignore($attendance->id),
             ],
             'venue' => ['required', 'string', 'max:255'],
+            // カバー写真（客席から撮った写真など。プロフィール画像と同じく 5MB まで）
+            'cover_image' => ['nullable', 'image', 'max:5120'],
+            'remove_cover_image' => ['nullable', 'boolean'],
         ], [
             'attended_date.unique' => 'この公演はすでに登録されています。',
+            'cover_image.image' => 'カバー写真には画像を選んでください。',
+            'cover_image.max' => 'カバー写真は 5MB までです。',
         ]);
         // 参加日を変えて、同じ公演（同じツアーの同じ日）のほかの記録と重なるときも止める（参加予定とパターンを選んだ記録のあいだも）
         $validator->after(function ($validator) use ($request, $attendance) {
@@ -1332,6 +1338,15 @@ class AttendanceController extends Controller
         }
 
         $data = $validator->validated();
+
+        // カバー写真はプロフィール画像と同じく Cloudinary に置く（ULID でファイル名の重なりを避ける）
+        if ($request->hasFile('cover_image')) {
+            $path = $request->file('cover_image')->storeAs('attendance-covers', (string) str()->ulid(), 'cloudinary');
+            $data['cover_image_url'] = Storage::disk('cloudinary')->url($path);
+        } elseif ($request->boolean('remove_cover_image')) {
+            $data['cover_image_url'] = null;
+        }
+        unset($data['cover_image'], $data['remove_cover_image']);
 
         $attendance->update($data);
 

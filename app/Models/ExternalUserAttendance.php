@@ -16,6 +16,7 @@ class ExternalUserAttendance extends Model
         'venue',
         'selected_daily_songs',
         'rating',
+        'cover_image_url',
     ];
 
     protected $casts = [

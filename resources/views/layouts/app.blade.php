@@ -441,6 +441,17 @@ document.querySelectorAll('#navbarSupportedContent a').forEach(function (link) {
         }
     });
 });
+// Upcoming Shows / Past Shows の折りたたみ：開け閉めをページごとに覚えて、別のページから戻ったときも同じ状態にする
+document.querySelectorAll('details.live-list-accordion').forEach(function (details, i) {
+    var key = 'accordion:' + location.pathname + location.search + ':' + i;
+    try {
+        var saved = sessionStorage.getItem(key);
+        if (saved !== null) details.open = saved === '1';
+    } catch (e) {}
+    details.addEventListener('toggle', function () {
+        try { sessionStorage.setItem(key, details.open ? '1' : '0'); } catch (e) {}
+    });
+});
 </script>
 @yield('page-script')
 

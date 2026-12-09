@@ -1,6 +1,6 @@
 {{-- 曲の情報（アーティスト表記・シングル・アルバムと発売日・説明）。Database の曲のページと Yuki's Setlists の曲のページで使う。$dbSong を渡す --}}
 {{-- ほかの人との曲は、曲名の下にアーティスト表記（例：絢香 × コブクロ） --}}
-@if ($dbSong->credit)
+@if ($dbSong->credit && empty($hideCredit))
     <p class="database-subtitle" style="margin-top: 0;">{{ $dbSong->credit }}</p>
 @endif
 

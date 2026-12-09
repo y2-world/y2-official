@@ -94,6 +94,8 @@ class SlSongResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('artist.name')
                     ->label('アーティスト')
+                    // 2人以上で歌った曲は「鈴木亜美・後藤真希」のように歌った人を並べる（並べ替え・検索は最初の人の名前で）
+                    ->formatStateUsing(fn ($state, SlSong $record) => $record->performer_name ?? $state)
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\IconColumn::make('db_song_id')
