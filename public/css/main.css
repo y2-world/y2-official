@@ -6737,3 +6737,40 @@ a[rel="next"][style*="linear-gradient"]:hover {
     cursor: pointer;
 }
 .attendance-cover-remove:hover { background: rgba(0, 0, 0, 0.75); }
+
+/* 参加記録を追加のパターンを選ぶ画面：パターンは1つずつカードなので、セトリはカードの幅いっぱいに使う（350px で曲名を折り返さない） */
+.setlist-pick-body .setlist-row,
+.setlist-pick-body .setlist-group-wrap,
+.setlist-pick-body .setlist-group-columns {
+    width: 100%;
+}
+.setlist-pick-body .setlist-group-wrap,
+.setlist-pick-body .setlist-pattern-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.setlist-pick-body .setlist-pattern-wrap {
+    width: auto;
+    max-width: none;
+}
+
+/* 表が空のとき（行に table-empty-row）：見出しの行と表の枠・影・背景を消し、「まだ〜ありません」の一文だけを出す */
+table:has(tr.table-empty-row) > thead {
+    display: none;
+}
+table:has(tr.table-empty-row) {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+}
+tr.table-empty-row,
+tr.table-empty-row:hover {
+    background: transparent !important;
+}
+tr.table-empty-row > td {
+    border: none !important;
+    background: transparent !important;
+    color: #999 !important;
+    text-align: center !important;
+    padding: 12px 0 !important;
+}

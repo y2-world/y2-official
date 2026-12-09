@@ -148,7 +148,7 @@
                                         </td>
                                     </tr>
                                     @empty
-                                    <tr>
+                                    <tr class="table-empty-row">
                                         <td colspan="3">まだ参加したライブが記録されていません。</td>
                                     </tr>
                                     @endforelse
@@ -199,7 +199,7 @@
                                         </td>
                                     </tr>
                                     @empty
-                                    <tr>
+                                    <tr class="table-empty-row">
                                         <td colspan="2">データがありません。</td>
                                     </tr>
                                     @endforelse
@@ -248,7 +248,7 @@
                                         </td>
                                     </tr>
                                     @empty
-                                    <tr>
+                                    <tr class="table-empty-row">
                                         <td colspan="3">データがありません。</td>
                                     </tr>
                                     @endforelse
@@ -308,7 +308,7 @@ document.getElementById('uniqueTourCheckboxMypageArtist')?.addEventListener('cha
     tbody.innerHTML = '';
 
     if (data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="3">まだ参加したライブが記録されていません。</td></tr>';
+        tbody.innerHTML = '<tr class="table-empty-row"><td colspan="3">まだ参加したライブが記録されていません。</td></tr>';
         return;
     }
 

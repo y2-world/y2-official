@@ -169,7 +169,7 @@
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
+                                        <tr class="table-empty-row">
                                             <td colspan="4">まだ参加したライブが記録されていません。</td>
                                         </tr>
                                     @endforelse
@@ -232,7 +232,7 @@
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
+                                        <tr class="table-empty-row">
                                             <td colspan="3">まだ参加したライブが記録されていません。</td>
                                         </tr>
                                     @endforelse
@@ -275,7 +275,7 @@
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
+                                        <tr class="table-empty-row">
                                             <td colspan="2">まだ参加したライブが記録されていません。</td>
                                         </tr>
                                     @endforelse
@@ -335,7 +335,7 @@
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr>
+                                        <tr class="table-empty-row">
                                             <td colspan="3">まだ参加したライブが記録されていません。</td>
                                         </tr>
                                     @endforelse
@@ -364,9 +364,9 @@
                                 }
                             </style>
                             @if ($stampBookArtists->isEmpty())
-                                <p style="margin: 0;">まだ参加したライブが記録されていません。</p>
+                                <table class="stats-table"><tbody><tr class="table-empty-row"><td>まだ参加したライブが記録されていません。</td></tr></tbody></table>
                             @endif
-                            <div class="stamp-book-link-wrapper" style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-start;">
+                            <div class="stamp-book-link-wrapper" style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
                                 @foreach ($stampBookArtists as $artistStat)
                                     <a href="{{ $stampsUrl($artistStat['id']) }}" class="stamp-book-link">
                                         <i class="fas fa-stamp"></i> {{ $artistStat['name'] }}
@@ -432,7 +432,7 @@
                                             </td>
                                         </tr>
                                         @empty
-                                        <tr>
+                                        <tr class="table-empty-row">
                                             <td colspan="4">まだ参加したライブが記録されていません。</td>
                                         </tr>
                                         @endforelse
@@ -534,7 +534,7 @@ document.getElementById('mypageUniqueTourCheckbox')?.addEventListener('change', 
     tbody.innerHTML = '';
 
     if (data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4">まだ参加したライブが記録されていません。</td></tr>';
+        tbody.innerHTML = '<tr class="table-empty-row"><td colspan="4">まだ参加したライブが記録されていません。</td></tr>';
         return;
     }
 

@@ -64,7 +64,7 @@
                         <td><a href="{{ route('mypage.user_concerts.show', array_filter(['id' => $tour->id, 'from' => $type ? 'type-' . $type : null])) }}">{{ $tour->title }}</a></td>
                     </tr>
                 @empty
-                    <tr>
+                    <tr class="table-empty-row">
                         <td colspan="3" class="text-center">ライブ情報がありません</td>
                     </tr>
                 @endforelse

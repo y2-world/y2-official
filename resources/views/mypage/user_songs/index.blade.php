@@ -43,7 +43,7 @@
                         @endif
                     </tr>
                 @empty
-                    <tr>
+                    <tr class="table-empty-row">
                         <td colspan="4" class="text-center">曲がありません</td>
                     </tr>
                 @endforelse

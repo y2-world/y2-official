@@ -22,7 +22,7 @@
                                 }
                             }
                         </style>
-                        <div class="stamp-book-link-wrapper" style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-start; margin-top: 24px;">
+                        <div class="stamp-book-link-wrapper" style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 24px;">
                             @foreach ($stampBookArtists as $artist)
                                 <a href="{{ route('mypage.stats.stamps', $artist['ref']) }}" class="stamp-book-link">
                                     <i class="fas fa-stamp"></i> {{ $artist['name'] }}

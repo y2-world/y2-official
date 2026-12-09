@@ -39,7 +39,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr>
+                    <tr class="table-empty-row">
                         <td colspan="3">まだ参加したライブが記録されていません。</td>
                     </tr>
                 @endforelse

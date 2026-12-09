@@ -489,41 +489,46 @@
         @if ($song)
             {{-- 前後リンクも#と同じくタブに応じて意味が変わる（Live Performances: sort_order順、
                  My Live Attendances: 初めて聴いた順）。両パターンを用意しJSで出し分ける。 --}}
-            <div class="song-nav-performances" style="display: {{ $secondTab === 'mine' ? 'none' : 'flex' }}; justify-content: space-between; margin-top: 40px; padding-bottom: 40px;">
-                @if ($previousSongPerformances)
-                    <a href="{{ route('mypage.attendances.index', $userIdParam + ['song_id' => $songKind . '-' . $previousSongPerformances->id, 'tab' => $secondTab === 'analyze' ? 'analyze' : 'performances']) }}" rel="prev"
-                       style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
-                        <i class="fa-solid fa-arrow-left" style="margin-right: 8px;"></i>
-                        Previous
-                    </a>
-                @else
-                    <div></div>
-                @endif
-                @if ($nextSongPerformances)
-                    <a href="{{ route('mypage.attendances.index', $userIdParam + ['song_id' => $songKind . '-' . $nextSongPerformances->id, 'tab' => $secondTab === 'analyze' ? 'analyze' : 'performances']) }}" rel="next"
-                       style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
-                        Next
-                        <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
-                    </a>
-                @endif
+            {{-- Previous / Next は、曲の表と同じ幅の列に置く（Database の曲のページと同じ。画面の端まで広げない） --}}
+            <div class="row justify-content-center">
+            <div class="col-xl-9">
+                    <div class="song-nav-performances" style="display: {{ $secondTab === 'mine' ? 'none' : 'flex' }}; justify-content: space-between; margin-top: 40px; padding-bottom: 40px;">
+                        @if ($previousSongPerformances)
+                            <a href="{{ route('mypage.attendances.index', $userIdParam + ['song_id' => $songKind . '-' . $previousSongPerformances->id, 'tab' => $secondTab === 'analyze' ? 'analyze' : 'performances']) }}" rel="prev"
+                               style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
+                                <i class="fa-solid fa-arrow-left" style="margin-right: 8px;"></i>
+                                Previous
+                            </a>
+                        @else
+                            <div></div>
+                        @endif
+                        @if ($nextSongPerformances)
+                            <a href="{{ route('mypage.attendances.index', $userIdParam + ['song_id' => $songKind . '-' . $nextSongPerformances->id, 'tab' => $secondTab === 'analyze' ? 'analyze' : 'performances']) }}" rel="next"
+                               style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
+                                Next
+                                <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
+                            </a>
+                        @endif
+                    </div>
+                    <div class="song-nav-mine" style="display: {{ $secondTab === 'mine' ? 'flex' : 'none' }}; justify-content: space-between; margin-top: 40px; padding-bottom: 40px;">
+                        @if ($previousSongMine)
+                            <a href="{{ route('mypage.attendances.index', $userIdParam + ['song_id' => $songKind . '-' . $previousSongMine->id, 'tab' => 'mine']) }}" rel="prev"
+                               style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
+                                <i class="fa-solid fa-arrow-left" style="margin-right: 8px;"></i>
+                                Previous
+                            </a>
+                        @else
+                            <div></div>
+                        @endif
+                        @if ($nextSongMine)
+                            <a href="{{ route('mypage.attendances.index', $userIdParam + ['song_id' => $songKind . '-' . $nextSongMine->id, 'tab' => 'mine']) }}" rel="next"
+                               style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
+                                Next
+                                <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
+                            </a>
+                        @endif
+                    </div>
             </div>
-            <div class="song-nav-mine" style="display: {{ $secondTab === 'mine' ? 'flex' : 'none' }}; justify-content: space-between; margin-top: 40px; padding-bottom: 40px;">
-                @if ($previousSongMine)
-                    <a href="{{ route('mypage.attendances.index', $userIdParam + ['song_id' => $songKind . '-' . $previousSongMine->id, 'tab' => 'mine']) }}" rel="prev"
-                       style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
-                        <i class="fa-solid fa-arrow-left" style="margin-right: 8px;"></i>
-                        Previous
-                    </a>
-                @else
-                    <div></div>
-                @endif
-                @if ($nextSongMine)
-                    <a href="{{ route('mypage.attendances.index', $userIdParam + ['song_id' => $songKind . '-' . $nextSongMine->id, 'tab' => 'mine']) }}" rel="next"
-                       style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
-                        Next
-                        <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
-                    </a>
-                @endif
             </div>
         @endif
     </div>

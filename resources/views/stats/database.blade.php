@@ -256,7 +256,7 @@
                                         </td>
                                     </tr>
                                     @empty
-                                    <tr><td colspan="3">データがありません。</td></tr>
+                                    <tr class="table-empty-row"><td colspan="3">データがありません。</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>
@@ -319,7 +319,7 @@
                                         </td>
                                     </tr>
                                     @empty
-                                    <tr><td colspan="3">データがありません。</td></tr>
+                                    <tr class="table-empty-row"><td colspan="3">データがありません。</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>
@@ -374,7 +374,7 @@
                                         </td>
                                     </tr>
                                     @empty
-                                    <tr><td colspan="3">データがありません。</td></tr>
+                                    <tr class="table-empty-row"><td colspan="3">データがありません。</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>
@@ -587,7 +587,7 @@ function renderRanking(tableId, data, collapse) {
     tbody.innerHTML = '';
     // 空のときは、最初に出す表と同じくメッセージの行
     if (!data.length) {
-        tbody.innerHTML = '<tr><td colspan="3">データがありません。</td></tr>';
+        tbody.innerHTML = '<tr class="table-empty-row"><td colspan="3">データがありません。</td></tr>';
         return;
     }
     data.forEach((song, index) => {

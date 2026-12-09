@@ -45,7 +45,7 @@
                         <td class="pc">{{ date('Y.m.d', strtotime($venue->last)) }}</td>
                     </tr>
                 @empty
-                    <tr>
+                    <tr class="table-empty-row">
                         <td colspan="4" class="text-center">会場の情報がありません</td>
                     </tr>
                 @endforelse
