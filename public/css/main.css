@@ -5881,6 +5881,15 @@ a.setlist-card:hover {
 .hero-edit-actions .hero-edit-btn {
     position: static;
 }
+/* ボタンは見出しの文字より前に出す（Yuki's Setlists の公演ページはボタンが見出しの文字より先にあり、スマホで文字の欄の下に隠れて押せなかった）。
+   スマホではボタンの並びが横いっぱいなので、並びそのものはクリックを通し、ボタンだけ押せるようにする */
+.hero-edit-actions {
+    z-index: 2;
+    pointer-events: none;
+}
+.hero-edit-actions > * {
+    pointer-events: auto;
+}
 /* その場で編集している間は、いちばん下の行（×）の下の余白を詰め、ボタンもその行にそろえる */
 .database-hero.has-hero-edit.is-hero-editing {
     padding-bottom: 10px;
