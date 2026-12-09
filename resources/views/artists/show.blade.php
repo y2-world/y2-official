@@ -80,7 +80,7 @@
                 @foreach ($setlists as $setlist)
                     @include('sl_setlists._card', [
                         'date' => $setlist->date, 'number' => $setlists->total() - ($setlists->currentPage() - 1) * $setlists->perPage() - $loop->index,
-                        'title' => $setlist->title, 'url' => route('setlists.show', $setlist->id) . '?from=artist',
+                        'title' => $setlist->title, 'url' => route('setlists.show', $setlist->id) . '?from=artist-' . $artist->id,
                         'venue' => $setlist->venue,
                     ])
                 @endforeach

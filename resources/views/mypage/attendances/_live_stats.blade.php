@@ -37,11 +37,11 @@
 
 @php
     // First Listens：stats の Recent First Listens と同じく「新曲を除く」（最初は除いた状態）。新曲以外（リリースから時間がたってから初めて聴けた曲）は太字。
-    // 新曲を除くと0曲になる・除いても変わらないときは、チェックを出さずに全部を出す
+    // 新曲があればチェックを出す（最初は除いた状態）。除くと0曲のときは「初めて生で聴いた曲はありません。」
     $firstAll = $liveStats['firstHeard'];
     $firstExclude = array_values(array_filter($firstAll, fn ($row) => empty($row['new'])));
-    $firstShowToggle = count($firstExclude) && count($firstExclude) !== count($firstAll);
-    $firstDefault = count($firstExclude) ? 'exclude' : 'all';
+    $firstShowToggle = count($firstExclude) !== count($firstAll);
+    $firstDefault = 'exclude';
     $topicSongLinkMarked = fn ($row) => empty($row['new']) ? '<span style="font-weight: 700;">' . $topicSongLink($row) . '</span>' : $topicSongLink($row);
 @endphp
 @if (count($firstAll))
@@ -59,8 +59,12 @@
         @endif
     </div>
     <div class="stats-table-container">
+        @if (!count($firstExclude))
+        {{-- ほかの空の表と同じ出し方（table-empty-row：見出し・枠を消して一文だけ） --}}
+        <table class="stats-table" data-show-when="exclude"><tbody><tr class="table-empty-row"><td style="padding-top: 0 !important;">初めて生で聴いた曲はありません。</td></tr></tbody></table>
+        @endif
         {{-- 曲名の1列だけなので、スマホも PC と同じ表（スマホ用の段の表は2段の見出しの前提で、1段だと見出しが細くなる） --}}
-        <table class="stats-table">
+        <table class="stats-table" @if (!count($firstExclude)) data-show-when="all" style="display: none;" @endif>
             <thead><tr><th>Song Title</th></tr></thead>
             @foreach (['exclude' => $firstExclude, 'all' => $firstAll] as $kind => $rows)
             <tbody data-recent-kind="{{ $kind }}" @if ($kind !== $firstDefault) style="display: none;" data-kind-hidden="1" @endif>
@@ -99,6 +103,8 @@ document.addEventListener('change', function (e) {
         on ? t.removeAttribute('data-kind-hidden') : t.setAttribute('data-kind-hidden', '1');
         t.style.display = on && (expanded || !t.dataset.more) ? '' : 'none';
     });
+    // 新曲を除くと0曲のとき：除いている間は表の代わりに一文を出す
+    section.querySelectorAll('[data-show-when]').forEach(function (el) { el.style.display = el.dataset.showWhen === shown ? '' : 'none'; });
     // 切り替えた一覧が最初に出す曲数以下なら、Show More を隠す
     var more = section.querySelector('.live-first-more');
     if (more) {

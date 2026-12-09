@@ -145,9 +145,17 @@ class SlSetlistController extends Controller
         } elseif (preg_match('/^song-(\d+)$/', (string) $from, $m) && ($fromSong = \App\Models\DbSong::find($m[1]))) {
             $songSetlistIds = $fromSong->performedSlSetlists()->pluck('id')->all();
         }
-        $scopeQuery = function ($query) use ($from, $setlists, $songSetlistIds) {
+        // アーティストのページから来た場合（from=artist-{アーティストID}）は、そのページの一覧と同じく、フェスの出演も含めて前後に移動する
+        $fromArtistId = preg_match('/^artist-(\d+)$/', (string) $from, $m) ? $m[1] : null;
+        $scopeQuery = function ($query) use ($from, $setlists, $songSetlistIds, $fromArtistId) {
             if ($songSetlistIds !== null) {
                 $query->whereIn('id', $songSetlistIds);
+            } elseif ($fromArtistId !== null) {
+                $query->where(function ($q) use ($fromArtistId) {
+                    $q->where('artist_id', $fromArtistId)
+                        ->orWhereRaw(\App\Support\Performers::containsSql('fes_setlist'), [$fromArtistId, $fromArtistId])
+                        ->orWhereRaw(\App\Support\Performers::containsSql('fes_encore'), [$fromArtistId, $fromArtistId]);
+                });
             } elseif ($from === 'year') {
                 $query->where('year', $setlists->year);
             } elseif ($from === 'artist' && $setlists->artist_id) {
