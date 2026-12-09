@@ -470,7 +470,9 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
 <script>
 // 見出しのタイトル（.database-title）を、日本語も単語の切れ目で折り返す。
 // CSS（word-break: keep-all）だけだと、空白なしで続く日本語が1行に入らないときに単語の途中で切れるので、
-// ブラウザの単語の区切り（Intl.Segmenter）で単語と単語の間にだけ改行してよい印（<wbr>）を入れる。記号の前後には入れない（「!」「」」だけが次の行に行かないように）
+// ブラウザの単語の区切り（Intl.Segmenter）で単語と単語の間にだけ改行してよい印（<wbr>）を入れる。
+// 単語の前に付いた記号（「～」「-」「→」「'」「「」など）は単語とつなげ（WORD JOINER）、改行するときは記号の前で改行する。
+// 閉じる記号（「!」「」」「”」など）と、間をつなぐ記号（「☆」「・」など）は今までどおり（閉じる記号だけが次の行に行かないように）
 (function () {
     if (!window.Intl || !Intl.Segmenter) return;
     var segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
@@ -482,9 +484,18 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
             var segments = Array.from(segmenter.segment(node.nodeValue));
             if (segments.length < 2) return;
             var fragment = document.createDocumentFragment();
+            var closing = /^[)）\]］}｝」』】〕〉》”’!！?？、。，,.．:：;；…‥]+$/;
+            var joining = /^[☆★・♪♥]+$/;
+            var quotes = {};
             segments.forEach(function (segment, i) {
-                if (i > 0 && segment.isWordLike && segments[i - 1].isWordLike) fragment.appendChild(document.createElement('wbr'));
-                fragment.appendChild(document.createTextNode(segment.segment));
+                var prev = segments[i - 1], next = segments[i + 1];
+                // まっすぐな引用符（" '）は、同じ引用符がそれまでに偶数個なら開き（単語の前）、奇数個なら閉じ
+                var straight = /^["']$/.test(segment.segment);
+                var isClosing = straight ? (quotes[segment.segment] || 0) % 2 === 1 : closing.test(segment.segment);
+                if (straight) quotes[segment.segment] = (quotes[segment.segment] || 0) + 1;
+                var leading = !segment.isWordLike && !/\s/.test(segment.segment) && !isClosing && !joining.test(segment.segment) && next && next.isWordLike;
+                if (prev && prev.isWordLike && (segment.isWordLike || leading)) fragment.appendChild(document.createElement('wbr'));
+                fragment.appendChild(document.createTextNode(segment.segment + (leading ? '\u2060' : '')));
             });
             node.parentNode.replaceChild(fragment, node);
         });
