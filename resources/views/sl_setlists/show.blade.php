@@ -550,6 +550,8 @@
         <script>
         (function () {
             var dialog = document.getElementById('coverDialog');
+            // 写真のポップアップはカバー写真の欄（_cover_field）に入っているので、窓が閉じていても出せるようにページ直下へ移す
+            document.body.appendChild(document.getElementById('coverLightbox'));
             document.getElementById('coverDialogOpen').addEventListener('click', function () { dialog.hidden = false; });
             // キャンセル・外側を押したら閉じる（選んだ写真・× は元に戻す）
             var original = @json($heroCover);
