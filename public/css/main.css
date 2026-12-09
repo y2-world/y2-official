@@ -6602,8 +6602,12 @@ td.posted-cell {
 .live-list-card.has-cover .live-list-card-date,
 .live-list-card.has-cover .live-list-card-title,
 .live-list-card.has-cover .live-list-card-title:hover,
-.live-list-card.has-cover .live-list-card-extra a.posted-link {
+.live-list-card.has-cover .live-list-card-extra a.posted-link,
+.live-list-card.has-cover .live-list-card-extra a.posted-add {
     color: #fff;
+}
+.live-list-card.has-cover .live-list-card-extra a.posted-add {
+    border-color: #fff;
 }
 .live-list-card.has-cover .live-list-card-top,
 .live-list-card.has-cover .live-list-card-artist,
