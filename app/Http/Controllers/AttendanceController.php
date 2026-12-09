@@ -358,9 +358,12 @@ class AttendanceController extends Controller
             $artistNames = Artist::pluck('name', 'id');
             foreach (\App\Models\SlSetlist::whereDate('date', $filterDate)->where('fes', '!=', 0)->orderBy('id')->get() as $setlist) {
                 foreach (array_merge((array) $setlist->fes_setlist, (array) $setlist->fes_encore) as $block) {
-                    $name = is_numeric($block['artist'] ?? null) ? ($artistNames[(int) $block['artist']] ?? null) : null;
-                    if ($name !== null && !isset($stageOrder[\App\Support\ArtistLink::normalize($name)])) {
-                        $stageOrder[\App\Support\ArtistLink::normalize($name)] = count($stageOrder);
+                    // 2人以上で歌ったステージは、歌った人それぞれ
+                    foreach (\App\Support\Performers::ids($block) as $performerId) {
+                        $name = $artistNames[$performerId] ?? null;
+                        if ($name !== null && !isset($stageOrder[\App\Support\ArtistLink::normalize($name)])) {
+                            $stageOrder[\App\Support\ArtistLink::normalize($name)] = count($stageOrder);
+                        }
                     }
                 }
             }

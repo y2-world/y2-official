@@ -387,6 +387,15 @@ class SlSetlistResource extends Resource
         return implode("\n\n", array_map(fn ($lines) => implode("\n", array_filter($lines, fn ($l) => $l !== '')), $blocks));
     }
 
+    // フェスのまとまりの「アーティスト」（複数選択）の値：歌った人（artist）と、一緒に歌った人（co_artists）を並べる。id は数、まだ登録していない名前（new:…）はそのまま
+    public static function performerState($artist, $coArtists): array
+    {
+        return collect(array_merge([$artist], (array) $coArtists))
+            ->filter(fn ($value) => $value !== null && $value !== '')
+            ->map(fn ($value) => is_numeric($value) ? (int) $value : $value)
+            ->unique()->values()->all();
+    }
+
     // フェスの登録済みの曲を、一括入力の書き方にする（「# アーティスト名」のあとに曲。アーティストの間は空行1行、本編とアンコールの間は空行2行）
     public static function bulkFesTextFromBlocks(array $setlist, array $encore): string
     {
@@ -687,6 +696,8 @@ class SlSetlistResource extends Resource
                         $block['artist'] = (string) (\App\Models\Artist::query()->whereRaw('LOWER(TRIM(name)) = LOWER(?)', [$name])->value('id')
                             ?? \App\Models\Artist::create(['name' => $name])->id);
                         $data[$field][$blockIndex]['artist'] = $block['artist'];
+                        // 「アーティスト」の欄（artists）の新しい名前も、作ったアーティストの id に
+                        $data[$field][$blockIndex]['artists'] = array_map(fn ($value) => static::newArtistName($value) === $name ? (int) $block['artist'] : $value, (array) ($data[$field][$blockIndex]['artists'] ?? []));
                     }
                     foreach ((array) ($block['songs'] ?? []) as $songIndex => $item) {
                         if (!isset($added[$item['_uuid'] ?? ''])) continue;
@@ -729,6 +740,15 @@ class SlSetlistResource extends Resource
     public static function blockArtistName($value): ?string
     {
         return static::newArtistName($value) ?? (is_numeric($value) ? \App\Models\Artist::find((int) $value)?->name : null);
+    }
+
+    // まとまりの見出しの名前。2人以上で歌ったところは「鈴木亜美・後藤真希」のように歌った人を並べる（「アーティスト」の欄 artists、無ければ artist と co_artists）
+    public static function blockPerformerName(array $state): ?string
+    {
+        $values = array_key_exists('artists', $state) ? (array) $state['artists'] : static::performerState($state['artist'] ?? null, $state['co_artists'] ?? null);
+        $name = collect($values)->map(fn ($value) => static::blockArtistName($value))->filter()->implode('・');
+
+        return $name !== '' ? $name : static::blockArtistName($state['artist'] ?? null);
     }
 
     // 反映したら新しく登録することになるアーティスト（フェスの一括入力）
@@ -976,6 +996,10 @@ class SlSetlistResource extends Resource
             }
 
             $block['type'] = 'block';
+            // 「アーティスト」の欄（artists）も合わせる。1人目が同じなら、一緒に歌った人はそのまま
+            $block['artists'] = (string) ($block['artist'] ?? '') === (string) $parsed['artist'] && !empty($block['artists'])
+                ? $block['artists']
+                : static::performerState($parsed['artist'], null);
             $block['artist'] = $parsed['artist'];
             $block['songs'] = $songs;
             if (in_array($index, $blockStarts, true)) {
@@ -1416,15 +1440,22 @@ class SlSetlistResource extends Resource
                                     ->columnSpanFull(),
 
                                 // artist は song/block 共通キー
-                                Forms\Components\Select::make('artist')
+                                // 歌った人（1人目）。画面では下の「アーティスト」（artists）で選び、その1人目をここに入れる。
+                                // 2人以上で歌ったところ（ふたりのステージなど）の2人目からは、保存するときに co_artists に入る（SlSetlist・App\Support\Performers）
+                                Forms\Components\Hidden::make('artist'),
+                                Forms\Components\Select::make('artists')
                                     ->label('アーティスト')
+                                    ->multiple()
                                     ->options(fn($state) => \App\Models\Artist::orderBy('id')->pluck('name', 'id')->all()
                                         // 一括入力で入れた、まだ登録されていないアーティスト（登録するときに作る）
-                                        + (static::newArtistName($state) !== null ? [$state => static::newArtistName($state) . '（新規）'] : []))
+                                        + collect((array) $state)->filter(fn ($value) => static::newArtistName($value) !== null)
+                                            ->mapWithKeys(fn ($value) => [$value => static::newArtistName($value) . '（新規）'])->all())
                                     ->searchable()
                                     ->native(false)
-                                    ->nullable()
-                                    ->afterStateHydrated(fn(Forms\Components\Select $component, $state) => $component->state(is_numeric($state) ? (int)$state : $state))
+                                    // 開いたときは artist と co_artists から
+                                    ->afterStateHydrated(fn(Forms\Components\Select $component, Forms\Get $get) => $component->state(static::performerState($get('artist'), $get('co_artists'))))
+                                    ->live()
+                                    ->afterStateUpdated(fn($state, Forms\Set $set) => $set('artist', ($first = collect((array) $state)->first()) !== null ? (string) $first : null))
                                     ->createOptionForm([
                                         Forms\Components\TextInput::make('name')
                                             ->label('アーティスト名')
@@ -1602,7 +1633,7 @@ class SlSetlistResource extends Resource
                             ->itemLabel(function (array $state, $component): ?string {
                                 $type = $state['type'] ?? 'song';
                                 if ($type === 'block') {
-                                    $artistName = static::blockArtistName($state['artist'] ?? null) ?? 'ブロック';
+                                    $artistName = static::blockPerformerName($state) ?? 'ブロック';
                                     return $artistName;
                                 }
                                 $items = $component->getState();
@@ -1637,15 +1668,22 @@ class SlSetlistResource extends Resource
                                     ->live()
                                     ->required()
                                     ->columnSpanFull(),
-                                Forms\Components\Select::make('artist')
+                                // 歌った人（1人目）。画面では下の「アーティスト」（artists）で選び、その1人目をここに入れる。
+                                // 2人以上で歌ったところ（ふたりのステージなど）の2人目からは、保存するときに co_artists に入る（SlSetlist・App\Support\Performers）
+                                Forms\Components\Hidden::make('artist'),
+                                Forms\Components\Select::make('artists')
                                     ->label('アーティスト')
+                                    ->multiple()
                                     ->options(fn($state) => \App\Models\Artist::orderBy('id')->pluck('name', 'id')->all()
                                         // 一括入力で入れた、まだ登録されていないアーティスト（登録するときに作る）
-                                        + (static::newArtistName($state) !== null ? [$state => static::newArtistName($state) . '（新規）'] : []))
+                                        + collect((array) $state)->filter(fn ($value) => static::newArtistName($value) !== null)
+                                            ->mapWithKeys(fn ($value) => [$value => static::newArtistName($value) . '（新規）'])->all())
                                     ->searchable()
                                     ->native(false)
-                                    ->nullable()
-                                    ->afterStateHydrated(fn(Forms\Components\Select $component, $state) => $component->state(is_numeric($state) ? (int)$state : $state))
+                                    // 開いたときは artist と co_artists から
+                                    ->afterStateHydrated(fn(Forms\Components\Select $component, Forms\Get $get) => $component->state(static::performerState($get('artist'), $get('co_artists'))))
+                                    ->live()
+                                    ->afterStateUpdated(fn($state, Forms\Set $set) => $set('artist', ($first = collect((array) $state)->first()) !== null ? (string) $first : null))
                                     ->createOptionForm([
                                         Forms\Components\TextInput::make('name')
                                             ->label('アーティスト名')
@@ -1821,7 +1859,7 @@ class SlSetlistResource extends Resource
                             ->itemLabel(function (array $state, $component): ?string {
                                 $type = $state['type'] ?? 'song';
                                 if ($type === 'block') {
-                                    $artistName = static::blockArtistName($state['artist'] ?? null);
+                                    $artistName = static::blockPerformerName($state);
                                     $items = array_values((array) $component->getState());
                                     $encoreCount = 1;
                                     foreach (array_slice($items, 1) as $item) {

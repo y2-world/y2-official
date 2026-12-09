@@ -26,7 +26,8 @@ class SongSearch extends Component
 
         // アーティストIDが指定されている場合はフィルタリング（アーティスト名は表示しない）
         if ($this->artistId) {
-            $query->where('sl_songs.artist_id', $this->artistId);
+            // 2人以上で歌った曲（一緒に歌った人に入っている曲）も
+            $query->sungBy($this->artistId);
 
             // アーティスト表記（グループのメンバーのソロ曲など）がある曲だけ、その表記を出す（Database の曲の検索と同じ）
             $songs = $query->get([
@@ -66,7 +67,8 @@ class SongSearch extends Component
 
         // アーティストIDが指定されている場合はフィルタリング（アーティスト名は表示しない）
         if ($this->artistId) {
-            $query->where('sl_songs.artist_id', $this->artistId);
+            // 2人以上で歌った曲（一緒に歌った人に入っている曲）も
+            $query->sungBy($this->artistId);
 
             // アーティスト表記（グループのメンバーのソロ曲など）がある曲だけ、その表記を出す（Database の曲の検索と同じ）
             $songs = $query->get([

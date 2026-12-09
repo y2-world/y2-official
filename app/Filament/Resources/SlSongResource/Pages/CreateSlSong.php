@@ -20,7 +20,7 @@ class CreateSlSong extends CreateRecord
         parent::create($another);
 
         if ($another && $artistId) {
-            $this->form->fill(['artist_id' => $artistId]);
+            $this->form->fill(['artist_id' => $artistId, 'performer_ids' => $artistId ? [(int) $artistId] : []]);
         }
     }
 

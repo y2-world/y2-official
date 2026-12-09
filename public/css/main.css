@@ -951,6 +951,53 @@ select {
     margin-top: 0;
 }
 
+/* 2人以上で歌ったところ・曲の歌った人（Yuki's Setlists）。Database のフェスの参加アーティストのボタン（.fes-lineup-artist）と同じ形で並べる */
+.performer-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.performer-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 12px;
+    border-radius: 13px;
+    border: 1px solid #764ba2;
+    background: white;
+    color: #764ba2;
+    font-size: 0.8rem;
+    letter-spacing: 0;
+    text-decoration: none;
+}
+.performer-pill:hover {
+    background: #764ba2;
+    color: white;
+    text-decoration: none;
+}
+.fes-block-artist.performer-pills {
+    margin-bottom: 8px;
+}
+/* 曲のページの上（紫の帯の上）は、白い枠のボタン。真ん中にそろえる */
+.performer-pills--hero {
+    justify-content: center;
+    margin: 4px 0;
+}
+.performer-pills--hero .performer-pill {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 15px;
+    border-color: rgba(255, 255, 255, 0.8);
+    background: transparent;
+    color: white;
+    font-size: 0.85rem;
+}
+.performer-pills--hero .performer-pill:hover {
+    background: white;
+    color: #764ba2;
+}
+
 
 /* Define .setlist-row to use flex layout */
 .database-row {

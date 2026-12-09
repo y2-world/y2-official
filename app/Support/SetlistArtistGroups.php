@@ -37,7 +37,7 @@ class SetlistArtistGroups
         foreach (SlSetlist::get(['artist_id', 'date', 'fes', 'fes_setlist', 'fes_encore']) as $setlist) {
             if ($setlist->artist_id) $mark((int) $setlist->artist_id, $setlist->date);
             foreach (array_merge((array) $setlist->fes_setlist, (array) $setlist->fes_encore) as $item) {
-                if (is_numeric($item['artist'] ?? null)) $mark((int) $item['artist'], $setlist->date);
+                foreach (\App\Support\Performers::ids($item) as $performerId) $mark($performerId, $setlist->date);
             }
         }
 
@@ -66,7 +66,9 @@ class SetlistArtistGroups
         $fesIds = [];
         foreach ($setlists->whereIn('fes', [1, 2]) as $setlist) {
             foreach (array_merge((array) $setlist->fes_setlist, (array) $setlist->fes_encore) as $item) {
-                if (is_numeric($item['artist'] ?? null) && !isset($liveIds[(int) $item['artist']])) $fesIds[(int) $item['artist']] = true;
+                foreach (\App\Support\Performers::ids($item) as $performerId) {
+                    if (!isset($liveIds[$performerId])) $fesIds[$performerId] = true;
+                }
             }
         }
 

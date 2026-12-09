@@ -145,8 +145,8 @@ class YukiSetlistRows
                 $ids[(int) $setlist->artist_id] = true;
             }
             foreach (array_merge((array) ($setlist->fes_setlist ?? []), (array) ($setlist->fes_encore ?? [])) as $block) {
-                if (is_numeric($block['artist'] ?? null)) {
-                    $ids[(int) $block['artist']] = true;
+                foreach (\App\Support\Performers::ids($block) as $performerId) {
+                    $ids[$performerId] = true;
                 }
             }
         }
@@ -167,12 +167,10 @@ class YukiSetlistRows
     // そのアーティストの単独ライブと、フェスでそのアーティストが出たもの（Yuki's Setlists のアーティストのページと同じ探し方）
     private static function whereArtist($query, int $artistId): void
     {
-        $contains = fn (string $column) => DB::connection()->getDriverName() === 'pgsql'
-            ? "EXISTS (SELECT 1 FROM json_array_elements({$column}) AS elem WHERE elem->>'artist' = ?)"
-            : "JSON_SEARCH({$column}, 'one', ?, NULL, '\$[*].artist') IS NOT NULL";
+        // 2人以上で歌ったステージ（co_artists）に入っている人も
         $query->where(fn ($q) => $q->where('artist_id', $artistId)
-            ->orWhereRaw($contains('fes_setlist'), [(string) $artistId])
-            ->orWhereRaw($contains('fes_encore'), [(string) $artistId]));
+            ->orWhereRaw(\App\Support\Performers::containsSql('fes_setlist'), [(string) $artistId, (string) $artistId])
+            ->orWhereRaw(\App\Support\Performers::containsSql('fes_encore'), [(string) $artistId, (string) $artistId]));
     }
 
     // その曲の Yuki's Setlists の曲（Database の曲は結び付いている曲、マイページの曲は同じ名前の公式アーティストの同じ曲名）

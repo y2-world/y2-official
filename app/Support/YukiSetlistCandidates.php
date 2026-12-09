@@ -104,11 +104,14 @@ class YukiSetlistCandidates
         }
         $stages = [];
         foreach (array_merge((array) ($setlist->fes_setlist ?? []), (array) ($setlist->fes_encore ?? [])) as $block) {
-            if (($block['type'] ?? 'song') === 'block' && is_numeric($block['artist'] ?? null)) {
-                $stages[(int) $block['artist']] = array_merge($stages[(int) $block['artist']] ?? [], (array) ($block['songs'] ?? []));
-            } elseif (($block['type'] ?? 'song') !== 'block' && is_numeric($block['artist'] ?? null)) {
-                // 塊にせず、曲ごとにアーティストを付けたフェス（Golden Circle など）
-                $stages[(int) $block['artist']][] = $block;
+            // 2人以上で歌ったステージ（co_artists）は、歌った人それぞれのステージにも入れる
+            foreach (\App\Support\Performers::ids($block) as $performerId) {
+                if (($block['type'] ?? 'song') === 'block') {
+                    $stages[$performerId] = array_merge($stages[$performerId] ?? [], (array) ($block['songs'] ?? []));
+                } else {
+                    // 塊にせず、曲ごとにアーティストを付けたフェス（Golden Circle など）
+                    $stages[$performerId][] = $block;
+                }
             }
         }
 

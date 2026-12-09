@@ -37,15 +37,25 @@ class SlSongResource extends Resource
                     ->required()
                     ->maxLength(255),
 
-                // 公開していないアーティスト（フェスで見ただけなど）の曲もあるので、全アーティストから選ぶ
-                Forms\Components\Select::make('artist_id')
+                // 公開していないアーティスト（フェスで見ただけなど）の曲もあるので、全アーティストから選ぶ。
+                // 2人以上で歌った曲（ふたりのステージなど）は複数選ぶ。1人目が artist_id、2人目からが co_artist_ids（App\Support\Performers）。曲のページでは歌った人を並べて出す
+                Forms\Components\Hidden::make('artist_id'),
+                Forms\Components\Hidden::make('co_artist_ids'),
+                Forms\Components\Select::make('performer_ids')
                     ->label('アーティスト')
-                    ->relationship('artist', 'name', fn($query) => $query->orderBy('id'))
+                    ->options(fn() => \App\Models\Artist::orderBy('id')->pluck('name', 'id')->all())
+                    ->multiple()
                     ->searchable()
-                    ->preload()
                     ->native(false)
                     ->live()
-                    ->nullable(),
+                    ->dehydrated(false)
+                    ->afterStateHydrated(fn(Forms\Components\Select $component, Forms\Get $get) => $component->state(
+                        collect(array_merge([$get('artist_id')], (array) $get('co_artist_ids')))->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->unique()->values()->all()))
+                    ->afterStateUpdated(function ($state, Forms\Set $set) {
+                        $ids = collect((array) $state)->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->unique()->values();
+                        $set('artist_id', $ids->first());
+                        $set('co_artist_ids', $ids->slice(1)->values()->all() ?: null);
+                    }),
 
                 // 曲名にアーティストを入れずに済むように（データベース楽曲と同じ）。グループのメンバーのソロ曲など。
                 // アーティストにはしないので、アーティストの候補には出ない。セットリストでは「アーティスト表記あり」の行だけ「曲名 / アーティスト」

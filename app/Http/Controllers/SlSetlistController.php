@@ -189,7 +189,8 @@ class SlSetlistController extends Controller
             $items = (int) $setlist->artist_id === (int) $artist->id ? array_merge($setlist->setlist ?? [], $setlist->encore ?? []) : [];
             if ($setlist->fes) {
                 foreach (array_merge((array) ($setlist->fes_setlist ?? []), (array) ($setlist->fes_encore ?? [])) as $block) {
-                    if (($block['type'] ?? 'song') === 'block' && (string) ($block['artist'] ?? '') === (string) $artist->id) {
+                    // 2人以上で歌ったステージ（co_artists）は、歌った人それぞれのステージ
+                    if (($block['type'] ?? 'song') === 'block' && \App\Support\Performers::has($block, $artist->id)) {
                         $items = array_merge($items, (array) ($block['songs'] ?? []));
                     }
                 }
@@ -211,7 +212,7 @@ class SlSetlistController extends Controller
         }
         $date = substr((string) $setlist->date, 0, 10);
         $artistIds = collect(array_merge((array) ($setlist->fes_setlist ?? []), (array) ($setlist->fes_encore ?? [])))
-            ->map(fn ($item) => $item['artist'] ?? null)->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->unique()->all();
+            ->flatMap(fn ($item) => \App\Support\Performers::ids($item))->unique()->all();
         $soloIds = Artist::whereIn('id', $artistIds)->whereNotNull('band_artist_id')->pluck('id')->all();
         if (!$soloIds) {
             return null;
@@ -236,9 +237,8 @@ class SlSetlistController extends Controller
         // フェスはステージ（ブロック）と、曲ごとに付けたアーティスト。出た順
         $artistIds = $setlist->fes
             ? collect(array_merge((array) ($setlist->fes_setlist ?? []), (array) ($setlist->fes_encore ?? [])))
-                ->map(fn ($item) => $item['artist'] ?? null)
-                ->filter(fn ($id) => is_numeric($id))
-                ->map(fn ($id) => (int) $id)->unique()->values()->all()
+                // 2人以上で歌ったところは、歌った人それぞれ
+                ->flatMap(fn ($item) => \App\Support\Performers::ids($item))->unique()->values()->all()
             : array_filter([(int) $setlist->artist_id]);
         $date = substr((string) $setlist->date, 0, 10);
         // 名義の曲が無いソロプロジェクト（桜井和寿など）：その日に Database でそのアーティストのライブがあれば、帰属しているバンドの曲で数える
@@ -276,7 +276,7 @@ class SlSetlistController extends Controller
                 if ($show) {
                     $result[] = [
                         'artist' => $artist,
-                        'stats' => \App\Support\ArtistTopics::personalListens($show, $heard, SlSong::where('artist_id', $artist->id)->pluck('title', 'id')->all()) + ['returns' => [], 'debuts' => [], 'releaseYears' => []],
+                        'stats' => \App\Support\ArtistTopics::personalListens($show, $heard, SlSong::sungBy($artist->id)->pluck('title', 'id')->all()) + ['returns' => [], 'debuts' => [], 'releaseYears' => []],
                         'songUrl' => fn ($id) => url('/setlists/songs/' . $id),
                         'tourUrl' => fn ($id) => route('setlists.show', $id),
                     ];

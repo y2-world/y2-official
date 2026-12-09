@@ -41,7 +41,8 @@ class StatsController extends Controller
         foreach ($fesItems as $item) {
             if (($item['type'] ?? 'song') === 'block') {
                 foreach ($item['songs'] ?? [] as $song) {
-                    $flattened[] = $song + ['artist' => $item['artist'] ?? null];
+                    // 2人以上で歌ったステージは、一緒に歌った人（co_artists）も曲に付ける（App\Support\Performers）
+                    $flattened[] = $song + ['artist' => $item['artist'] ?? null] + (isset($item['co_artists']) ? ['co_artists' => $item['co_artists']] : []);
                 }
             } else {
                 $flattened[] = $item;
@@ -58,7 +59,7 @@ class StatsController extends Controller
     {
         $this->crossoverCache[$artistId] ??= [
             'artists' => array_flip(array_diff(Artist::songArtistIds($artistId), [$artistId])),
-            'songs' => SlSong::where('artist_id', $artistId)->pluck('id')->flip()->all(),
+            'songs' => SlSong::sungBy($artistId)->pluck('id')->flip()->all(),
         ];
 
         return $setlist->artist_id && isset($this->crossoverCache[$artistId]['artists'][(int) $setlist->artist_id]);
@@ -203,8 +204,8 @@ class StatsController extends Controller
             }
             if ($setlist->fes == 1) {
                 foreach (array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []) as $songData) {
-                    if (isset($songData['artist']) && is_numeric($songData['artist'])) {
-                        $allArtistIds[(int)$songData['artist']] = true;
+                    foreach (\App\Support\Performers::ids($songData) as $performerId) {
+                        $allArtistIds[$performerId] = true;
                     }
                 }
             }
@@ -338,7 +339,8 @@ class StatsController extends Controller
                     'song_id' => $songId,
                     'title' => $setlistSong->title,
                     'artist_id' => $setlistSong->artist_id,
-                    'artist_name' => $artist ? $artist->name : '不明',
+                    // 2人以上で歌った曲は「鈴木亜美・後藤真希」のように歌った人を並べる
+                    'artist_name' => $artist ? ($setlistSong->performer_name ?? $artist->name) : '不明',
                     'count' => $songPlayCounts[$songId],
                 ];
             }
@@ -377,8 +379,8 @@ class StatsController extends Controller
             if ($setlist->fes == 1) {
                 $fesArtistIds = [];
                 foreach (array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []) as $songData) {
-                    if (isset($songData['artist']) && is_numeric($songData['artist'])) {
-                        $fesArtistIds[(int)$songData['artist']] = true;
+                    foreach (\App\Support\Performers::ids($songData) as $performerId) {
+                        $fesArtistIds[$performerId] = true;
                     }
                 }
                 foreach (array_keys($fesArtistIds) as $fesArtistId) {
@@ -970,7 +972,7 @@ class StatsController extends Controller
         if ($topicUserArtist) {
             $userSongIdsByTitle = \App\Models\UserSong::where('user_artist_id', $topicUserArtist->id)->get()
                 ->mapWithKeys(fn ($song) => [\App\Support\ArtistLink::normalize($song->title) => $song->id]);
-            $slToDbSong = SlSong::where('artist_id', (int) $artist->id)->get()
+            $slToDbSong = SlSong::sungBy($artist->id)->get()
                 ->mapWithKeys(fn ($slSong) => [$slSong->id => $userSongIdsByTitle[\App\Support\ArtistLink::normalize($slSong->title)] ?? null])
                 ->filter();
         } else {
@@ -978,7 +980,7 @@ class StatsController extends Controller
         }
         // フェスでは、組になっているアーティスト（ソロプロジェクトとそのバンド。桜井和寿と Mr.Children など）のステージで演奏したそのアーティストの曲も、聴いた曲にする
         $pairArtistIds = collect(Artist::songArtistIds((int) $artist->id))->reject(fn ($id) => $id === (int) $artist->id)->map(fn ($id) => (string) $id)->flip();
-        $ownSlSongIds = SlSong::where('artist_id', (int) $artist->id)->pluck('id')->flip();
+        $ownSlSongIds = SlSong::sungBy($artist->id)->pluck('id')->flip();
         $heard = [];
         foreach ($setlists as $setlist) {
             $items = [];
@@ -988,7 +990,7 @@ class StatsController extends Controller
                 $items = $this->ownSongsIn(array_merge($setlist->setlist ?? [], $setlist->encore ?? []), (int) $artist->id);
             } elseif ($setlist->fes == 1) {
                 $items = array_filter($this->flattenFesSongs(array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? [])),
-                    fn ($songData) => (isset($songData['artist']) && (string) $songData['artist'] === (string) $artist->id)
+                    fn ($songData) => \App\Support\Performers::has($songData, $artist->id)
                         || (isset($songData['artist']) && isset($pairArtistIds[(string) $songData['artist']])
                             && is_numeric($songData['song'] ?? null) && isset($ownSlSongIds[(int) $songData['song']])));
             }
@@ -1041,7 +1043,7 @@ class StatsController extends Controller
             elseif ($setlist->fes == 1) {
                 $fesSongs = $this->flattenFesSongs(array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []));
                 foreach ($fesSongs as $songData) {
-                    if (isset($songData['artist']) && $songData['artist'] == $artistId) {
+                    if (\App\Support\Performers::has($songData, $artistId)) {
                         $allSongs[] = $songData;
                     }
                 }
@@ -1088,7 +1090,7 @@ class StatsController extends Controller
             if ($setlist->fes == 1) {
                 $fesSongs = $this->flattenFesSongs(array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []));
                 foreach ($fesSongs as $songData) {
-                    if (isset($songData['artist']) && (string)$songData['artist'] === (string)$artistId) {
+                    if (\App\Support\Performers::has($songData, $artistId)) {
                         $allSongs[] = $songData;
                     }
                 }
@@ -1101,7 +1103,7 @@ class StatsController extends Controller
             foreach ($allSongs as $songData) {
                 if (isset($songData['song']) && is_numeric($songData['song'])) {
                     // フェスの場合はアーティストチェック
-                    if ($setlist->fes == 1 && isset($songData['artist']) && $songData['artist'] != $artistId) {
+                    if ($setlist->fes == 1 && isset($songData['artist']) && !\App\Support\Performers::has($songData, $artistId)) {
                         continue;
                     }
 
@@ -1165,7 +1167,7 @@ class StatsController extends Controller
             }
             if ($setlist->fes == 1) {
                 foreach (array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []) as $songData) {
-                    if (isset($songData['artist']) && $songData['artist'] == $artistId) {
+                    if (\App\Support\Performers::has($songData, $artistId)) {
                         return true;
                     }
                 }
@@ -1280,7 +1282,7 @@ class StatsController extends Controller
                 $songs = $doubleEncore === 'only' ? [] : $this->ownSongsIn(array_merge($setlist->setlist ?? [], $setlist->encore ?? []), $artistId);
             } elseif ($setlist->fes == 1 && $doubleEncore !== 'only') {
                 foreach ($this->flattenFesSongs(array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? [])) as $songData) {
-                    if (isset($songData['artist']) && (string) $songData['artist'] === (string) $artistId) {
+                    if (\App\Support\Performers::has($songData, $artistId)) {
                         $songs[] = $songData;
                     }
                 }
@@ -1368,7 +1370,7 @@ class StatsController extends Controller
             }
         }
 
-        $slSongToDbSongId = SlSong::where('artist_id', $artistId)
+        $slSongToDbSongId = SlSong::sungBy($artistId)
             ->whereNotNull('db_song_id')
             ->pluck('db_song_id', 'id');
 
@@ -1520,7 +1522,7 @@ class StatsController extends Controller
             if ($userTitles->isEmpty()) {
                 continue;
             }
-            $heardTitles = SlSong::where('artist_id', $artist->id)->get()
+            $heardTitles = SlSong::sungBy($artist->id)->get()
                 ->filter(fn ($slSong) => isset($playedSlSongIds[$slSong->id]) && isset($userTitles[\App\Support\ArtistLink::normalize($slSong->title)]))
                 ->map(fn ($slSong) => \App\Support\ArtistLink::normalize($slSong->title))->unique();
             $heard = $heardTitles->count();
@@ -1541,7 +1543,7 @@ class StatsController extends Controller
     private function linkedUserArtistStampBook(Artist $artist, \App\Models\UserArtist $userArtist, array $playedNormal, array $playedFes)
     {
         $norm = fn ($title) => \App\Support\ArtistLink::normalize((string) $title);
-        $slTitles = SlSong::where('artist_id', $artist->id)->pluck('title', 'id');
+        $slTitles = SlSong::sungBy($artist->id)->pluck('title', 'id');
         $heardNormal = [];
         $heardFes = [];
         foreach ($slTitles as $slSongId => $title) {

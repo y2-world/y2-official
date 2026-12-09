@@ -17,12 +17,12 @@
             <h1 class="database-title" style="">{{ $song->title }}</h1>
 
             <div style="font-size: 1rem; color: rgba(255, 255, 255, 0.9); line-height: 1.8;">
+                {{-- 歌った人をボタンで並べて、それぞれのページへ（Database のフェスの参加アーティストのボタンと同じ形）。2人以上で歌った曲（ふたりのステージなど）は全員 --}}
                 @if ($song->artist)
-                    <div style="">
-                        <a href="{{ url('/setlists/artists', $song->artist_id) }}"
-                            style="color: white; text-decoration: underline;">
-                            {{ $song->artist->name }}
-                        </a>
+                    <div class="performer-pills performer-pills--hero">
+                        @foreach ($song->performers() as $performer)
+                            <a href="{{ url('/setlists/artists', $performer->id) }}" class="performer-pill">{{ $performer->name }}</a>
+                        @endforeach
                     </div>
                 @endif
             </div>

@@ -95,8 +95,8 @@ class ArtistController extends Controller
         $setlists = SlSetlist::where(function ($query) use ($artist, $artistId) {
             $query->where('artist_id', $artist->id)
                 ->orWhere(function ($query) use ($artistId) {
-                    $query->whereRaw($this->jsonArrayContainsArtistSql('fes_setlist'), [$artistId])
-                    ->orWhereRaw($this->jsonArrayContainsArtistSql('fes_encore'), [$artistId]);
+                    $query->whereRaw(\App\Support\Performers::containsSql('fes_setlist'), [$artistId, $artistId])
+                    ->orWhereRaw(\App\Support\Performers::containsSql('fes_encore'), [$artistId, $artistId]);
                 });
         })
         ->when($filterYear, fn ($query) => $query->where('year', $filterYear))
@@ -113,8 +113,8 @@ class ArtistController extends Controller
         // 年のセレクトは、このアーティストのセットリスト（フェスの出演も含む）がある年だけ
         $years = SlSetlist::where(function ($query) use ($artist, $artistId) {
             $query->where('artist_id', $artist->id)
-                ->orWhereRaw($this->jsonArrayContainsArtistSql('fes_setlist'), [$artistId])
-                ->orWhereRaw($this->jsonArrayContainsArtistSql('fes_encore'), [$artistId]);
+                ->orWhereRaw(\App\Support\Performers::containsSql('fes_setlist'), [$artistId, $artistId])
+                ->orWhereRaw(\App\Support\Performers::containsSql('fes_encore'), [$artistId, $artistId]);
         })
             ->whereNotNull('year')
             ->distinct()
@@ -124,7 +124,8 @@ class ArtistController extends Controller
 
         // 検索候補（曲名のみ）- 表示中のアーティストの楽曲のみ
         $suggestions = \App\Models\SlSong::query()
-            ->where('artist_id', $artistId)
+            // 2人以上で歌った曲（一緒に歌った人に入っている曲）も
+            ->sungBy($artistId)
             ->orderBy('title', 'asc')
             ->get(['id', 'title'])
             ->map(function ($row) {

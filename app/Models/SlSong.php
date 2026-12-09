@@ -19,6 +19,12 @@ class SlSong extends Model
         'db_song_id',
         // アーティスト表記名（データベース楽曲と同じ。グループのメンバーのソロ曲など）
         'credit',
+        // 一緒に歌った人（2人以上で歌った曲。artist_id 以外の人の id。App\Support\Performers）
+        'co_artist_ids',
+    ];
+
+    protected $casts = [
+        'co_artist_ids' => 'array',
     ];
 
     protected static function booted()
@@ -130,6 +136,43 @@ class SlSong extends Model
     public function artist()
     {
         return $this->belongsTo(Artist::class);
+    }
+
+    // そのアーティストが歌った曲（artist_id の曲と、一緒に歌った人に入っている曲）
+    public function scopeSungBy($query, $artistId)
+    {
+        $artistId = (int) $artistId;
+
+        return $query->where(fn ($q) => $q->where('artist_id', $artistId)
+            ->orWhere(fn ($q2) => \Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql'
+                ? $q2->whereRaw('co_artist_ids::jsonb @> ?::jsonb', [json_encode([$artistId])])
+                    ->orWhereRaw('co_artist_ids::jsonb @> ?::jsonb', [json_encode([(string) $artistId])])
+                : $q2->whereJsonContains('co_artist_ids', $artistId)));
+    }
+
+    // 歌った人の id（artist_id が先、そのあと一緒に歌った人）
+    public function performerIds(): array
+    {
+        return \App\Support\Performers::ids(['artist' => $this->artist_id, 'co_artists' => $this->co_artist_ids ?? []]);
+    }
+
+    // 歌った人（artist_id の人と一緒に歌った人。並びは performerIds の順）
+    public function performers()
+    {
+        $ids = $this->performerIds();
+        $artists = Artist::whereIn('id', $ids)->get()->keyBy('id');
+
+        return collect($ids)->map(fn ($id) => $artists[$id] ?? null)->filter()->values();
+    }
+
+    // 表示する歌った人の名前（「鈴木亜美・後藤真希」。一緒に歌った人がいなければ artist の名前）
+    public function getPerformerNameAttribute(): ?string
+    {
+        if (empty($this->co_artist_ids)) {
+            return $this->artist?->name;
+        }
+
+        return $this->performers()->pluck('name')->implode('・');
     }
 
     // セットリストで「曲名 / アーティスト」と出すアーティスト（行が「アーティスト表記あり」のときだけ使われる）。

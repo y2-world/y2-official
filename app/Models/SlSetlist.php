@@ -293,7 +293,8 @@ class SlSetlist extends Model
                 if (isset($item['artist'])) {
                     $item['artist'] = (string) $item['artist'];
                 }
-                return $item;
+                // 管理画面の「アーティスト」（複数選択。artists）の2人目からを、一緒に歌った人（co_artists）にする。文字の id にそろえ、空なら持たない
+                return \App\Support\Performers::normalizeItem($item);
             }, $value);
         }
         $this->attributes['fes_setlist'] = json_encode($value);
@@ -310,7 +311,8 @@ class SlSetlist extends Model
                 if (isset($item['artist'])) {
                     $item['artist'] = (string) $item['artist'];
                 }
-                return $item;
+                // 管理画面の「アーティスト」（複数選択。artists）の2人目からを、一緒に歌った人（co_artists）にする。文字の id にそろえ、空なら持たない
+                return \App\Support\Performers::normalizeItem($item);
             }, $value);
         }
         $this->attributes['fes_encore'] = json_encode($value);

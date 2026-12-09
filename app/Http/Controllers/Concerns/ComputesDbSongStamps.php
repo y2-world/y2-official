@@ -307,11 +307,14 @@ trait ComputesDbSongStamps
         }
 
         $playedDbSongIdsByArtist = [];
-        SlSong::whereNotNull('db_song_id')->select('id', 'artist_id', 'db_song_id')
+        SlSong::whereNotNull('db_song_id')->select('id', 'artist_id', 'co_artist_ids', 'db_song_id')
             ->get()
             ->each(function (SlSong $slSong) use ($playedSlSongIds, &$playedDbSongIdsByArtist) {
                 if (isset($playedSlSongIds[$slSong->id])) {
-                    $playedDbSongIdsByArtist[$slSong->artist_id][(int)$slSong->db_song_id] = true;
+                    // 2人以上で歌った曲は、歌った人それぞれ
+                    foreach ($slSong->performerIds() as $performerId) {
+                        $playedDbSongIdsByArtist[$performerId][(int)$slSong->db_song_id] = true;
+                    }
                 }
             });
 
