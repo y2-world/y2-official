@@ -30,7 +30,7 @@
                     ? null
                     : ($tour ? ($isOfficial ? route('live.show', $tour->id) : route('mypage.user_concerts.show', $tour->id)) : null);
             @endphp
-            <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ $tour->title }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a>@else{{ $tour->title ?? '' }}@endif</h1>
+            <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ $tour->title }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a>@else{{ $tour->title ?? '' }}@endif</h1>
             @php
                 // 参加アーティストのボタン（セトリの上）：同じフェスのほかの記録か「+」があるとき。フェス・ゲスト出演のイベント（type 2）は1組だけでも出す（アーティスト名はそこに出るので、見出しには出さない）
                 $showFesArtists = $sameFesAttendances->isNotEmpty() || $sameFesAddUrl
@@ -264,10 +264,30 @@
         <div class="row justify-content-center">
             <div class="col-xl-9">
                 <div style="text-align: center; margin-top: 1rem;">
-                    <a href="{{ $backUrl }}" style="color: #888; font-size: 0.9rem;">
+                    <a href="{{ $backUrl }}" id="attendanceBackLink" style="color: #888; font-size: 0.9rem;">
                         <i class="fa-solid fa-arrow-left"></i> Back
                     </a>
                 </div>
+                {{-- Back は、この投稿を開く前に見ていたページ（一覧・Timeline・曲のページなど）へ。Previous / Next で投稿を移っても、その前のページを覚えておく。
+                     投稿・追加・編集の画面から来たときは覚えているページのまま。サイトの外から来たとき・覚えていないときは ?from= で決めた戻り先 --}}
+                <script>
+                (function () {
+                    var link = document.getElementById('attendanceBackLink');
+                    var ref = document.referrer;
+                    var sameSite = ref.indexOf(location.origin + '/') === 0;
+                    var path = sameSite ? new URL(ref).pathname : '';
+                    var fromPostPages = /^\/mypage\/attendances\/(\d+(\/edit)?|create(\/.*)?)$/.test(path);
+                    try {
+                        if (sameSite && !fromPostPages) {
+                            sessionStorage.setItem('attendanceBackUrl', ref);
+                        } else if (!sameSite) {
+                            sessionStorage.removeItem('attendanceBackUrl');
+                        }
+                        var saved = sessionStorage.getItem('attendanceBackUrl');
+                        if (saved) link.href = saved;
+                    } catch (e) {}
+                })();
+                </script>
             </div>
         </div>
     </div>

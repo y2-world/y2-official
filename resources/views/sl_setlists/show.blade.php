@@ -16,7 +16,7 @@
                 </p>
             @endif
             {{-- Database のライブと結び付いているときは、ツアー名から Database のライブページへ --}}
-            <h1 class="database-title" style="">@if ($titleConcertId)<a href="{{ route('live.show', $titleConcertId) }}" class="header-link">{{ $setlists->title }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a>@else{{ $setlists->title }}@endif</h1>
+            <h1 class="database-title" style="">@if ($titleConcertId)<a href="{{ route('live.show', $titleConcertId) }}" class="header-link">{{ $setlists->title }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a>@else{{ $setlists->title }}@endif</h1>
             <p class="database-subtitle" style="">
                 {{ date('Y.m.d', strtotime($setlists->date)) }}@if (filled($setlists->note)) {{ $setlists->note }}@endif<br>
                 <a href="{{ url('/venue?keyword=' . urlencode($setlists->venue)) }}" class="header-link">
