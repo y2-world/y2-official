@@ -30,7 +30,8 @@
                     ? null
                     : ($tour ? ($isOfficial ? route('live.show', $tour->id) : route('mypage.user_concerts.show', $tour->id)) : null);
             @endphp
-            <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ $tour->title }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a>@else{{ $tour->title ?? '' }}@endif</h1>
+            {{-- タイトルの最後の1文字と「>」は改行しない1つのかたまりにする（「>」だけが次の行に落ちないように） --}}
+            <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ mb_substr(rtrim((string) $tour->title), 0, -1) }}<span style="white-space: nowrap;">{{ mb_substr(rtrim((string) $tour->title), -1) }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></span></a>@else{{ $tour->title ?? '' }}@endif</h1>
             @php
                 // 参加アーティストのボタン（セトリの上）：同じフェスのほかの記録か「+」があるとき。フェス・ゲスト出演のイベント（type 2）は1組だけでも出す（アーティスト名はそこに出るので、見出しには出さない）
                 $showFesArtists = $sameFesAttendances->isNotEmpty() || $sameFesAddUrl
