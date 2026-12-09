@@ -26,13 +26,35 @@
             panel.hidden = panel.getAttribute('data-artist-panel') !== artistId;
         });
     }
+    // Previous / Next で移っても同じアーティストで開くよう、前後のリンクと URL に選んだアーティストを付ける（?artist=）
+    function keepArtist(artistId) {
+        document.querySelectorAll('a[rel="prev"], a[rel="next"]').forEach(function (link) {
+            var href = new URL(link.href, window.location.href);
+            href.searchParams.set('artist', artistId);
+            link.href = href.toString();
+        });
+    }
     document.addEventListener('click', function (e) {
         var btn = e.target.closest('.live-artist-tab-btn');
         if (!btn) return;
         var artistId = btn.getAttribute('data-artist');
         document.querySelectorAll('[data-live-tab-panel]').forEach(function (root) { openArtist(root, artistId); });
+        keepArtist(artistId);
+        var url = new URL(window.location.href);
+        url.searchParams.set('artist', artistId);
+        history.replaceState(history.state, '', url);
         // 隠れていた中身を測り直す処理（見出しの折りたたみなど）に知らせる
         document.dispatchEvent(new CustomEvent('live-tab-opened', { detail: 'artist' }));
+    });
+    // 前のページで選んでいたアーティスト（?artist=）、なければアーティストのページから来たときのそのアーティスト（from=artist-{ID}）で開く。
+    // そのアーティストが出ていない公演は最初のアーティストのまま（次の公演へは引き継ぐ）
+    document.addEventListener('DOMContentLoaded', function () {
+        var params = new URLSearchParams(window.location.search);
+        var fromArtist = (params.get('from') || '').match(/^artist-(\d+)$/);
+        var artistId = (params.get('artist') || '').replace(/[^0-9]/g, '') || (fromArtist ? fromArtist[1] : '');
+        if (!artistId) return;
+        document.querySelectorAll('[data-live-tab-panel]').forEach(function (root) { openArtist(root, artistId); });
+        if (params.get('artist')) keepArtist(artistId);
     });
 })();
 </script>

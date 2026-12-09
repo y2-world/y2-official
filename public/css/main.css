@@ -2172,14 +2172,19 @@ a.plain-link:focus-visible,
     .setlists-header-row {
         justify-content: flex-start;
     }
+}
+
+/* タイトルの右の検索欄は、幅が広いとき（1200px 以上）だけ出す。狭いとタイトルとぶつかるので出さない */
+@media (min-width: 1200px) {
     .setlists-search-pc {
         display: block !important;
         margin-left: auto;
     }
 }
 
-@media (max-width: 768px) {
-    .setlists-search-pc {
+@media (max-width: 1199px) {
+    .setlists-search-pc,
+    .song-search-top-right {
         display: none !important;
     }
 }
