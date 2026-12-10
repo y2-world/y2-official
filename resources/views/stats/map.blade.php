@@ -380,7 +380,12 @@
     // 日本地図と世界地図の切り替え。地図の範囲を入れ替えて、拡大は元に戻す
     var boxes = { japan: B, world: (function (v) { return { x: v[0], y: v[1], w: v[2], h: v[3] }; })(@json($world['viewBox'])) };
     var layoutEl = document.querySelector('.venue-map-layout');
-    function switchTo(mode) {
+    // 切り替えた先の地図に、選んでいた都道府県・国が無いか（カードを閉じるか）
+    function willClose(mode) {
+        var selected = document.querySelector('.venue-map-pref.is-selected');
+        return !!selected && !document.getElementById(mode === 'world' ? 'venueMapWorld' : 'venueMapShapes').contains(selected);
+    }
+    function switchTo(mode, animate) {
         var isWorld = mode === 'world';
         layoutEl.classList.toggle('is-world', isWorld);
         document.getElementById('venueMapShapes').style.display = isWorld ? 'none' : '';
@@ -396,8 +401,21 @@
         var group = document.getElementById(isWorld ? 'venueMapWorld' : 'venueMapShapes');
         if (selected && !group.contains(selected)) {
             document.querySelectorAll('.venue-map-pref.is-selected').forEach(function (el) { el.classList.remove('is-selected'); });
-            document.getElementById('venueMapPanel').style.display = 'none';
+            // animate のときは、カードを出したときの逆に、動いた部品を 0.6 秒かけて元の位置へ戻す（カードは setMode でふわっと消してある）
+            var parts = Array.prototype.slice.call(layoutEl.querySelectorAll('.venue-map-head, .venue-map-figure, .venue-map-foot'));
+            var before = parts.map(function (el) { return el.getBoundingClientRect().top; });
+            var panel = document.getElementById('venueMapPanel');
+            panel.style.display = 'none';
+            panel.style.transition = '';
+            panel.style.opacity = '';
             layoutEl.classList.remove('has-selection');
+            if (animate) {
+                var moves = parts.map(function (el, i) { return [el, before[i] - el.getBoundingClientRect().top]; });
+                moves.forEach(function (m) { m[0].style.transition = 'none'; m[0].style.transform = 'translateY(' + m[1] + 'px)'; });
+                layoutEl.getBoundingClientRect();
+                moves.forEach(function (m) { m[0].style.transition = 'transform 0.6s ease'; m[0].style.transform = ''; });
+                setTimeout(function () { moves.forEach(function (m) { m[0].style.transition = ''; }); }, 650);
+            }
             url.searchParams.delete('pref');
         }
         history.replaceState(null, '', url);
@@ -424,12 +442,18 @@
         if (!animate) { switchTo(mode); return; }
         if (animating) return;
         animating = true;
+        // 選んでいた都道府県・国が切り替えた先に無ければ、カードは地図と一緒にふわっと消す
+        if (willClose(mode)) {
+            var panel = document.getElementById('venueMapPanel');
+            panel.style.transition = 'opacity 0.25s ease';
+            panel.style.opacity = '0';
+        }
         svg.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
         if (mode === 'world') {
             svg.style.opacity = '0';
             svg.style.transform = 'scale(0.96)';
             setTimeout(function () {
-                switchTo('world');
+                switchTo('world', true);
                 var from = japanBox();
                 svg.setAttribute('viewBox', from.x + ' ' + from.y + ' ' + from.w + ' ' + from.h);
                 svg.style.opacity = '';
@@ -441,7 +465,7 @@
             tween({ x: v.x, y: v.y, w: v.width, h: v.height }, japanBox(), 700, function () {
                 svg.style.opacity = '0';
                 setTimeout(function () {
-                    switchTo('japan');
+                    switchTo('japan', true);
                     svg.style.transform = 'scale(0.96)';
                     svg.getBoundingClientRect();
                     svg.style.opacity = '';
