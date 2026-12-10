@@ -1223,6 +1223,8 @@ class StatsController extends Controller
         $topicPersonalDormant = $topics->personalDormant($heard);
         $topicRecentFirst = $topics->recentFirstListens($heard);
         $topicRecentFirstAll = $topics->recentFirstListens($heard, false);
+        // Album Progress：シングル・アルバムごとに、収録曲のうち聴いた曲の数
+        $topicAlbumProgress = $topics->albumProgress($heard);
 
         // タブの「Artists」：参加したアーティストに切り替える（今のアーティストを選んだ状態）
         // 初めてライブに行った順
@@ -1258,6 +1260,7 @@ class StatsController extends Controller
             'topicPersonalDormant',
             'topicRecentFirst',
             'topicRecentFirstAll',
+            'topicAlbumProgress',
             'allSongsNoDoubleEncore',
             'allSongsUniqueNoDoubleEncore',
             'doubleEncoreSongs',

@@ -689,6 +689,50 @@ class ArtistTopics
         return array_slice($rows, 0, $limit);
     }
 
+    // Album Progress：アルバムごとに、収録曲のうち生で聴いた曲の数。聴いた割合の高い順（同じなら聴いた曲が多い順、発売の古い順）。
+    // シングル（表題曲）は別枠（'singles'）。ベスト盤・企画盤・ミニアルバム（best / special / mini）は入れない。収録曲はこのアーティストの曲だけ数える。
+    // filter はスタンプ帳の絞り込みの値（?filter=。single / album-ID）。'albums_before' は、初めてライブに行った日の1年前より前に発売されたアルバムだけ（チェックボックスで切り替える）
+    public function albumProgress(array $heard): array
+    {
+        $heardIds = [];
+        foreach ($heard as $show) {
+            foreach ($show['song_ids'] as $songId) {
+                $heardIds[$songId] = true;
+            }
+        }
+        $row = function (string $title, ?string $date, string $filter, array $songIds) use ($heardIds) {
+            $songIds = array_values(array_filter(array_unique($songIds), fn ($id) => isset($this->songs[$id])));
+            $heard = count(array_filter($songIds, fn ($id) => isset($heardIds[$id])));
+            return ['title' => $title, 'date' => $date, 'filter' => $filter, 'total' => count($songIds), 'heard' => $heard,
+                'percent' => $songIds ? (int) round($heard / count($songIds) * 100) : 0];
+        };
+        $singles = $row('Singles', null, 'single', array_keys($this->singleSongIds()));
+        $rows = [];
+        $albumModel = $this->discModels()[1];
+        foreach ($albumModel::where($this->artistColumn(), $this->artistId)->orderBy('date')->orderBy('id')->get() as $album) {
+            if ($album->best || $album->special || $album->mini) {
+                continue;
+            }
+            $ids = array_map(fn ($track) => (int) $track['id'], array_filter($album->tracklist ?? [], fn ($track) => is_numeric($track['id'] ?? null)));
+            $album = $row($album->title, $album->date ? substr((string) $album->date, 0, 10) : null, 'album-' . $album->id, $ids);
+            if ($album['total']) {
+                $rows[] = $album;
+            }
+        }
+        // 同じ割合・同じ曲数なら発売の古い順（usort は元の順を保たないので、元の位置も比べる）
+        $order = array_flip(array_column($rows, 'filter'));
+        usort($rows, fn ($a, $b) => [$b['percent'], $b['heard'], $order[$a['filter']]] <=> [$a['percent'], $a['heard'], $order[$b['filter']]]);
+
+        $dates = array_column($heard, 'date');
+        $firstLive = $dates ? min($dates) : null;
+        // 初参加の1年前より前に出たアルバムだけ（それより後のアルバムは、初めて行ったツアーがそのアルバムのツアーのことが多いので入れない。
+        // 「新曲」の決まり（ライブの1年前以降に発売された曲）と同じ）
+        $cutoff = $firstLive ? date('Y-m-d', strtotime($firstLive . ' -1 year')) : null;
+        $before = $cutoff ? array_values(array_filter($rows, fn ($r) => $r['date'] && $r['date'] < $cutoff)) : [];
+
+        return ['singles' => $singles['total'] ? $singles : null, 'albums' => $rows, 'albums_before' => $before];
+    }
+
     // 最近初めて聴いた曲：初めて生で聴いた曲を、新しい順に。新曲（そのライブの1年前以降に発売された曲と、発売前だった曲）は、
     // 聴けて当たり前なので除く
     public function recentFirstListens(array $heard, bool $excludeNew = true): array

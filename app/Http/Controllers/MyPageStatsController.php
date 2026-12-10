@@ -252,6 +252,8 @@ class MyPageStatsController extends Controller
         $topicPersonalDormant = $topics->personalDormant($heard);
         $topicRecentFirst = $topics->recentFirstListens($heard);
         $topicRecentFirstAll = $topics->recentFirstListens($heard, false);
+        // Album Progress：シングル・アルバムごとに、収録曲のうち聴いた曲の数（Yuki's Stats と同じ）
+        $topicAlbumProgress = $topics->albumProgress($heard);
 
         return view('mypage.stats.artist', compact(
             'artist',
@@ -271,7 +273,8 @@ class MyPageStatsController extends Controller
             'topicWelcomeBack',
             'topicPersonalDormant',
             'topicRecentFirst',
-            'topicRecentFirstAll'
+            'topicRecentFirstAll',
+            'topicAlbumProgress'
         ));
     }
 
@@ -381,6 +384,8 @@ class MyPageStatsController extends Controller
         $topicPersonalDormant = $topics->personalDormant($heard);
         $topicRecentFirst = $topics->recentFirstListens($heard);
         $topicRecentFirstAll = $topics->recentFirstListens($heard, false);
+        // Album Progress：シングル・アルバムごとに、収録曲のうち聴いた曲の数（Yuki's Stats と同じ）
+        $topicAlbumProgress = $topics->albumProgress($heard);
         // トピックスの曲・ツアーのリンク先はマイページのページ
         // ほかの人の stats を見ているときは、その人の参加記録のタブ（?user=）で開く
         $topicSongUrl = fn ($songId) => route('mypage.user_songs.show', ['id' => $songId] + ($isOwner ? [] : ['tab' => 'mine', 'user' => $this->statsUser->id]));
@@ -405,6 +410,7 @@ class MyPageStatsController extends Controller
             'topicPersonalDormant',
             'topicRecentFirst',
             'topicRecentFirstAll',
+            'topicAlbumProgress',
             'topicSongUrl',
             'topicTourUrl'
         ));
