@@ -5647,6 +5647,8 @@ a.setlist-card:hover {
 @media (max-width: 768px) {
     .stats-table.has-ratio-count .count-col {
         min-width: 0;
+        width: 1%;
+        max-width: none;
     }
     .stats-table.has-ratio-count thead th.count-col {
         white-space: normal;
