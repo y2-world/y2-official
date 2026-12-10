@@ -593,6 +593,25 @@
             };
             document.getElementById('coverDialogClose').addEventListener('click', close);
             dialog.addEventListener('click', function (e) { if (e.target === dialog) close(); });
+            // 保存は画面を移らずに送り、終わったらこのページを読み直す（履歴を増やさない）。
+            // 写真を選んだ画面が履歴に残ると、iPhone で保存後にブラウザバックしたときにページが落ちることがあるため
+            var form = dialog.querySelector('form');
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                var submitButton = form.querySelector('button[type="submit"]');
+                submitButton.disabled = true;
+                fetch(form.action, { method: 'POST', body: new FormData(form), headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                    .then(function (res) {
+                        return res.json().catch(function () { return {}; }).then(function (data) {
+                            if (!res.ok) throw new Error(data.errors ? Object.values(data.errors)[0][0] : (data.message || '保存できませんでした。'));
+                        });
+                    })
+                    .then(function () { location.replace(location.href.split('#')[0]); })
+                    .catch(function (err) {
+                        submitButton.disabled = false;
+                        alert(err.message || '保存できませんでした。');
+                    });
+            });
         })();
         </script>
     @endif

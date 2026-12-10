@@ -155,7 +155,15 @@ class SlSetlistController extends Controller
             \App\Models\ExternalUserAttendance::whereIn('id', $attendanceIds)->update(['cover_image_url' => $cover]);
         }
 
-        return back()->with('success', $cover ? 'カバー写真を保存しました。' : 'カバー写真を外しました。');
+        $message = $cover ? 'カバー写真を保存しました。' : 'カバー写真を外しました。';
+        // 公演のページの窓からは画面を移らずに送る（写真を選んだ画面を履歴に残さない）。読み直したページでお知らせを出す
+        if ($request->expectsJson()) {
+            session()->flash('success', $message);
+
+            return response()->json(['ok' => true]);
+        }
+
+        return back()->with('success', $message);
     }
 
     public function show(Request $request, $id)
