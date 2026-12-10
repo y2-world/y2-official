@@ -42,10 +42,19 @@ class SlSetlistResource extends Resource
     // ツアーのスケジュールの公演（「2006.02.05 Zepp Osaka (1部)」）。キーは「日付|会場|備考」。
     // 日付・会場は parseScheduleEntries（マイページと同じ読み方）で、行の終わりのかっこ書き（「(1部)」）は備考にする。
     // 年の見出しや年またぎを同じように読むため、1行ずつ足しながら読み、増えた公演をその行のものとする
-    private static function scheduleOptions($concertId): array
+    // $withRange：スケジュールを登録していないライブ（会場1つで毎日1公演のライブ）は、期間の毎日をその会場で選べるようにする（マイページと同じ）。
+    // 新しく作るときだけ（今あるセットリストの会場・備考を期間の会場で書き換えないように）
+    private static function scheduleOptions($concertId, bool $withRange = false): array
     {
         $concert = $concertId ? DbConcert::find($concertId) : null;
-        if (!$concert || blank($concert->schedule)) return [];
+        if (!$concert || (blank($concert->schedule) && !$withRange)) return [];
+        if (blank($concert->schedule)) {
+            $options = [];
+            foreach ($concert->parseScheduleEntries() as $entry) {
+                $options[$entry['date'] . '|' . $entry['venue'] . '|'] = \Illuminate\Support\Carbon::parse($entry['date'])->format('Y.m.d') . ' ' . $entry['venue'];
+            }
+            return $options;
+        }
         $options = [];
         $lines = [];
         $count = 0;
@@ -1024,9 +1033,9 @@ class SlSetlistResource extends Resource
 
     // スケジュールから公演を選ぶか（紐付けたツアーにスケジュールがあれば選ぶ。そのときは公演日・会場・備考の欄を出さない）
     // ただし公演日がもう入っていて、その日がスケジュールに無いとき（今あるセットリスト）は、今までどおり欄に手で入れる
-    private static function usesSchedule(Forms\Get $get): bool
+    private static function usesSchedule(Forms\Get $get, ?string $operation = null): bool
     {
-        $options = $get('fes') ? [] : self::scheduleOptions($get('db_concert_id'));
+        $options = $get('fes') ? [] : self::scheduleOptions($get('db_concert_id'), $operation === 'create');
         if (!$options) return false;
         if (filled($get('_schedule_pick')) || blank($get('date'))) return true;
         return self::sameDayKeys($options, self::dateOf($get('date'))) !== [];
@@ -1145,8 +1154,8 @@ class SlSetlistResource extends Resource
                         // 紐付けたツアーにスケジュールがあれば、マイページと同じように公演を選んで公演日・会場・備考を入れる（その3つの欄は出さない）
                         Forms\Components\Select::make('_schedule_pick')
                             ->label('スケジュールから選ぶ')
-                            ->options(fn (Forms\Get $get) => self::scheduleOptions($get('db_concert_id')))
-                            ->visible(fn (Forms\Get $get) => self::usesSchedule($get))
+                            ->options(fn (Forms\Get $get, string $operation) => self::scheduleOptions($get('db_concert_id'), $operation === 'create'))
+                            ->visible(fn (Forms\Get $get, string $operation) => self::usesSchedule($get, $operation))
                             ->required()
                             ->searchable()
                             ->native(false)
@@ -1173,13 +1182,13 @@ class SlSetlistResource extends Resource
 
                         \App\Filament\Forms\TypedDate::make('date', '公演日')
                             ->required()
-                            ->hidden(fn (Forms\Get $get) => self::usesSchedule($get))
+                            ->hidden(fn (Forms\Get $get, string $operation) => self::usesSchedule($get, $operation))
                             ->dehydratedWhenHidden(),
 
                         Forms\Components\Select::make('venue')
                             ->label('会場')
                             ->required()
-                            ->hidden(fn (Forms\Get $get) => self::usesSchedule($get))
+                            ->hidden(fn (Forms\Get $get, string $operation) => self::usesSchedule($get, $operation))
                             ->dehydratedWhenHidden()
                             ->searchable()
                             ->native(false)
@@ -1222,7 +1231,7 @@ class SlSetlistResource extends Resource
                         Forms\Components\TextInput::make('note')
                             ->label('備考')
                             ->maxLength(255)
-                            ->hidden(fn (Forms\Get $get) => self::usesSchedule($get))
+                            ->hidden(fn (Forms\Get $get, string $operation) => self::usesSchedule($get, $operation))
                             ->dehydratedWhenHidden()
                             ->columnSpanFull(),
 
