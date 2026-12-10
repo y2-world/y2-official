@@ -1706,8 +1706,14 @@ body:has(.popup.open) .navbar.fixed-top {
     word-break: keep-all;
     overflow-wrap: break-word;
 }
+/* stats の表の中身（曲名・ツアー名）も、見出しのタイトルと同じく単語の途中で折り返さない（単語の切れ目は layouts/app の <wbr>）。1語が長すぎるときだけ途中で折り返す */
+.stats-table td {
+    word-break: keep-all;
+    overflow-wrap: break-word;
+}
 /* タイトルのカギカッコ（「…」『…』）：中をひとかたまりにする（1行に入らないときは中でも折り返す） */
-.database-title .title-bracket {
+.database-title .title-bracket,
+.stats-table td .title-bracket {
     display: inline-block;
     max-width: 100%;
 }
@@ -5635,6 +5641,16 @@ a.setlist-card:hover {
 .stats-table .count-col,
 .stats-table .count-badge {
     white-space: nowrap;
+}
+/* スマホ：「Unique Songs」の列は中身（「51 / 56」）に合わせて細くし、見出しは2行に折り返してよい
+   （PC 用の最小幅 110px と1行の見出しのままだと列が中身より広くなり、隣のタイトルの列が狭くなる） */
+@media (max-width: 768px) {
+    .stats-table.has-ratio-count .count-col {
+        min-width: 0;
+    }
+    .stats-table.has-ratio-count thead th.count-col {
+        white-space: normal;
+    }
 }
 
 /* statsのタブの「Artists」（プルダウン）。タブのボタンと同じ見た目にする */

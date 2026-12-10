@@ -469,7 +469,7 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
 @livewireScripts
 <script src="{{ asset('js/app.js') }}"></script>
 <script>
-// 見出しのタイトル（.database-title）を、日本語も単語の切れ目で折り返す。
+// 見出しのタイトル（.database-title）と stats の表の中身（.stats-table td。曲名・ツアー名）を、日本語も単語の切れ目で折り返す。
 // CSS（word-break: keep-all）だけだと、空白なしで続く日本語が1行に入らないときに単語の途中で切れるので、
 // ブラウザの単語の区切り（Intl.Segmenter）で単語と単語の間にだけ改行してよい印（<wbr>）を入れる。
 // 単語の前に付いた記号（「～」「-」「→」「'」「「」など）は単語とつなげ（WORD JOINER）、改行するときは記号の前で改行する。
@@ -481,7 +481,7 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
     var closing = /^[)）\]］}｝」』】〕〉》”’!！?？、。，,.．:：;；…‥]+$/;
     var joining = /^[☆★・♪♥]+$/;
     var brackets = /「[^「」]*」|『[^『』]*』/g;
-    document.querySelectorAll('.database-title').forEach(function (title) {
+    document.querySelectorAll('.database-title, .stats-table td').forEach(function (title) {
         var walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
         var nodes = [];
         while (walker.nextNode()) nodes.push(walker.currentNode);
