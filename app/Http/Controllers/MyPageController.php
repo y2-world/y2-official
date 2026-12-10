@@ -20,7 +20,8 @@ class MyPageController extends Controller
     {
         // Yuki 本人のアカウントは、マイページに一部しか参加記録を登録していないので、Yuki's Setlists の記録の stats（Yuki's Stats）へ
         if (Auth::guard('external')->user()->is_yuki) {
-            return redirect()->route('stats.index', ['tab' => 'personal']);
+            // 開くタブ（?stats_tab=）と、そのタブだけを出す指定（?only=map / ?only=stamps、マイページの My Map・My Stamps から）はそのまま引き継ぐ
+            return redirect()->route('stats.index', ['tab' => 'personal'] + request()->only('stats_tab', 'only'));
         }
 
         return $this->render(Auth::guard('external')->user());

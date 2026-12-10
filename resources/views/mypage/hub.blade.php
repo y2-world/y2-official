@@ -65,6 +65,20 @@
                             <i class="fa-solid fa-chevron-right select-card-arrow"></i>
                         </a>
 
+                        <a href="{{ route('mypage.stats', ['stats_tab' => 'stamps', 'only' => 'stamps']) }}" class="select-card">
+                            <span class="select-card-body">
+                                <span class="select-card-title"><i class="fa-solid fa-stamp" style="margin-right: 10px;"></i> My Stamps</span>
+                            </span>
+                            <i class="fa-solid fa-chevron-right select-card-arrow"></i>
+                        </a>
+
+                        <a href="{{ route('mypage.stats', ['stats_tab' => 'map', 'only' => 'map']) }}" class="select-card">
+                            <span class="select-card-body">
+                                <span class="select-card-title"><i class="fa-solid fa-map-location-dot" style="margin-right: 10px;"></i> My Map</span>
+                            </span>
+                            <i class="fa-solid fa-chevron-right select-card-arrow"></i>
+                        </a>
+
                         <a href="{{ route('mypage.settings') }}" class="select-card">
                             <span class="select-card-body">
                                 <span class="select-card-title"><i class="fa-solid fa-gear" style="margin-right: 10px;"></i> Settings</span>

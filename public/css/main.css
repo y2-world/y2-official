@@ -6860,3 +6860,6 @@ tr.table-empty-row > td {
         margin-top: 3px;
     }
 }
+
+/* My Map・My Stamps（My Statistics の ?only=map / ?only=stamps）：全体の数字のカードは出さない（スマホの .stats-cards の display: flex !important より強く） */
+.stats-cards.is-only-tab-hidden { display: none !important; }

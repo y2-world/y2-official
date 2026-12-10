@@ -1,10 +1,12 @@
 @extends('layouts.app')
 
-@section('title', 'My Statistics')
+@section('title', ['map' => 'My Map', 'stamps' => 'My Stamps'][request('only')] ?? 'My Statistics')
 @section('og_title', 'My Statistics - Yuki Official')
 
 @section('content')
 @php
+    // マイページの My Map・My Stamps から（?only=map / ?only=stamps）：そのタブと同じ内容だけを出す（全体の数字とタブは出さない）
+    $onlyTab = in_array(request('only'), ['map', 'stamps'], true) ? request('only') : null;
     // プロフィール画面として、本人以外がこの統計を見ることがある（My Statistics を公開しているユーザー）。
     // 参加記録の一覧・詳細などの本人だけが開けるページへのリンクは、本人以外にはDatabaseのページ（公式の曲・アーティスト・ライブ）にし、
     // それが無いもの（自分で登録したアーティストなど）はリンクなしの文字にする。アーティスト別のstats・スタンプ帳は ?user= でその人の分を開く
@@ -44,13 +46,13 @@
                         <p class="stats-subtitle" style="margin-top: 20px;">参加したライブの記録</p>
                     @else
                     <div style="text-align: center;">
-                        <h1 class="stats-title" style="margin-bottom: 0;">My Statistics</h1>
+                        <h1 class="stats-title" style="margin-bottom: 0;">{{ ['map' => 'My Map', 'stamps' => 'My Stamps'][$onlyTab] ?? 'My Statistics' }}</h1>
                     </div>
-                    <p class="stats-subtitle" style="margin-top: 10px;">参加したライブの記録</p>
+                    <p class="stats-subtitle" style="margin-top: 10px;">{{ ['map' => '訪れた場所を探索', 'stamps' => '参加したライブのアーティストごとに、演奏された曲を集めよう'][$onlyTab] ?? '参加したライブの記録' }}</p>
                     @endif
 
                     <!-- Overall Stats Cards -->
-                    <div class="row stats-cards">
+                                        <div class="row stats-cards{{ $onlyTab ? ' is-only-tab-hidden' : '' }}">
                         <div class="col-md-3 col-sm-6 mb-4">
                             <div class="stat-card">
                                 <div class="stat-icon">
@@ -90,7 +92,7 @@
                     </div>
 
                     {{-- 全体のstatsと同じく、タブで分ける：Songs（曲）／Data（参加記録・アーティスト・時期）／Stamps（スタンプ帳）／Map（会場・都道府県）／Artists（アーティスト別のstatsへ移動） --}}
-                    <div class="stats-tab-bar">
+                    <div class="stats-tab-bar" @if ($onlyTab) style="display: none;" @endif>
                         <button type="button" class="stats-tab-btn is-active" data-stats-tab="songs">Songs</button>
                         <button type="button" class="stats-tab-btn" data-stats-tab="data">Data</button>
                         <button type="button" class="stats-tab-btn" data-stats-tab="stamps">Stamps</button>

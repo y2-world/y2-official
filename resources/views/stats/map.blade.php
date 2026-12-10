@@ -391,6 +391,15 @@
         apply();
         var url = new URL(window.location.href);
         if (isWorld) url.searchParams.set('view', 'world'); else url.searchParams.delete('view');
+        // 選んでいた都道府県・国が切り替えた先の地図に無ければ、カードを閉じて選んでいない状態に戻す
+        var selected = document.querySelector('.venue-map-pref.is-selected');
+        var group = document.getElementById(isWorld ? 'venueMapWorld' : 'venueMapShapes');
+        if (selected && !group.contains(selected)) {
+            document.querySelectorAll('.venue-map-pref.is-selected').forEach(function (el) { el.classList.remove('is-selected'); });
+            document.getElementById('venueMapPanel').style.display = 'none';
+            layoutEl.classList.remove('has-selection');
+            url.searchParams.delete('pref');
+        }
         history.replaceState(null, '', url);
     }
     // 世界地図の中の日本のまわり（切り替えのアニメーションで、ここから広げる・ここへ寄る）

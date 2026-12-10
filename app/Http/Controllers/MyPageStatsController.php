@@ -19,13 +19,10 @@ class MyPageStatsController extends Controller
     use ComputesDbSongStamps;
     use SplitsKindRef;
 
-    // My Stamp Books一覧（アーティストごとのスタンプ帳への入り口）。
-    // 対象は自分が出席記録を残しているアーティスト（公式・ユーザー登録の両方）のみ。
+    // My Stamp Books一覧（/mypage/stamp-books）は、My Stamps（My Statistics の Stamps タブと同じ内容：スタンプ帳とアーティストごとのランキング）へ
     public function index()
     {
-        $stampBookArtists = $this->stampBookArtists(Auth::guard('external')->user());
-
-        return view('mypage.stats.stamps_index', compact('stampBookArtists'));
+        return redirect()->route('mypage.stats', ['stats_tab' => 'stamps', 'only' => 'stamps']);
     }
 
     // スタンプ帳があるアーティスト（[['ref' => 'official-1', 'name' => ...], ...]）。

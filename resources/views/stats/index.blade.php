@@ -10,11 +10,13 @@
         <div class="row justify-content-center">
             <div class="col-xl-10">
                 <div class="element js-fadein">
-                    <h1 class="stats-title">Yuki's Statistics</h1>
-                    <p class="stats-subtitle">ライブ参加履歴とデータ分析</p>
+                    {{-- Yuki's Map・Yuki's Stamps（マイページの My Map・My Stamps から ?only=map / ?only=stamps）：そのタブと同じ内容だけを出す（全体の数字とタブは出さない） --}}
+                    @php $onlyTab = in_array(request('only'), ['map', 'stamps'], true) ? request('only') : null; @endphp
+                    <h1 class="stats-title">{{ ['map' => "Yuki's Map", 'stamps' => "Yuki's Stamps"][$onlyTab] ?? "Yuki's Statistics" }}</h1>
+                    <p class="stats-subtitle">{{ ['map' => '訪れた場所を探索', 'stamps' => '参加したライブのアーティストごとに、演奏された曲を集めよう'][$onlyTab] ?? 'ライブ参加履歴とデータ分析' }}</p>
 
                     <!-- Overall Stats Cards -->
-                    <div class="row stats-cards">
+                    <div class="row stats-cards{{ $onlyTab ? ' is-only-tab-hidden' : '' }}">
                         <div class="col-md-3 col-sm-6 mb-4">
                             <div class="stat-card">
                                 <div class="stat-icon">
@@ -54,7 +56,7 @@
                     </div>
 
                     {{-- 集計をタブで分ける：Songs（曲）／Data（アーティスト・時期）／Stamps（スタンプ帳）／Map（会場・都道府県）／Artists（アーティスト別のstatsへ移動） --}}
-                    <div class="stats-tab-bar">
+                    <div class="stats-tab-bar" @if ($onlyTab) style="display: none;" @endif>
                         <button type="button" class="stats-tab-btn is-active" data-stats-tab="songs">Songs</button>
                         <button type="button" class="stats-tab-btn" data-stats-tab="data">Data</button>
                         <button type="button" class="stats-tab-btn" data-stats-tab="stamps">Stamps</button>
