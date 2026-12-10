@@ -129,16 +129,67 @@
 
     <script>
     (function () {
-        // 選んだ画像を丸の中に出す
+        // 選んだ画像を丸の中に出す。送る前にブラウザで縮めて圧縮し（カバー写真と同じ：長い辺 2000px・JPEG）、
+        // 丸の中にも縮めたあとの画像を出す（元の大きな写真を持ったままだと、iPhone で保存後に戻ったときなどにページが落ちることがある）
         var input = document.getElementById('avatar');
         var preview = document.getElementById('settingsAvatarPreview');
         var initial = document.getElementById('settingsAvatarInitial');
+        var submitButton = input.form.querySelector('button[type="submit"]');
+        var localUrl = null;
+        var compress = function (file) {
+            return new Promise(function (resolve) {
+                var img = new Image();
+                var url = URL.createObjectURL(file);
+                img.onload = function () {
+                    var max = 2000;
+                    var scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+                    var canvas = document.createElement('canvas');
+                    canvas.width = Math.round(img.naturalWidth * scale);
+                    canvas.height = Math.round(img.naturalHeight * scale);
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    // 元の大きな写真は、縮めたらすぐ手放す
+                    URL.revokeObjectURL(url);
+                    img.onload = img.onerror = null;
+                    img.src = '';
+                    canvas.toBlob(function (blob) {
+                        canvas.width = canvas.height = 0;
+                        if (!blob || (blob.size >= file.size && scale === 1)) { resolve(file); return; }
+                        resolve(new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+                    }, 'image/jpeg', 0.85);
+                };
+                img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+                img.src = url;
+            });
+        };
         input.addEventListener('change', function () {
             var file = input.files && input.files[0];
             if (!file || !file.type.startsWith('image/')) return;
-            preview.src = URL.createObjectURL(file);
-            preview.hidden = false;
-            initial.hidden = true;
+            // 縮めているあいだは「保存する」を押せないようにする
+            if (submitButton) submitButton.disabled = true;
+            compress(file).then(function (small) {
+                if (small !== file && window.DataTransfer) {
+                    var dt = new DataTransfer();
+                    dt.items.add(small);
+                    input.files = dt.files;
+                }
+                if (localUrl) URL.revokeObjectURL(localUrl);
+                localUrl = URL.createObjectURL(small);
+                preview.src = localUrl;
+                preview.hidden = false;
+                initial.hidden = true;
+                if (submitButton) submitButton.disabled = false;
+            });
+        });
+        // ページを離れるときは、選んだ画像をメモリから手放し、ファイル欄も空にする（iPhone の Safari がブラウザバックで選んだ写真を欄に戻そうとして落ちることがあるため）。
+        // ブラウザバックでそのまま復元されたときは読み込み直す
+        window.addEventListener('pagehide', function () {
+            if (!localUrl) return;
+            input.value = '';
+            preview.removeAttribute('src');
+            URL.revokeObjectURL(localUrl);
+        });
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted && localUrl) location.reload();
         });
         // 自己紹介の文字数
         var bio = document.getElementById('bio');

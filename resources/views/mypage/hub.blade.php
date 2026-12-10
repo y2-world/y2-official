@@ -10,8 +10,8 @@
             <div class="col-xl-8">
                 <div class="element js-fadein">
                     <div style="text-align: center;">
-                        <h1 class="stats-title" style="margin-bottom: 0;">My Page</h1>
-                        {{-- 自分のアイコンと名前。押すとプロフィールへ --}}
+                        {{-- 見出しの代わりに、自分のアイコンと名前（メニューが増えたので「My Page」の見出しは出さず上を詰める）。押すとプロフィールへ --}}
+                        <h1 class="visually-hidden">My Page</h1>
                         @php $me = Auth::guard('external')->user(); @endphp
                         <a href="{{ route('mypage.users.show', $me->id) }}" class="hub-profile-link">
                             @if ($me->avatar_url)
@@ -22,10 +22,12 @@
                             <span>{{ $me->name ?: 'ゲスト' }}</span>
                         </a>
                         <style>
-                            .hub-profile-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 1.1rem; color: rgba(255, 255, 255, 0.9); text-decoration: none; }
-                            .hub-profile-link:hover { color: #fff; text-decoration: none; }
-                            .hub-profile-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255, 255, 255, 0.8); }
-                            .hub-profile-avatar--placeholder { display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.2); color: #fff; font-size: 0.75rem; }
+                            .hub-profile-link { display: inline-flex; align-items: center; gap: 10px; padding: 6px 16px 6px 6px; border-radius: 30px; font-size: 1.4rem; color: #fff; text-decoration: none; transition: background 0.2s ease, transform 0.2s ease; }
+                            /* ホバー：メニューのカードと同じく少し浮かせ、うすい白の背景を敷く。アイコンの枠を白くする */
+                            .hub-profile-link:hover { color: #fff; text-decoration: none; background: rgba(255, 255, 255, 0.15); transform: translateY(-2px); }
+                            .hub-profile-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255, 255, 255, 0.85); transition: border-color 0.2s ease; }
+                            .hub-profile-link:hover .hub-profile-avatar { border-color: #fff; }
+                            .hub-profile-avatar--placeholder { display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.2); color: #fff; font-size: 1rem; }
                         </style>
                     </div>
 

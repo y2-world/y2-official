@@ -75,10 +75,12 @@
             if (submitButton) submitButton.disabled = false;
         });
     });
-    // ページを離れるときは、選んだ写真をメモリから手放す。戻ってきたとき（ブラウザバックでそのまま復元されたとき）は読み込み直して今の状態を出す
+    // ページを離れるときは、選んだ写真をメモリから手放す。戻ってきたとき（ブラウザバックでそのまま復元されたとき）は読み込み直して今の状態を出す。
+    // ファイル欄も空にする（写真を選んで保存したあとブラウザバックすると、iPhone の Safari が選んだ写真を欄に戻そうとして落ちることがあるため。送る中身は離れる前にできているので、送信には影響しない）
     var localUrl = null;
     window.addEventListener('pagehide', function () {
         if (!localUrl) return;
+        input.value = '';
         preview.style.backgroundImage = '';
         if (hero) hero.style.removeProperty('--cover-image');
         URL.revokeObjectURL(localUrl);
