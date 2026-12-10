@@ -32,7 +32,7 @@
             @endphp
             {{-- タイトルの最後の2文字と「>」は改行しない1つのかたまりにする（「>」や閉じかっこだけが次の行に落ちないように。splitTitleTail） --}}
             @php [$titleHead, $titleTail] = splitTitleTail($tour->title ?? ''); @endphp
-            <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ $titleHead }}<span style="white-space: nowrap;">{{ $titleTail }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></span></a>@else{{ $tour->title ?? '' }}@endif</h1>
+            <h1 class="database-title" style="">@if ($tourLink)<a href="{{ $tourLink }}" class="header-link">{{ $titleHead }}@if (preg_match('/^[「『]/u', $titleTail))<wbr>@endif<span style="white-space: nowrap;">{{ $titleTail }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></span></a>@else{{ $tour->title ?? '' }}@endif</h1>
             @php
                 // 参加アーティストのボタン（セトリの上）：同じフェスのほかの記録か「+」があるとき。フェス・ゲスト出演のイベント（type 2）は1組だけでも出す（アーティスト名はそこに出るので、見出しには出さない）
                 $showFesArtists = $sameFesAttendances->isNotEmpty() || $sameFesAddUrl

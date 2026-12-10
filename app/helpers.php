@@ -1496,9 +1496,19 @@ if (!function_exists('splitTitleTail')) {
     {
         $title = rtrim((string) $title);
         if (preg_match('/[A-Za-z0-9][A-Za-z0-9\'’.!?&+\-]*[^\sA-Za-z0-9]{0,3}$/u', $title, $m) && mb_strlen($m[0]) > 2 && mb_strlen($m[0]) <= 20) {
-            return [mb_substr($title, 0, -mb_strlen($m[0])), $m[0]];
+            $parts = [mb_substr($title, 0, -mb_strlen($m[0])), $m[0]];
+        } else {
+            $parts = [mb_substr($title, 0, -2), mb_substr($title, -2)];
+        }
+        // カギカッコ（「…」『…』）の途中で分けない：最後の部分がカッコの中から始まるときは、カッコの始まりから最後の部分にする
+        // （カッコの中をひとかたまりにする改行のため。20文字までのときだけ）
+        foreach (['「' => '」', '『' => '』'] as $open => $close) {
+            $at = mb_strrpos($parts[0], $open);
+            if ($at !== false && mb_strpos(mb_substr($parts[0], $at), $close) === false && mb_strlen($parts[0]) - $at + mb_strlen($parts[1]) <= 20) {
+                $parts = [mb_substr($parts[0], 0, $at), mb_substr($parts[0], $at) . $parts[1]];
+            }
         }
 
-        return [mb_substr($title, 0, -2), mb_substr($title, -2)];
+        return $parts;
     }
 }

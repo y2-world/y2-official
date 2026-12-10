@@ -473,31 +473,54 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
 // CSS（word-break: keep-all）だけだと、空白なしで続く日本語が1行に入らないときに単語の途中で切れるので、
 // ブラウザの単語の区切り（Intl.Segmenter）で単語と単語の間にだけ改行してよい印（<wbr>）を入れる。
 // 単語の前に付いた記号（「～」「-」「→」「'」「「」など）は単語とつなげ（WORD JOINER）、改行するときは記号の前で改行する。
-// 閉じる記号（「!」「」」「”」など）と、間をつなぐ記号（「☆」「・」など）は今までどおり（閉じる記号だけが次の行に行かないように）
+// 閉じる記号（「!」「」」「”」など）と、間をつなぐ記号（「☆」「・」など）は今までどおり（閉じる記号だけが次の行に行かないように）。
+// カギカッコ（「…」『…』）は中をひとかたまりにし、1行に入るならカッコの前後だけで改行する（入らないときは中でも改行する）
 (function () {
     if (!window.Intl || !Intl.Segmenter) return;
     var segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
+    var closing = /^[)）\]］}｝」』】〕〉》”’!！?？、。，,.．:：;；…‥]+$/;
+    var joining = /^[☆★・♪♥]+$/;
+    var brackets = /「[^「」]*」|『[^『』]*』/g;
     document.querySelectorAll('.database-title').forEach(function (title) {
         var walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
         var nodes = [];
         while (walker.nextNode()) nodes.push(walker.currentNode);
         nodes.forEach(function (node) {
-            var segments = Array.from(segmenter.segment(node.nodeValue));
-            if (segments.length < 2) return;
-            var fragment = document.createDocumentFragment();
-            var closing = /^[)）\]］}｝」』】〕〉》”’!！?？、。，,.．:：;；…‥]+$/;
-            var joining = /^[☆★・♪♥]+$/;
+            var text = node.nodeValue;
             var quotes = {};
-            segments.forEach(function (segment, i) {
-                var prev = segments[i - 1], next = segments[i + 1];
-                // まっすぐな引用符（" '）は、同じ引用符がそれまでに偶数個なら開き（単語の前）、奇数個なら閉じ
-                var straight = /^["']$/.test(segment.segment);
-                var isClosing = straight ? (quotes[segment.segment] || 0) % 2 === 1 : closing.test(segment.segment);
-                if (straight) quotes[segment.segment] = (quotes[segment.segment] || 0) + 1;
-                var leading = !segment.isWordLike && !/\s/.test(segment.segment) && !isClosing && !joining.test(segment.segment) && next && next.isWordLike;
-                if (prev && prev.isWordLike && (segment.isWordLike || leading)) fragment.appendChild(document.createElement('wbr'));
-                fragment.appendChild(document.createTextNode(segment.segment + (leading ? '\u2060' : '')));
-            });
+            // 文字を単語に分けて <wbr> を入れたものを into に足す
+            var addWords = function (into, part) {
+                var segments = Array.from(segmenter.segment(part));
+                segments.forEach(function (segment, i) {
+                    var prev = segments[i - 1], next = segments[i + 1];
+                    // まっすぐな引用符（" '）は、同じ引用符がそれまでに偶数個なら開き（単語の前）、奇数個なら閉じ
+                    var straight = /^["']$/.test(segment.segment);
+                    var isClosing = straight ? (quotes[segment.segment] || 0) % 2 === 1 : closing.test(segment.segment);
+                    if (straight) quotes[segment.segment] = (quotes[segment.segment] || 0) + 1;
+                    var leading = !segment.isWordLike && !/\s/.test(segment.segment) && !isClosing && !joining.test(segment.segment) && next && next.isWordLike;
+                    if (prev && prev.isWordLike && (segment.isWordLike || leading)) into.appendChild(document.createElement('wbr'));
+                    into.appendChild(document.createTextNode(segment.segment + (leading ? '\u2060' : '')));
+                });
+            };
+            brackets.lastIndex = 0;
+            if (!brackets.test(text) && Array.from(segmenter.segment(text)).length < 2) return;
+            var fragment = document.createDocumentFragment();
+            var pos = 0, match;
+            brackets.lastIndex = 0;
+            while ((match = brackets.exec(text))) {
+                var before = text.slice(pos, match.index);
+                addWords(fragment, before);
+                // カッコの前に空白が無ければ、カッコの前で改行してよい印
+                if (before && !/\s$/.test(before)) fragment.appendChild(document.createElement('wbr'));
+                var box = document.createElement('span');
+                box.className = 'title-bracket';
+                addWords(box, match[0]);
+                fragment.appendChild(box);
+                pos = match.index + match[0].length;
+                // カッコのすぐ後に文字・数字が続くなら、カッコの後で改行してよい印（「〜」などの記号は前とつなげたまま）
+                if (/^[\p{L}\p{N}]/u.test(text.slice(pos))) fragment.appendChild(document.createElement('wbr'));
+            }
+            addWords(fragment, text.slice(pos));
             node.parentNode.replaceChild(fragment, node);
         });
     });

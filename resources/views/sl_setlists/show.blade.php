@@ -36,7 +36,7 @@
             {{-- Database のライブと結び付いているときは、ツアー名から Database のライブページへ --}}
             {{-- タイトルの最後の2文字と「>」は改行しない1つのかたまりにする（「>」や閉じかっこだけが次の行に落ちないように。splitTitleTail） --}}
             @php [$titleHead, $titleTail] = splitTitleTail($setlists->title ?? ''); @endphp
-            <h1 class="database-title" style="">@if ($titleConcertId)<a href="{{ route('live.show', $titleConcertId) }}" class="header-link">{{ $titleHead }}<span style="white-space: nowrap;">{{ $titleTail }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></span></a>@else{{ $setlists->title }}@endif</h1>
+            <h1 class="database-title" style="">@if ($titleConcertId)<a href="{{ route('live.show', $titleConcertId) }}" class="header-link">{{ $titleHead }}@if (preg_match('/^[「『]/u', $titleTail))<wbr>@endif<span style="white-space: nowrap;">{{ $titleTail }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></span></a>@else{{ $setlists->title }}@endif</h1>
             <p class="database-subtitle" style="">
                 {{ date('Y.m.d', strtotime($setlists->date)) }}@if (filled($setlists->note)) {{ $setlists->note }}@endif<br>
                 <a href="{{ url('/venue?keyword=' . urlencode($setlists->venue)) }}" class="header-link">
