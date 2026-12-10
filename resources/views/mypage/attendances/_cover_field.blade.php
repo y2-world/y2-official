@@ -41,8 +41,12 @@
                 canvas.width = Math.round(img.naturalWidth * scale);
                 canvas.height = Math.round(img.naturalHeight * scale);
                 canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                // 元の大きな写真は、縮めたらすぐ手放す（iPhone の写真は大きく、持ったままだとページが落ちることがある）
                 URL.revokeObjectURL(url);
+                img.onload = img.onerror = null;
+                img.src = '';
                 canvas.toBlob(function (blob) {
+                    canvas.width = canvas.height = 0;
                     if (!blob || (blob.size >= file.size && scale === 1)) { resolve(file); return; }
                     resolve(new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
                 }, 'image/jpeg', 0.85);
@@ -56,17 +60,31 @@
         var file = input.files && input.files[0];
         if (!file || !file.type.startsWith('image/')) return;
         remove.value = '0';
-        show(URL.createObjectURL(file));
         // 縮めているあいだは「更新」を押せないようにする
         if (submitButton) submitButton.disabled = true;
+        // プレビュー・見出しには、縮めたあとの写真を出す（元の大きな写真を出すと、iPhone で保存後に戻ったときなどにページが落ちることがある）
         compress(file).then(function (small) {
             if (small !== file && window.DataTransfer) {
                 var dt = new DataTransfer();
                 dt.items.add(small);
                 input.files = dt.files;
             }
+            if (localUrl) URL.revokeObjectURL(localUrl);
+            localUrl = URL.createObjectURL(small);
+            show(localUrl);
             if (submitButton) submitButton.disabled = false;
         });
+    });
+    // ページを離れるときは、選んだ写真をメモリから手放す。戻ってきたとき（ブラウザバックでそのまま復元されたとき）は読み込み直して今の状態を出す
+    var localUrl = null;
+    window.addEventListener('pagehide', function () {
+        if (!localUrl) return;
+        preview.style.backgroundImage = '';
+        if (hero) hero.style.removeProperty('--cover-image');
+        URL.revokeObjectURL(localUrl);
+    });
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted && localUrl) location.reload();
     });
     // 見出しの写真・下のプレビューを押すと、今出ている写真（選び直した写真も）をポップアップで出す
     if (hero) hero.addEventListener('click', function (e) {

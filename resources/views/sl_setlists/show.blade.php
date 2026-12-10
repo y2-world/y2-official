@@ -506,7 +506,7 @@
                 @endif
 
                 {{-- 前後リンク --}}
-                <div style="display: flex; justify-content: space-between; margin-top: 40px; padding-bottom: 40px;">
+                <div style="display: flex; justify-content: space-between; margin-top: 40px;">
                     @if (!empty($previous))
                         <a href="{{ route('setlists.show', $previous->id) }}{{ $from ? '?from=' . $from : '' }}" rel="prev"
                            style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
@@ -524,6 +524,31 @@
                         </a>
                     @endif
                 </div>
+                {{-- Back は、この公演を開く前に見ていたページ（一覧・アーティスト・年・曲のページなど）へ（投稿ページの Back と同じ）。
+                     Previous / Next で公演を移っても、写真を保存しても（同じ公演のページに戻る）、その前のページを覚えておく。サイトの外から来たとき・覚えていないときは一覧へ --}}
+                <div style="text-align: center; margin-top: 1.5rem; padding-bottom: 40px;">
+                    <a href="{{ route('setlists.index') }}" id="setlistBackLink" style="color: #888; font-size: 0.9rem;">
+                        <i class="fa-solid fa-arrow-left"></i> Back
+                    </a>
+                </div>
+                <script>
+                (function () {
+                    var link = document.getElementById('setlistBackLink');
+                    var ref = document.referrer;
+                    var sameSite = ref.indexOf(location.origin + '/') === 0;
+                    var path = sameSite ? new URL(ref).pathname : '';
+                    var fromShowPages = /^\/setlists\/\d+(\/cover)?$/.test(path);
+                    try {
+                        if (sameSite && !fromShowPages) {
+                            sessionStorage.setItem('setlistBackUrl', ref);
+                        } else if (!sameSite) {
+                            sessionStorage.removeItem('setlistBackUrl');
+                        }
+                        var saved = sessionStorage.getItem('setlistBackUrl');
+                        if (saved) link.href = saved;
+                    } catch (e) {}
+                })();
+                </script>
             </div>
         </div>
     </div>
