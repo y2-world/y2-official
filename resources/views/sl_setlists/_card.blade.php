@@ -17,7 +17,7 @@
             @if (!empty($cardExtra))
                 <span class="live-list-card-extra posted-cell">{!! $cardExtra !!}</span>
             @endif
-            <span class="live-list-card-no">#{{ $number }}</span>
+            <span class="live-list-card-no"><span class="live-list-card-hash">#</span>{{ $number }}</span>
         </span>
     </div>
     @if (!empty($artistName))

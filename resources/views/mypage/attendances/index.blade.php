@@ -556,7 +556,7 @@
                 visible.forEach(function (row, i) {
                     var n = table.dataset.countDown === '1' ? visible.length - i : i + 1;
                     var no = row.querySelector('.live-list-card-no');
-                    if (no) { no.textContent = '#' + n; } else { row.cells[0].textContent = n; }
+                    if (no) { no.innerHTML = '<span class="live-list-card-hash">#</span>' + n; } else { row.cells[0].textContent = n; }
                 });
             }
             if (visible.length === 0) {

@@ -92,6 +92,8 @@ class ArtistController extends Controller
         $filterVenue = request()->query('venue');
         // Live Type（/setlists と同じ）：1 = 単独ライブ、2 = フェス
         $filterType = request()->query('type');
+        // 並び：?order= があればそれ。なければ表示で決める（一覧＝古い順、カード＝新しい順）
+        $order = in_array(request('order'), ['new', 'old'], true) ? request('order') : (request()->cookie('slListView') === 'compact' ? 'old' : 'new');
         $setlists = SlSetlist::where(function ($query) use ($artist, $artistId) {
             $query->where('artist_id', $artist->id)
                 ->orWhere(function ($query) use ($artistId) {
@@ -104,9 +106,8 @@ class ArtistController extends Controller
         ->when($filterType === '1', fn ($query) => $query->where('fes', 0))
         ->when($filterType === '2', fn ($query) => $query->whereIn('fes', [1, 2]))
         ->tap(fn ($query) => \App\Support\YukiSetlistRows::filterPosted($query))
-        // 新しい順（マイページの参加記録のアーティスト別と同じ）
-        ->orderBy('date', 'desc')
-        ->orderBy('id', 'desc')
+        ->orderBy('date', $order === 'old' ? 'asc' : 'desc')
+        ->orderBy('id', $order === 'old' ? 'asc' : 'desc')
         ->paginate(100)
         ->withQueryString();
 
@@ -151,6 +152,7 @@ class ArtistController extends Controller
             'filterYear' => $filterYear,
             'filterType' => $filterType,
             'filterVenue' => $filterVenue,
+            'order' => $order,
             'hasDatabase' => $hasDatabase,
             'setlists' => $setlists,
             'artist' => $artist,

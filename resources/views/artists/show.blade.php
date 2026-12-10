@@ -23,6 +23,7 @@
                     {{-- /setlists と同じ Stats と Live Type。Stats はこのアーティストの統計、Live Type は選んでいる年を引き継ぐ --}}
                     @php $typeUrl = fn ($type) => url('/setlists/artists', $artist->id) . (($q = http_build_query(array_filter(['year' => $filterYear, 'type' => $type]))) ? '?' . $q : ''); @endphp
                     <a class="year-select year-select-link year-select-icon" href="{{ route('stats.artist', $artist->id) }}" title="Stats" aria-label="Stats"><i class="fa-solid fa-chart-simple"></i></a>
+                    @include('sl_setlists._view_toggle', ['order' => $order, 'defaultOrder' => null, 'orderFollowsView' => !in_array(request('order'), ['new', 'old'], true)])
                     <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
                         <option value="" disabled>Live Type</option>
                         @php $postedSelected = \App\Support\YukiSetlistRows::postedOnly(); @endphp
@@ -79,7 +80,7 @@
             <div class="live-list-cards">
                 @foreach ($setlists as $setlist)
                     @include('sl_setlists._card', [
-                        'setlistId' => $setlist->id, 'date' => $setlist->date, 'number' => $setlists->total() - ($setlists->currentPage() - 1) * $setlists->perPage() - $loop->index,
+                        'setlistId' => $setlist->id, 'date' => $setlist->date, 'number' => $order === 'old' ? ($setlists->currentPage() - 1) * $setlists->perPage() + $loop->iteration : $setlists->total() - ($setlists->currentPage() - 1) * $setlists->perPage() - $loop->index,
                         'title' => $setlist->title, 'url' => route('setlists.show', $setlist->id) . '?from=artist-' . $artist->id,
                         'venue' => $setlist->venue,
                     ])

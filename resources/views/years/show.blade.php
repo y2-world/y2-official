@@ -21,6 +21,7 @@
                     {{-- /setlists と同じ Stats と Live Type --}}
                     @php $typeQuery = $filterType ? 'type=' . $filterType : ''; @endphp
                     <a class="year-select year-select-link year-select-icon" href="{{ route('stats.index', ['tab' => 'personal']) }}" title="Stats" aria-label="Stats"><i class="fa-solid fa-chart-simple"></i></a>
+                    @include('sl_setlists._view_toggle', ['order' => $order, 'defaultOrder' => 'old'])
                     <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
                         <option value="" disabled>Live Type</option>
                         @php $postedSelected = \App\Support\YukiSetlistRows::postedOnly(); @endphp
@@ -68,7 +69,7 @@
         <div class="live-list-cards">
             @foreach ($setlists as $setlist)
                 @include('sl_setlists._card', [
-                    'setlistId' => $setlist->id, 'date' => $setlist->date, 'number' => $loop->iteration,
+                    'setlistId' => $setlist->id, 'date' => $setlist->date, 'number' => $order === 'new' ? $loop->remaining + 1 : $loop->iteration,
                     'title' => $setlist->title, 'url' => route('setlists.show', $setlist->id) . '?from=year',
                     'artistName' => $setlist->artist_id && $setlist->artist ? $setlist->artist->name : null,
                     'artistUrl' => $setlist->artist_id ? url('/setlists/artists', $setlist->artist_id) : null,

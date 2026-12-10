@@ -60,8 +60,10 @@ class YearController extends Controller
     public function show($yearParam)
     {
         // 指定された年の SlSetlist を取得
+        // 並び順（表示設定のメニュー。?order=new で新しい順。ふだんは古い順）
+        $order = request('order') === 'new' ? 'new' : 'old';
         $setlists = SlSetlist::where('year', $yearParam)
-            ->orderBy('date', 'asc')
+            ->orderBy('date', $order === 'new' ? 'desc' : 'asc')
             ->get();
 
         // SlSetlist が存在しない場合は、404 エラーを返す
@@ -124,7 +126,8 @@ class YearController extends Controller
             'year' => $year,
             'artists' => $artists,
             'years' => $years,
-            'suggestions' => $suggestions
+            'suggestions' => $suggestions,
+            'order' => $order,
         ]);
     }
 

@@ -12,6 +12,7 @@ class EncryptCookies extends Middleware
      * @var array
      */
     protected $except = [
-        //
+        // Yuki's Setlists の一覧の表示（card / compact）。画面の JS が書き、アーティストのページのふだんの並びに使う
+        'slListView',
     ];
 }

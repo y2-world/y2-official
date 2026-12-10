@@ -19,6 +19,7 @@
                         <i class="fa-solid fa-magnifying-glass" style="font-size: 14px;"></i>
                     </button>
                     <a class="year-select year-select-link year-select-icon" href="{{ route('stats.index', ['tab' => 'personal']) }}" title="Stats" aria-label="Stats"><i class="fa-solid fa-chart-simple"></i></a>
+                    @include('sl_setlists._view_toggle', ['order' => $order, 'defaultOrder' => 'new'])
                     <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
                         <option value="" disabled selected>Live Type</option>
                         @php $postedSelected = \App\Support\YukiSetlistRows::postedOnly(); @endphp
@@ -91,7 +92,7 @@
             <p style="color: #718096; text-align: center;">{{ \App\Support\YukiSetlistRows::postedOnly() ? '投稿した公演がありません。' : 'セットリストがありません。' }}</p>
         @endif
         <div class="live-list-cards" id="setlists-container">
-            @include('sl_setlists._list', ['setlists' => $pastSetlists, 'totalCount' => $pastTotalCount, 'type' => $type])
+            @include('sl_setlists._list', ['setlists' => $pastSetlists, 'totalCount' => $pastTotalCount, 'type' => $type, 'order' => $order])
         </div>
         <div class="pagination" id="pagination-links" style="display: none;">
             {!! $pastSetlists->links() !!}

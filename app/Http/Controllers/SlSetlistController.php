@@ -33,7 +33,9 @@ class SlSetlistController extends Controller
         $upcomingTotalCount = $upcomingSetlists->count();
 
         // 今までのライブ（今日より前）
-        $pastQuery = SlSetlist::where('date', '<', $today)->orderBy('date', 'desc');
+        // 並び順（表示設定のメニュー。?order=old で古い順。ふだんは新しい順）
+        $order = request('order') === 'old' ? 'old' : 'new';
+        $pastQuery = SlSetlist::where('date', '<', $today)->orderBy('date', $order === 'old' ? 'asc' : 'desc');
 
         if ($type === '1') {
             $pastQuery->where('fes', 0);
@@ -65,7 +67,8 @@ class SlSetlistController extends Controller
             $html = view('sl_setlists._list', [
                 'setlists' => $pastSetlists,
                 'totalCount' => $pastTotalCount,
-                'type' => $type
+                'type' => $type,
+                'order' => $order,
             ])->render();
             return response()->json([
                 'html' => $html,
@@ -94,7 +97,7 @@ class SlSetlistController extends Controller
             ->toArray();
 
         // ビューにデータを渡して表示する
-        return view('sl_setlists.index', compact('artists', 'allArtists', 'artistGroups', 'upcomingSetlists', 'pastSetlists', 'upcomingTotalCount', 'pastTotalCount', 'years', 'type', 'suggestions'));
+        return view('sl_setlists.index', compact('artists', 'allArtists', 'artistGroups', 'upcomingSetlists', 'pastSetlists', 'upcomingTotalCount', 'pastTotalCount', 'years', 'type', 'suggestions', 'order'));
     }
 
     /**

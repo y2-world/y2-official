@@ -6626,6 +6626,84 @@ td.posted-cell {
 .live-list-card.has-cover .live-list-card-venue:hover {
     color: #fff;
 }
+/* Yuki's Setlists の一覧の表示設定のメニュー（sl_setlists/_view_toggle）。スライダーのボタンの下に出す */
+.live-list-settings {
+    position: absolute;
+    z-index: 1050;
+    min-width: 200px;
+    padding: 12px 14px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    font-size: 0.85rem;
+}
+.live-list-settings-label { font-size: 0.72rem; color: #888; margin: 0 0 6px; }
+.live-list-settings-options + .live-list-settings-label { margin-top: 12px; }
+.live-list-settings-options { display: flex; gap: 6px; }
+.live-list-settings-options > button,
+.live-list-settings-options > a {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid #ddd;
+    border-radius: 999px;
+    background: white;
+    color: #4a5568;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+}
+.live-list-settings-options > button:hover,
+.live-list-settings-options > a:hover { border-color: #667eea; color: #667eea; text-decoration: none; }
+.live-list-settings-options > .is-active,
+.live-list-settings-options > .is-active:hover { background: #667eea; border-color: #667eea; color: white; }
+/* Yuki's Setlists の一覧の「細いカード」表示（sl_setlists/_view_toggle）：1公演1行（番号・日付・アーティスト・タイトル。カードにする前の表と同じ順）。番号の「#」・写真・会場・投稿の印のアイコンは出さない。
+   文字の大きさはカードにする前の表と同じ（スマホ 10px、PC 13px） */
+.live-list-compact .live-list-cards { gap: 6px; }
+.live-list-compact .live-list-card {
+    display: grid;
+    grid-template-columns: auto auto auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 12px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    font-size: 10px;
+}
+.live-list-compact .live-list-card.has-cover { background: white; border-color: rgba(0, 0, 0, 0.06); }
+.live-list-compact .live-list-card-top,
+.live-list-compact .live-list-card-top-right { display: contents; }
+.live-list-compact .live-list-card-no { grid-column: 1; grid-row: 1; min-width: 2.2em; }
+.live-list-compact .live-list-card-hash { display: none; }
+.live-list-compact .live-list-card-date { grid-column: 2; grid-row: 1; }
+/* タイトルが長いときは折り返す */
+.live-list-compact .live-list-card-title { grid-column: 3 / -1; grid-row: 1; white-space: normal; overflow-wrap: anywhere; }
+/* アーティスト名を出さない行（フェス・アーティストのページ）は、タイトルを日付のすぐ右から */
+.live-list-compact .live-list-card-artist + .live-list-card-title { grid-column: 4; }
+.live-list-compact .live-list-card-title::after { border-radius: 8px; }
+.live-list-compact .live-list-card-artist { grid-column: 3; grid-row: 1; align-self: baseline; max-width: 30vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-list-compact .live-list-card-extra { display: none; }
+.live-list-compact .live-list-card-top,
+.live-list-compact .live-list-card-date,
+.live-list-compact .live-list-card-title,
+.live-list-compact .live-list-card-artist,
+.live-list-compact .live-list-card-extra { font-size: inherit; }
+.live-list-compact .live-list-card-venue { display: none; }
+/* 写真のあるカードの白い文字の色を、細いカードではふつうの色に戻す */
+.live-list-compact .live-list-card.has-cover .live-list-card-date { color: #667eea; }
+.live-list-compact .live-list-card.has-cover .live-list-card-title { color: #2d3748; }
+.live-list-compact .live-list-card.has-cover .live-list-card-top,
+.live-list-compact .live-list-card.has-cover .live-list-card-artist { color: #718096; }
+.live-list-compact .live-list-card.has-cover .live-list-card-extra a.posted-link { color: #764ba2; }
+.live-list-compact .live-list-card.has-cover .live-list-card-extra a.posted-add { color: #764ba2; border-color: #764ba2; }
+@media (min-width: 768px) {
+    .live-list-compact .live-list-card { font-size: 13px; }
+    .live-list-compact .live-list-card-artist { max-width: 220px; }
+}
 /* Yuki's Setlists の一覧・マイページの参加記録の一覧（カード）のページ：PC はマイページの Timeline（col-lg-8）と同じくらいの幅で中央に置き、脇をあける */
 @media (min-width: 768px) {
     .live-list-page { max-width: 720px; }
