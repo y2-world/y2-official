@@ -29,7 +29,7 @@
     <span class="section-title-desc">前の演奏から長い間をおいて、久しぶりに演奏された曲</span></h2>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Tour Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($topicRevivals as $index => $row)
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
@@ -93,7 +93,7 @@
     </div>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Tour Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Title</th><th class="count-col">Years</th></tr></thead>
             @foreach (['all' => $topicDormant, 'singles' => $topicDormantSingles] as $kind => $rows)
             <tbody data-kind="{{ $kind }}" @if ($kind === 'singles') style="display: none;" @endif>
                 @foreach ($rows as $index => $row)
@@ -161,7 +161,7 @@
     <span class="section-title-desc">発売から、初めて演奏されるまでに時間がかかった曲</span></h2>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Tour Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($topicLateDebuts as $index => $row)
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
@@ -214,7 +214,7 @@
     </div>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th>Tour Title</th><th>Song Title</th><th class="count-col">Songs</th></tr></thead>
+            <thead><tr><th>Title</th><th>Song Title</th><th class="count-col">Songs</th></tr></thead>
             @foreach ($onlyOnceLists as $kind => $groups)
             <tbody data-only-once-kind="{{ $kind }}" @if ($kind !== 'all') style="display: none;" data-kind-hidden="1" @endif>
                 @foreach ($groups as $index => $group)
@@ -230,7 +230,7 @@
         </table>
         <table class="stats-table stats-table-stacked topic-sp">
             {{-- スマホ：1段目にツアー（ほかの表のツアー名と同じ小さい文字）、2段目に曲（曲名の文字で1行ずつ） --}}
-            <thead><tr><th>Tour Title</th><th class="count-col" rowspan="2">Songs</th></tr><tr><th>Song Title</th></tr></thead>
+            <thead><tr><th>Title</th><th class="count-col" rowspan="2">Songs</th></tr><tr><th>Song Title</th></tr></thead>
             @foreach ($onlyOnceLists as $kind => $groups)
                 @foreach ($groups as $index => $group)
                 <tbody class="stacked-item" data-kind="only-once-{{ $kind }}" @if ($index >= 10) data-more="1" @endif @if ($kind !== 'all') data-kind-hidden="1" @endif @if ($index >= 10 || $kind !== 'all') style="display: none;" @endif>

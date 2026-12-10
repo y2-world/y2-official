@@ -136,7 +136,7 @@ document.addEventListener('change', function (e) {
     <span class="section-title-desc">前に聴いてから何年ぶりに、この公演で聴いたか</span></h2>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Tour Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($welcomeBackGroups as $index => $group)
                 <tr @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>
@@ -172,7 +172,7 @@ document.addEventListener('change', function (e) {
     <span class="section-title-desc">この公演で演奏された曲が、前のツアーから何年ぶりの演奏だったか</span></h2>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Tour Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($returnsGroups as $index => $group)
                 <tr @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>

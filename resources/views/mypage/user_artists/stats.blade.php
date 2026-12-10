@@ -24,7 +24,7 @@
 
                     <div class="row stats-cards">
                         @foreach([
-                            ['value' => $overallStats['total_concerts'], 'label' => 'Total Lives', 'icon' => 'fa-guitar'],
+                            ['value' => $overallStats['total_concerts'], 'label' => 'Total Shows', 'icon' => 'fa-guitar'],
                             ['value' => $overallStats['total_songs'], 'label' => 'Total Songs', 'icon' => 'fa-music'],
                             ['value' => $overallStats['unique_songs_played'], 'label' => 'Songs Performed', 'icon' => 'fa-star'],
                             ['value' => $overallStats['avg_setlist_length'], 'label' => 'Avg Songs/Show', 'icon' => 'fa-chart-line'],

@@ -62,7 +62,7 @@
     </div>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Tour Title</th><th class="count-col">Date</th></tr></thead>
+            <thead><tr><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Title</th><th class="count-col">Date</th></tr></thead>
             @foreach (['exclude' => $topicRecentFirst, 'all' => $topicRecentFirstAll] as $kind => $rows)
             <tbody data-recent-kind="{{ $kind }}" @if ($kind !== $recentDefault) style="display: none;" data-kind-hidden="1" @endif>
                 @foreach ($rows as $index => $row)
@@ -116,7 +116,7 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
     <span class="section-title-desc">自分が聴いた中で、前に聴いてから久しぶりに聴いた曲</span></h2>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Tour Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($topicWelcomeBack as $index => $row)
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
@@ -147,7 +147,7 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
     <span class="section-title-desc">参加したライブで聴いた曲が、前のツアーから何年ぶりの演奏だったか</span></h2>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Tour Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($topicHeardRevivals as $index => $row)
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
@@ -180,7 +180,7 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
     <span class="section-title-desc">自分が聴いた曲で、最後に聴いてからいちばん長い間聴いていない曲</span></h2>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Tour Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($topicPersonalDormant as $index => $row)
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>

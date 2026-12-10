@@ -70,7 +70,7 @@
     <span class="section-title-desc">前に聴いてから何年ぶりに聴いたか (1年以上)</span></h2>
     <div class="stats-table-container">
         <table class="stats-table">
-            <thead><tr><th class="rank-col">Rank</th><th>Tour Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($listenGaps as $index => $gap)
                 <tr @if ($index >= $shown) data-more="1" style="display: none;" @endif>
@@ -92,7 +92,7 @@
     <span class="section-title-desc">前の演奏から何年ぶりに演奏されたか (1年以上)</span></h2>
     <div class="stats-table-container">
         <table class="stats-table">
-            <thead><tr><th class="rank-col">Rank</th><th>Tour Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($songStats['gaps'] as $index => $gap)
                 <tr @if ($index >= $shown) data-more="1" style="display: none;" @endif>
