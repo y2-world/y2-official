@@ -23,13 +23,13 @@
                 <p class="database-subtitle" style="margin-top: 0;">{{ $songCredit }}</p>
             @endif
             <div style="font-size: 1rem; color: rgba(255, 255, 255, 0.9); line-height: 1.8;">
-                {{-- 歌った人をボタンで並べて、それぞれのページへ（Database のフェスの参加アーティストのボタンと同じ形）。2人以上で歌った曲（ふたりのステージなど）は全員 --}}
+                {{-- 歌った人の名前（それぞれのページへのリンク。ボタンにはしない。Database の曲のページと同じ文字のリンク）。2人以上で歌った曲（ふたりのステージなど）は全員 --}}
                 @if ($song->artist)
-                    <div class="performer-pills performer-pills--hero">
+                    <p class="database-subtitle" style="margin-top: 0;">
                         @foreach ($song->performers() as $performer)
-                            <a href="{{ url('/setlists/artists', $performer->id) }}" class="performer-pill">{{ $performer->name }}</a>
+                            @if (!$loop->first) / @endif<a href="{{ url('/setlists/artists', $performer->id) }}">{{ $performer->name }}</a>
                         @endforeach
-                    </div>
+                    </p>
                 @endif
             </div>
             {{-- Database の曲に結び付いていれば、Database の曲のページと同じ曲の情報を出す --}}
