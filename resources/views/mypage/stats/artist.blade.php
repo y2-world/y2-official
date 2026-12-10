@@ -80,7 +80,7 @@
                     <div class="stats-tab-bar">
                         <button type="button" class="stats-tab-btn is-active" data-stats-tab="songs">Songs</button>
                         {{-- 初めて生で聴いた曲（Recent First Listens・First Listens by Year）は別のタブ --}}
-                        @if (isset($topicHeardRevivals) && (count($topicRecentFirst) || count($topicRecentFirstAll) || count($topicFirstHeard) || !empty($topicAlbumProgress['albums']) || !empty($topicAlbumProgress['singles'])))
+                        @if (isset($topicHeardRevivals) && (count($topicRecentFirst) || count($topicRecentFirstAll) || count($topicFirstHeard) || !empty($topicAlbumProgress['albums']) || !empty($topicAlbumProgress['singles']) || count($topicNotYetHeard ?? [])))
                         <button type="button" class="stats-tab-btn" data-stats-tab="first">First Listens</button>
                         @endif
                         <button type="button" class="stats-tab-btn" data-stats-tab="data">Data</button>
@@ -169,6 +169,7 @@
                     <div class="stats-tab-panel" data-stats-panel="first" style="display: none;">
                     @include('stats._topics_listener', ['topicPart' => 'first'])
                     @include('stats._topics_album_progress', ['albumStampUrl' => $stampsRoute])
+                    @include('stats._topics_not_heard')
                     </div>
                     @endif
 

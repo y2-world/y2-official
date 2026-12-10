@@ -6937,7 +6937,12 @@ tr.table-empty-row > td {
    PC は曲名の列が細くなりすぎないように幅を取る */
 .topic-group-song { line-height: 1.5; }
 .topic-group-song + .topic-group-song { margin-top: 8px; }
-.stats-table.topic-pc td.song-title:has(.topic-group-song) { min-width: 14em; }
+/* 順位のあるトピックスの表（PC。Welcome Back・Long-Awaited Returns I Heard・Long Time No Play・Yet to Hear）は、列の幅をそろえる：
+   曲名の列は 17em（隣のツアー名の長さで細くなったり広くなったりしないように）、右端の列（年数・回数）は 10em。
+   順位の列（th.rank-col）の無い表（Recent First Listens）はそろえず、中身に合わせた幅のまま。
+   全体の stats の同じ表にも効くが、そちらはまだ見ていない */
+.stats-table.topic-pc:has(th.rank-col) td.song-title { width: 17em; min-width: 17em; }
+.stats-table.topic-pc:has(th.rank-col) th.count-col, .stats-table.topic-pc:has(th.rank-col) td.count-col { width: 10em; }
 @media (max-width: 768px) {
     .stats-table-stacked .topic-group-song + .topic-group-song {
         margin-top: 3px;

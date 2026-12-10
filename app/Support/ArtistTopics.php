@@ -691,7 +691,7 @@ class ArtistTopics
 
     // Album Progress：アルバムごとに、収録曲のうち生で聴いた曲の数。聴いた割合の高い順（同じなら聴いた曲が多い順、発売の古い順）。
     // シングル（表題曲）は別枠（'singles'）。ベスト盤・企画盤・ミニアルバム（best / special / mini）は入れない。収録曲はこのアーティストの曲だけ数える。
-    // filter はスタンプ帳の絞り込みの値（?filter=。single / album-ID）。'albums_before' は、初めてライブに行った日の1年前より前に発売されたアルバムだけ（チェックボックスで切り替える）
+    // filter はスタンプ帳の絞り込みの値（?filter=。single / album-ID）。'albums_before' は、発売から1年以内にライブに行っていないアルバムだけ（チェックボックスで切り替える）
     public function albumProgress(array $heard): array
     {
         $heardIds = [];
@@ -723,14 +723,73 @@ class ArtistTopics
         $order = array_flip(array_column($rows, 'filter'));
         usort($rows, fn ($a, $b) => [$b['percent'], $b['heard'], $order[$a['filter']]] <=> [$a['percent'], $a['heard'], $order[$b['filter']]]);
 
+        // 発売から1年以内に、このアーティストのライブ（フェスも）に1回も行っていないアルバムだけ（行っていれば、そのアルバムのツアーに行ったことが多いので入れない。
+        // 「新曲」の決まり（ライブの1年前以降に発売された曲）と同じ1年）。発売から1年たっていないアルバムは、これからツアーがあるかもしれないので入れない
         $dates = array_column($heard, 'date');
-        $firstLive = $dates ? min($dates) : null;
-        // 初参加の1年前より前に出たアルバムだけ（それより後のアルバムは、初めて行ったツアーがそのアルバムのツアーのことが多いので入れない。
-        // 「新曲」の決まり（ライブの1年前以降に発売された曲）と同じ）
-        $cutoff = $firstLive ? date('Y-m-d', strtotime($firstLive . ' -1 year')) : null;
-        $before = $cutoff ? array_values(array_filter($rows, fn ($r) => $r['date'] && $r['date'] < $cutoff)) : [];
+        $today = now()->toDateString();
+        $before = array_values(array_filter($rows, function ($r) use ($dates, $today) {
+            if (!$r['date']) {
+                return false;
+            }
+            $until = date('Y-m-d', strtotime($r['date'] . ' +1 year'));
+            if ($until > $today) {
+                return false;
+            }
+            foreach ($dates as $date) {
+                if ($date >= $r['date'] && $date < $until) {
+                    return false;
+                }
+            }
+            return true;
+        }));
 
         return ['singles' => $singles['total'] ? $singles : null, 'albums' => $rows, 'albums_before' => $before];
+    }
+
+    // Yet to Hear：ライブで演奏されたことがあるのに、参加記録ではまだ聴いていない曲。
+    // 演奏されたツアーの数が多い順（同じなら最後に演奏されたのが新しい順）。全曲。
+    // $excludeDoubleEncore = true（福山雅治）のときは、DOUBLE ENCORE（弾き語り）だけで演奏したツアーを数えない（聴いたかどうかは $heard のまま）。
+    // false のときは、最後の演奏が DOUBLE ENCORE だけだった曲に印（last_double_encore）を付ける（福山雅治だけ）
+    public function notYetHeard(array $heard, bool $excludeDoubleEncore = false): array
+    {
+        $heardIds = [];
+        foreach ($heard as $show) {
+            foreach ($show['song_ids'] as $songId) {
+                $heardIds[$songId] = true;
+            }
+        }
+        // DOUBLE ENCORE 以外で演奏したツアー（[曲ID => [ツアーID => true]]。福山雅治だけ）
+        $normalTours = [];
+        if (!$this->userArtist && $this->artistId === EncoreBlocks::HIKIGATARI_ARTIST_ID) {
+            foreach ($this->setlistsByTour as $tourId => $setlists) {
+                foreach ($setlists as $setlist) {
+                    foreach (array_merge($setlist->setlist ?? [], EncoreBlocks::withoutDoubleEncore($setlist->encore ?? [])) as $item) {
+                        if ($this->isSong($item)) {
+                            $normalTours[(int) $item['song']][$tourId] = true;
+                        }
+                    }
+                }
+            }
+        }
+        $rows = [];
+        foreach (array_keys($this->toursBySong) as $songId) {
+            if (isset($heardIds[$songId]) || !isset($this->songs[$songId])) {
+                continue;
+            }
+            $ids = $this->sortedTours($songId);
+            if ($excludeDoubleEncore && $normalTours) {
+                $ids = array_values(array_filter($ids, fn ($id) => isset($normalTours[$songId][$id])));
+                if (!$ids) {
+                    continue;
+                }
+            }
+            $last = end($ids);
+            $rows[] = ['song_id' => $songId, 'title' => $this->songs[$songId], 'count' => count($ids), 'last' => $this->tourInfo($last),
+                'last_double_encore' => !$excludeDoubleEncore && $normalTours && !isset($normalTours[$songId][$last])];
+        }
+        usort($rows, fn ($a, $b) => [$b['count'], $b['last']['date']] <=> [$a['count'], $a['last']['date']]);
+
+        return $rows;
     }
 
     // 最近初めて聴いた曲：初めて生で聴いた曲を、新しい順に。新曲（そのライブの1年前以降に発売された曲と、発売前だった曲）は、

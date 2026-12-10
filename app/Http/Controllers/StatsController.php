@@ -1225,6 +1225,10 @@ class StatsController extends Controller
         $topicRecentFirstAll = $topics->recentFirstListens($heard, false);
         // Album Progress：シングル・アルバムごとに、収録曲のうち聴いた曲の数
         $topicAlbumProgress = $topics->albumProgress($heard);
+        // Yet to Hear：ライブで演奏されたことがあるのに、まだ聴いていない曲。
+        // 福山雅治は、DOUBLE ENCORE（弾き語り）だけで演奏したツアーを数えない一覧（最初に出す）と、数える一覧（チェックで切り替える）
+        $topicNotYetHeard = $topics->notYetHeard($heard);
+        $topicNotYetHeardNoDoubleEncore = $isHikigatariArtist ? $topics->notYetHeard($heard, true) : null;
 
         // タブの「Artists」：参加したアーティストに切り替える（今のアーティストを選んだ状態）
         // 初めてライブに行った順
@@ -1261,6 +1265,8 @@ class StatsController extends Controller
             'topicRecentFirst',
             'topicRecentFirstAll',
             'topicAlbumProgress',
+            'topicNotYetHeard',
+            'topicNotYetHeardNoDoubleEncore',
             'allSongsNoDoubleEncore',
             'allSongsUniqueNoDoubleEncore',
             'doubleEncoreSongs',

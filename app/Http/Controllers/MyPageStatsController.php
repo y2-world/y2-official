@@ -254,6 +254,10 @@ class MyPageStatsController extends Controller
         $topicRecentFirstAll = $topics->recentFirstListens($heard, false);
         // Album Progress：シングル・アルバムごとに、収録曲のうち聴いた曲の数（Yuki's Stats と同じ）
         $topicAlbumProgress = $topics->albumProgress($heard);
+        // Yet to Hear：ライブで演奏されたことがあるのに、まだ聴いていない曲（Yuki's Stats と同じ）。福山雅治は DOUBLE ENCORE だけで演奏したツアーを数えない一覧も
+        $topicNotYetHeard = $topics->notYetHeard($heard);
+        $topicNotYetHeardNoDoubleEncore = (int) $artist->id === \App\Support\EncoreBlocks::HIKIGATARI_ARTIST_ID
+            ? $topics->notYetHeard($heard, true) : null;
 
         return view('mypage.stats.artist', compact(
             'artist',
@@ -274,7 +278,9 @@ class MyPageStatsController extends Controller
             'topicPersonalDormant',
             'topicRecentFirst',
             'topicRecentFirstAll',
-            'topicAlbumProgress'
+            'topicAlbumProgress',
+            'topicNotYetHeard',
+            'topicNotYetHeardNoDoubleEncore'
         ));
     }
 
@@ -386,6 +392,8 @@ class MyPageStatsController extends Controller
         $topicRecentFirstAll = $topics->recentFirstListens($heard, false);
         // Album Progress：シングル・アルバムごとに、収録曲のうち聴いた曲の数（Yuki's Stats と同じ）
         $topicAlbumProgress = $topics->albumProgress($heard);
+        // Yet to Hear：ライブで演奏されたことがあるのに、まだ聴いていない曲（Yuki's Stats と同じ）
+        $topicNotYetHeard = $topics->notYetHeard($heard);
         // トピックスの曲・ツアーのリンク先はマイページのページ
         // ほかの人の stats を見ているときは、その人の参加記録のタブ（?user=）で開く
         $topicSongUrl = fn ($songId) => route('mypage.user_songs.show', ['id' => $songId] + ($isOwner ? [] : ['tab' => 'mine', 'user' => $this->statsUser->id]));
@@ -411,6 +419,7 @@ class MyPageStatsController extends Controller
             'topicRecentFirst',
             'topicRecentFirstAll',
             'topicAlbumProgress',
+            'topicNotYetHeard',
             'topicSongUrl',
             'topicTourUrl'
         ));
