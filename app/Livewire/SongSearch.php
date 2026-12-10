@@ -60,10 +60,11 @@ class SongSearch extends Component
             return;
         }
 
-        $escapedQuery = str_replace(['%', '_'], ['\%', '\_'], $this->search);
+        // アポストロフィは ' と ’ を同じにする（iPhone のキーボードは ’ になる。曲名にも両方ある）
+        $escapedQuery = str_replace(['%', '_', '’', '‘'], ['\%', '\_', "'", "'"], $this->search);
 
         $query = SlSong::query()
-            ->whereRaw('LOWER(sl_songs.title) LIKE LOWER(?)', [$escapedQuery . '%']);
+            ->whereRaw("LOWER(TRANSLATE(sl_songs.title, '’‘', '''''')) LIKE LOWER(?)", [$escapedQuery . '%']);
 
         // アーティストIDが指定されている場合はフィルタリング（アーティスト名は表示しない）
         if ($this->artistId) {

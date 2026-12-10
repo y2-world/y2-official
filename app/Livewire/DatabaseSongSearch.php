@@ -53,10 +53,11 @@ class DatabaseSongSearch extends Component
             return;
         }
 
-        $escaped = str_replace(['%', '_'], ['\%', '\_'], $this->search);
+        // アポストロフィは ' と ’ を同じにする（iPhone のキーボードは ’ になる。曲名にも両方ある）
+        $escaped = str_replace(['%', '_', '’', '‘'], ['\%', '\_', "'", "'"], $this->search);
 
         $songs = $this->songQuery()
-            ->whereRaw('LOWER(title) LIKE LOWER(?)', [$escaped . '%'])
+            ->whereRaw("LOWER(TRANSLATE(title, '’‘', '''''')) LIKE LOWER(?)", [$escaped . '%'])
             ->get();
 
         $this->songs = $this->toSuggestions($songs);

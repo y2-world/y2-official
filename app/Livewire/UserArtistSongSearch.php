@@ -35,7 +35,7 @@ class UserArtistSongSearch extends Component
     // 探す曲（$titleLike があれば、その文字から始まる曲）
     private function findSongs(?string $titleLike = null)
     {
-        $filter = fn ($q) => $titleLike === null ? $q : $q->whereRaw('LOWER(title) LIKE LOWER(?)', [$titleLike . '%']);
+        $filter = fn ($q) => $titleLike === null ? $q : $q->whereRaw("LOWER(TRANSLATE(title, '’‘', '''''')) LIKE LOWER(?)", [str_replace(['’', '‘'], "'", $titleLike) . '%']);
         if ($this->artistId) {
             return $filter(UserSong::where('user_artist_id', $this->artistId))->get();
         }

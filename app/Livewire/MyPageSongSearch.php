@@ -66,13 +66,14 @@ class MyPageSongSearch extends Component
             return;
         }
 
-        $escaped = str_replace(['%', '_'], ['\%', '\_'], $this->search);
+        // アポストロフィは ' と ’ を同じにする（iPhone のキーボードは ’ になる。曲名にも両方ある）
+        $escaped = str_replace(['%', '_', '’', '‘'], ['\%', '\_', "'", "'"], $this->search);
 
         $songs = DbSong::with('artist')
             ->whereIn('id', $this->heardSongIds())
             // アーティストで絞り込んでいるときは、そのアーティストの曲だけ（ツアーで演奏された他のアーティストの曲は出さない）
             ->when($this->artistId, fn ($q) => $q->where('artist_id', $this->artistId))
-            ->whereRaw('LOWER(title) LIKE LOWER(?)', [$escaped . '%'])
+            ->whereRaw("LOWER(TRANSLATE(title, '’‘', '''''')) LIKE LOWER(?)", [$escaped . '%'])
             ->get();
 
         $this->songs = \App\Support\JapaneseNameSorter::sortBy($songs, 'title')
