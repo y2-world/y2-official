@@ -29,7 +29,7 @@
                     @method('PUT')
                     {{-- プロフィール画像：丸を押すと画像を選べる。選んだ画像はその場で丸の中に出す（保存は「保存する」で） --}}
                     <div class="settings-avatar-wrap">
-                        <label for="avatar" class="settings-avatar" aria-label="プロフィール画像を選ぶ">
+                        <label for="avatar" class="settings-avatar" aria-label="プロフィール画像を選択">
                             <img id="settingsAvatarPreview" src="{{ $settingsUser->avatar_url }}" alt="" @unless ($settingsUser->avatar_url) hidden @endunless>
                             <span id="settingsAvatarInitial" class="settings-avatar-initial" @if ($settingsUser->avatar_url) hidden @endif>{{ $settingsUser->initial }}</span>
                             <span class="settings-avatar-badge"><i class="fa-solid fa-camera"></i></span>

@@ -70,7 +70,7 @@ class SlSetlistResource extends Resource
         return $options;
     }
 
-    // 「選択」に出す公演。新しく作るときは、期間の毎日（スケジュールが無いライブ）も出し、Yuki's Setlists にもう登録した公演は出さない
+    // 「スケジュールから選択」に出す公演。新しく作るときは、期間の毎日（スケジュールが無いライブ）も出し、Yuki's Setlists にもう登録した公演は出さない
     //（そのライブに結び付いたセットリスト、またはそのアーティストの期間中のセットリストを、公演に当てて外す）。編集のときは全部
     private static function pickOptions($concertId, ?string $operation): array
     {
@@ -1058,12 +1058,13 @@ class SlSetlistResource extends Resource
     }
 
     // スケジュールから公演を選ぶか（紐付けたツアーにスケジュールがあれば選ぶ。そのときは公演日・会場・備考の欄を出さない）
-    // ただし公演日がもう入っていて、その日がスケジュールに無いとき（今あるセットリスト）は、今までどおり欄に手で入れる
+    // ただし公演日がもう入っていて、その日がスケジュールに無いとき（今あるセットリスト）は、今までどおり欄に手で入れる。
+    // 手で入れているときも、「スケジュールから選択」に切り替えたら（_use_schedule）選ぶ
     private static function usesSchedule(Forms\Get $get, ?string $operation = null): bool
     {
         $options = $get('fes') ? [] : self::pickOptions($get('db_concert_id'), $operation);
         if (!$options) return false;
-        if (filled($get('_schedule_pick')) || blank($get('date'))) return true;
+        if (filled($get('_schedule_pick')) || blank($get('date')) || $get('_use_schedule')) return true;
         return self::sameDayKeys($options, self::dateOf($get('date'))) !== [];
     }
 
@@ -1177,9 +1178,18 @@ class SlSetlistResource extends Resource
                             ->hidden(fn (Forms\Get $get) => self::artistHasTours($get('artist_id')))
                             ->columnSpanFull(),
 
+                        // 公演日・会場を手で入れているとき（その日がスケジュールに無いなど）に、スケジュールから選ぶのに切り替える。
+                        // 入れると下の「スケジュールから選択」が出て、手で入れる欄は隠れる（選ぶまで公演日・会場・備考は今のまま）
+                        Forms\Components\Toggle::make('_use_schedule')
+                            ->label('スケジュールから選択')
+                            ->dehydrated(false)
+                            ->live()
+                            ->visible(fn (Forms\Get $get, string $operation) => !$get('fes') && self::pickOptions($get('db_concert_id'), $operation) !== [] && !self::usesSchedule($get, $operation))
+                            ->columnSpanFull(),
+
                         // 紐付けたツアーにスケジュールがあれば、マイページと同じように公演を選んで公演日・会場・備考を入れる（その3つの欄は出さない）
                         Forms\Components\Select::make('_schedule_pick')
-                            ->label('選択')
+                            ->label('スケジュールから選択')
                             ->options(fn (Forms\Get $get, string $operation) => self::pickOptions($get('db_concert_id'), $operation))
                             ->visible(fn (Forms\Get $get, string $operation) => self::usesSchedule($get, $operation))
                             ->required()

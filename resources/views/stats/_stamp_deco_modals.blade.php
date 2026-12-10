@@ -18,7 +18,7 @@
                             <div class="stamp-deco-row">
                                 <input type="hidden" data-field="id" value="{{ $color->id }}">
                                 <input type="hidden" data-field="color" value="{{ $color->color }}">
-                                <button type="button" class="stamp-deco-current js-stamp-deco-current" data-color="{{ $color->color }}" style="background: {{ $color->color }};" aria-label="色を選ぶ"></button>
+                                <button type="button" class="stamp-deco-current js-stamp-deco-current" data-color="{{ $color->color }}" style="background: {{ $color->color }};" aria-label="色を選択"></button>
                                 <input type="text" data-field="label" value="{{ $color->label }}" maxlength="50" class="stamp-deco-label-input" placeholder="タイトル" required>
                                 <button type="button" class="stamp-deco-remove js-stamp-deco-remove" aria-label="この色を削除"><i class="fa-solid fa-trash-can"></i></button>
                             </div>
@@ -35,7 +35,7 @@
                             <div class="stamp-deco-row">
                                 <input type="hidden" data-field="id" value="">
                                 <input type="hidden" data-field="color" value="#e53935">
-                                <button type="button" class="stamp-deco-current js-stamp-deco-current" data-color="#e53935" style="background: #e53935;" aria-label="色を選ぶ"></button>
+                                <button type="button" class="stamp-deco-current js-stamp-deco-current" data-color="#e53935" style="background: #e53935;" aria-label="色を選択"></button>
                                 <input type="text" data-field="label" value="" maxlength="50" class="stamp-deco-label-input" placeholder="タイトル" required>
                                 <button type="button" class="stamp-deco-remove js-stamp-deco-remove" aria-label="この色を削除"><i class="fa-solid fa-trash-can"></i></button>
                             </div>
