@@ -1153,7 +1153,7 @@ class SlSetlistResource extends Resource
 
                         // 紐付けたツアーにスケジュールがあれば、マイページと同じように公演を選んで公演日・会場・備考を入れる（その3つの欄は出さない）
                         Forms\Components\Select::make('_schedule_pick')
-                            ->label('スケジュールから選ぶ')
+                            ->label('選択')
                             ->options(fn (Forms\Get $get, string $operation) => self::scheduleOptions($get('db_concert_id'), $operation === 'create'))
                             ->visible(fn (Forms\Get $get, string $operation) => self::usesSchedule($get, $operation))
                             ->required()
