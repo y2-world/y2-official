@@ -43,7 +43,7 @@ class SlSetlistResource extends Resource
     // 日付・会場は parseScheduleEntries（マイページと同じ読み方）で、行の終わりのかっこ書き（「(1部)」）は備考にする。
     // 年の見出しや年またぎを同じように読むため、1行ずつ足しながら読み、増えた公演をその行のものとする
     // $withRange：スケジュールを登録していないライブ（会場1つで毎日1公演のライブ）は、期間の毎日をその会場で選べるようにする（マイページと同じ）。
-    // 新しく作るときだけ（今あるセットリストの会場・備考を期間の会場で書き換えないように）
+    // 作成・編集の「スケジュールから選択」だけ（スケジュールを直したときの会場合わせ syncVenuesFromSchedule では使わない。今あるセットリストの会場・備考を書き換えないように）
     private static function scheduleOptions($concertId, bool $withRange = false): array
     {
         $concert = $concertId ? DbConcert::find($concertId) : null;
@@ -71,11 +71,11 @@ class SlSetlistResource extends Resource
     }
 
     // 「スケジュールから選択」に出す公演。新しく作るときは、期間の毎日（スケジュールが無いライブ）も出し、Yuki's Setlists にもう登録した公演は出さない
-    //（そのライブに結び付いたセットリスト、またはそのアーティストの期間中のセットリストを、公演に当てて外す）。編集のときは全部
+    //（そのライブに結び付いたセットリスト、またはそのアーティストの期間中のセットリストを、公演に当てて外す）。編集のときは全部（期間の毎日も）
     private static function pickOptions($concertId, ?string $operation): array
     {
         if ($operation !== 'create') {
-            return self::scheduleOptions($concertId);
+            return self::scheduleOptions($concertId, true);
         }
         $options = self::scheduleOptions($concertId, true);
         $concert = $options ? DbConcert::find($concertId) : null;
@@ -1200,7 +1200,7 @@ class SlSetlistResource extends Resource
                             // 開いたセットリストに合う公演を選んだ状態にする（選んだ状態で開いても、保存されている公演日・会場・備考は変えない）
                             ->afterStateHydrated(function (Forms\Get $get, Forms\Set $set) {
                                 if (blank($get('date'))) return;
-                                $key = self::matchScheduleKey(self::scheduleOptions($get('db_concert_id')), self::dateOf($get('date')), $get('venue'), $get('note'));
+                                $key = self::matchScheduleKey(self::pickOptions($get('db_concert_id'), 'edit'), self::dateOf($get('date')), $get('venue'), $get('note'));
                                 if ($key !== null) $set('_schedule_pick', $key);
                             })
                             // 決まらなかったとき（同じ日の昼・夜など）は、今入っている公演日と会場を出しておく
