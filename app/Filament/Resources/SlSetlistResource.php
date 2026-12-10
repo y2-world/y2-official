@@ -70,6 +70,32 @@ class SlSetlistResource extends Resource
         return $options;
     }
 
+    // 「選択」に出す公演。新しく作るときは、期間の毎日（スケジュールが無いライブ）も出し、Yuki's Setlists にもう登録した公演は出さない
+    //（そのライブに結び付いたセットリスト、またはそのアーティストの期間中のセットリストを、公演に当てて外す）。編集のときは全部
+    private static function pickOptions($concertId, ?string $operation): array
+    {
+        if ($operation !== 'create') {
+            return self::scheduleOptions($concertId);
+        }
+        $options = self::scheduleOptions($concertId, true);
+        $concert = $options ? DbConcert::find($concertId) : null;
+        if (!$concert) {
+            return $options;
+        }
+        $registered = \App\Models\SlSetlist::where('db_concert_id', $concert->id)
+            ->orWhere(fn ($q) => $q->where('artist_id', $concert->artist_id)->where(fn ($f) => $f->where('fes', false)->orWhereNull('fes'))
+                ->whereDate('date', '>=', $concert->date1)->whereDate('date', '<=', $concert->date2 ?: $concert->date1))
+            ->get();
+        foreach ($registered as $setlist) {
+            $key = self::matchScheduleKey($options, self::dateOf($setlist->date), $setlist->venue, $setlist->note);
+            if ($key !== null) {
+                unset($options[$key]);
+            }
+        }
+
+        return $options;
+    }
+
     // フォームの公演日（「2026-03-14」や、保存済みの日時「2026-03-13T15:00:00.000000Z」）を、日本時間の日付「2026-03-14」にする
     private static function dateOf($value): string
     {
@@ -1035,7 +1061,7 @@ class SlSetlistResource extends Resource
     // ただし公演日がもう入っていて、その日がスケジュールに無いとき（今あるセットリスト）は、今までどおり欄に手で入れる
     private static function usesSchedule(Forms\Get $get, ?string $operation = null): bool
     {
-        $options = $get('fes') ? [] : self::scheduleOptions($get('db_concert_id'), $operation === 'create');
+        $options = $get('fes') ? [] : self::pickOptions($get('db_concert_id'), $operation);
         if (!$options) return false;
         if (filled($get('_schedule_pick')) || blank($get('date'))) return true;
         return self::sameDayKeys($options, self::dateOf($get('date'))) !== [];
@@ -1154,7 +1180,7 @@ class SlSetlistResource extends Resource
                         // 紐付けたツアーにスケジュールがあれば、マイページと同じように公演を選んで公演日・会場・備考を入れる（その3つの欄は出さない）
                         Forms\Components\Select::make('_schedule_pick')
                             ->label('選択')
-                            ->options(fn (Forms\Get $get, string $operation) => self::scheduleOptions($get('db_concert_id'), $operation === 'create'))
+                            ->options(fn (Forms\Get $get, string $operation) => self::pickOptions($get('db_concert_id'), $operation))
                             ->visible(fn (Forms\Get $get, string $operation) => self::usesSchedule($get, $operation))
                             ->required()
                             ->searchable()
