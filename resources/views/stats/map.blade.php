@@ -319,6 +319,23 @@
             || (prefNames[code] && code !== 'overseas' ? empty(prefNames[code]) : null)
             || (code.indexOf('world:') === 0 && worldNames[code.slice(6)] ? empty(worldNames[code.slice(6)]) : null);
         if (!pref) return;
+        // 選んでいる都道府県・国をもう一度押したら、カードをふわっと消して閉じる（地図を切り替えたときと同じ動き）
+        var selectedNow = document.querySelector('.venue-map-pref.is-selected');
+        if (selectedNow && (selectedNow.dataset.pref || selectedNow.dataset.prefLink) === code && document.querySelector('.venue-map-layout').classList.contains('has-selection')) {
+            var openPanel = document.getElementById('venueMapPanel');
+            if (openPanel.dataset.closing) return;
+            openPanel.dataset.closing = '1';
+            openPanel.style.transition = 'opacity 0.25s ease';
+            openPanel.style.opacity = '0';
+            setTimeout(function () {
+                delete openPanel.dataset.closing;
+                hidePanel(true);
+                var url = new URL(window.location.href);
+                url.searchParams.delete('pref');
+                history.replaceState(null, '', url);
+            }, 250);
+            return;
+        }
         document.querySelectorAll('.venue-map-pref').forEach(function (el) { el.classList.toggle('is-selected', (el.dataset.pref || el.dataset.prefLink) === code); });
         var layout = document.querySelector('.venue-map-layout');
         var first = !layout.classList.contains('has-selection');
@@ -380,6 +397,25 @@
     // 日本地図と世界地図の切り替え。地図の範囲を入れ替えて、拡大は元に戻す
     var boxes = { japan: B, world: (function (v) { return { x: v[0], y: v[1], w: v[2], h: v[3] }; })(@json($world['viewBox'])) };
     var layoutEl = document.querySelector('.venue-map-layout');
+    // カードを閉じて、選んでいない状態に戻す。animate のときは、カードを出したときの逆に、動いた部品を 0.6 秒かけて元の位置へ戻す
+    //（カードは呼ぶ前にふわっと消しておく）
+    function hidePanel(animate) {
+        document.querySelectorAll('.venue-map-pref.is-selected').forEach(function (el) { el.classList.remove('is-selected'); });
+        var parts = Array.prototype.slice.call(layoutEl.querySelectorAll('.venue-map-head, .venue-map-figure, .venue-map-foot'));
+        var before = parts.map(function (el) { return el.getBoundingClientRect().top; });
+        var panel = document.getElementById('venueMapPanel');
+        panel.style.display = 'none';
+        panel.style.transition = '';
+        panel.style.opacity = '';
+        layoutEl.classList.remove('has-selection');
+        if (animate) {
+            var moves = parts.map(function (el, i) { return [el, before[i] - el.getBoundingClientRect().top]; });
+            moves.forEach(function (m) { m[0].style.transition = 'none'; m[0].style.transform = 'translateY(' + m[1] + 'px)'; });
+            layoutEl.getBoundingClientRect();
+            moves.forEach(function (m) { m[0].style.transition = 'transform 0.6s ease'; m[0].style.transform = ''; });
+            setTimeout(function () { moves.forEach(function (m) { m[0].style.transition = ''; }); }, 650);
+        }
+    }
     // 切り替えた先の地図に、選んでいた都道府県・国が無いか（カードを閉じるか）
     function willClose(mode) {
         var selected = document.querySelector('.venue-map-pref.is-selected');
@@ -400,22 +436,7 @@
         var selected = document.querySelector('.venue-map-pref.is-selected');
         var group = document.getElementById(isWorld ? 'venueMapWorld' : 'venueMapShapes');
         if (selected && !group.contains(selected)) {
-            document.querySelectorAll('.venue-map-pref.is-selected').forEach(function (el) { el.classList.remove('is-selected'); });
-            // animate のときは、カードを出したときの逆に、動いた部品を 0.6 秒かけて元の位置へ戻す（カードは setMode でふわっと消してある）
-            var parts = Array.prototype.slice.call(layoutEl.querySelectorAll('.venue-map-head, .venue-map-figure, .venue-map-foot'));
-            var before = parts.map(function (el) { return el.getBoundingClientRect().top; });
-            var panel = document.getElementById('venueMapPanel');
-            panel.style.display = 'none';
-            panel.style.transition = '';
-            panel.style.opacity = '';
-            layoutEl.classList.remove('has-selection');
-            if (animate) {
-                var moves = parts.map(function (el, i) { return [el, before[i] - el.getBoundingClientRect().top]; });
-                moves.forEach(function (m) { m[0].style.transition = 'none'; m[0].style.transform = 'translateY(' + m[1] + 'px)'; });
-                layoutEl.getBoundingClientRect();
-                moves.forEach(function (m) { m[0].style.transition = 'transform 0.6s ease'; m[0].style.transform = ''; });
-                setTimeout(function () { moves.forEach(function (m) { m[0].style.transition = ''; }); }, 650);
-            }
+            hidePanel(animate);
             url.searchParams.delete('pref');
         }
         history.replaceState(null, '', url);
