@@ -1508,6 +1508,10 @@ if (!function_exists('splitTitleTail')) {
                 $parts = [mb_substr($parts[0], 0, $at), mb_substr($parts[0], $at) . $parts[1]];
             }
         }
+        // 最後の部分の前に付いた記号（「-STARS-」の「-」、「“LIVE”」の「“」など）も最後の部分に入れる（記号だけが前の行に残らないように）
+        if (preg_match('/(?:^|\s)\K[^\s\p{L}\p{N}]+$/u', $parts[0], $m)) {
+            $parts = [mb_substr($parts[0], 0, -mb_strlen($m[0])), $m[0] . $parts[1]];
+        }
 
         return $parts;
     }

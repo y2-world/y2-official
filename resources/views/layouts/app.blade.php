@@ -472,7 +472,7 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
 // 見出しのタイトル（.database-title）と stats の表の中身（.stats-table td。曲名・ツアー名）を、日本語も単語の切れ目で折り返す。
 // CSS（word-break: keep-all）だけだと、空白なしで続く日本語が1行に入らないときに単語の途中で切れるので、
 // ブラウザの単語の区切り（Intl.Segmenter）で単語と単語の間にだけ改行してよい印（<wbr>）を入れる。
-// 単語の前に付いた記号（「～」「-」「→」「'」「「」など）は単語とつなげ（WORD JOINER）、改行するときは記号の前で改行する。
+// 単語の前に付いた記号（「～」「-」「→」「'」「「」など）は単語とつなげ（改行しない span）、改行するときは記号の前で改行する。
 // 閉じる記号（「!」「」」「”」など）と、間をつなぐ記号（「☆」「・」など）は今までどおり（閉じる記号だけが次の行に行かないように）。
 // カギカッコ（「…」『…』）は中をひとかたまりにし、1行に入るならカッコの前後だけで改行する（入らないときは中でも改行する）
 (function () {
@@ -491,6 +491,7 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
             // 文字を単語に分けて <wbr> を入れたものを into に足す
             var addWords = function (into, part) {
                 var segments = Array.from(segmenter.segment(part));
+                var hold = null;
                 segments.forEach(function (segment, i) {
                     var prev = segments[i - 1], next = segments[i + 1];
                     // まっすぐな引用符（" '）は、同じ引用符がそれまでに偶数個なら開き（単語の前）、奇数個なら閉じ
@@ -499,7 +500,17 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
                     if (straight) quotes[segment.segment] = (quotes[segment.segment] || 0) + 1;
                     var leading = !segment.isWordLike && !/\s/.test(segment.segment) && !isClosing && !joining.test(segment.segment) && next && next.isWordLike;
                     if (prev && prev.isWordLike && (segment.isWordLike || leading)) into.appendChild(document.createElement('wbr'));
-                    into.appendChild(document.createTextNode(segment.segment + (leading ? '\u2060' : '')));
+                    // \u5358\u8a9e\u306e\u524d\u306e\u8a18\u53f7\u306f\u3001\u6b21\u306e\u5358\u8a9e\u3068\u4e00\u7dd2\u306b\u6539\u884c\u3057\u306a\u3044\u304b\u305f\u307e\u308a\u306b\u3059\u308b
+                    // \uff08WORD JOINER \u3060\u3068 iPhone \u306e Safari \u3067\u8a18\u53f7\u306e\u3042\u3068\u3067\u6539\u884c\u3055\u308c\u308b\u3053\u3068\u304c\u3042\u3063\u305f\uff09
+                    if (leading) {
+                        hold = document.createElement('span');
+                        hold.style.whiteSpace = 'nowrap';
+                        hold.textContent = segment.segment;
+                        into.appendChild(hold);
+                        return;
+                    }
+                    (hold || into).appendChild(document.createTextNode(segment.segment));
+                    hold = null;
                 });
             };
             brackets.lastIndex = 0;
