@@ -6612,6 +6612,15 @@ td.posted-cell {
 }
 .live-list-card-extra a.posted-link,
 .live-list-card-extra a.posted-link:hover { color: #764ba2; text-decoration: none; }
+/* 投稿済みの印は「+」と同じ大きさ（22px）にする（押しやすいように。見た目はそのまま） */
+.live-list-card-extra a.posted-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    font-size: 1rem;
+}
 .live-list-card-extra a.posted-link:hover { opacity: 0.7; }
 /* カードの「+」は薄くしない（表の「+」は薄いまま） */
 .live-list-card-extra a.posted-add { opacity: 1; }
@@ -6644,7 +6653,7 @@ td.posted-cell {
 .live-list-card.has-cover .live-list-card-venue:hover {
     color: #fff;
 }
-/* Yuki's Setlists の一覧の「細いカード」表示（sl_setlists/_view_toggle）：1公演1行（番号・日付・アーティスト・タイトル。カードにする前の表と同じ順）。番号の「#」・写真・会場・投稿の印のアイコンは出さない。
+/* Yuki's Setlists の一覧の「細いカード」表示（sl_setlists/_view_toggle）：1公演1行（番号・日付・アーティスト・タイトル。カードにする前の表と同じ順）。番号の「#」・写真・会場は出さない。投稿の印のアイコンは PC だけ右端に出す。
    文字の大きさはカードにする前の表と同じ（スマホ 10px、PC 13px） */
 .live-list-compact .live-list-cards { gap: 6px; }
 .live-list-compact .live-list-card {
@@ -6686,6 +6695,10 @@ td.posted-cell {
 @media (min-width: 768px) {
     .live-list-compact .live-list-card { font-size: 13px; }
     .live-list-compact .live-list-card-artist { max-width: 220px; }
+    /* PC は右の空きに投稿の印（投稿へのリンク・「+」。ログインしているときだけ）を出す */
+    .live-list-compact .live-list-card { grid-template-columns: auto auto auto minmax(0, 1fr) auto; }
+    .live-list-compact .live-list-card-title { grid-column: 3 / 5; }
+    .live-list-compact .live-list-card-extra { display: inline-flex; grid-column: 5; grid-row: 1; align-self: center; }
 }
 /* Yuki's Setlists の一覧・マイページの参加記録の一覧（カード）のページ：PC はマイページの Timeline（col-lg-8）と同じくらいの幅で中央に置き、脇をあける */
 @media (min-width: 768px) {
