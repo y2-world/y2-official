@@ -63,7 +63,7 @@ class YearController extends Controller
         // 並び順（表示設定のメニュー。?order=new で新しい順。ふだんは古い順）
         $order = request('order') === 'new' ? 'new' : 'old';
         $setlists = SlSetlist::where('year', $yearParam)
-            ->orderBy('date', $order === 'new' ? 'desc' : 'asc')
+            ->chronological($order === 'new' ? 'desc' : 'asc')
             ->get();
 
         // SlSetlist が存在しない場合は、404 エラーを返す

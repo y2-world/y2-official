@@ -40,7 +40,7 @@ class YukiSetlistRows
             $normalized = $sameVenues->map(fn ($name) => ArtistLink::normalize((string) $name))->flip();
             $query->whereIn('venue', $slVenues->filter(fn ($name) => isset($normalized[ArtistLink::normalize($name)]))->values()->all());
         }
-        $setlists = $query->orderBy('date')->orderBy('id')->get();
+        $setlists = $query->chronological()->get();
         if ($song) {
             $slSongIds = static::slSongIdsFor($song);
             $setlists = $setlists->filter(fn ($setlist) => (bool) array_intersect(static::songIdsIn($setlist), $slSongIds))->values();

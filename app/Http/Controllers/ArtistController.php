@@ -106,8 +106,7 @@ class ArtistController extends Controller
         ->when($filterType === '1', fn ($query) => $query->where('fes', 0))
         ->when($filterType === '2', fn ($query) => $query->whereIn('fes', [1, 2]))
         ->tap(fn ($query) => \App\Support\YukiSetlistRows::filterPosted($query))
-        ->orderBy('date', $order === 'old' ? 'asc' : 'desc')
-        ->orderBy('id', $order === 'old' ? 'asc' : 'desc')
+        ->chronological($order === 'old' ? 'asc' : 'desc')
         ->paginate(100)
         ->withQueryString();
 

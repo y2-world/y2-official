@@ -38,7 +38,7 @@ class YukiSetlistCandidates
         $slToDbSong = SlSong::whereNotNull('db_song_id')->pluck('db_song_id', 'id');
         $artists = Artist::pluck('name', 'id');
         $matched = $unmatched = $slOnly = [];
-        foreach (SlSetlist::where('date', '<=', now()->toDateString())->orderByDesc('date')->orderByDesc('id')->get() as $setlist) {
+        foreach (SlSetlist::where('date', '<=', now()->toDateString())->chronological('desc')->get() as $setlist) {
             $date = substr((string) $setlist->date, 0, 10);
             foreach (static::stages($setlist) as $artistId => $items) {
                 if ($isRegistered($setlist, $date, (int) $artistId)) {
@@ -70,7 +70,7 @@ class YukiSetlistCandidates
 
         // これからの公演（Yuki's Setlists に日付・会場を入れてあるもの）は、参加予定として選べるようにする。ライブの決め方は上と同じ
         $planned = $slPlanned = [];
-        foreach (SlSetlist::where('date', '>', now()->toDateString())->orderBy('date')->orderBy('id')->get() as $setlist) {
+        foreach (SlSetlist::where('date', '>', now()->toDateString())->chronological()->get() as $setlist) {
             $date = substr((string) $setlist->date, 0, 10);
             foreach (array_keys(static::stages($setlist)) ?: array_filter([(int) $setlist->artist_id]) as $artistId) {
                 if ($isRegistered($setlist, $date, (int) $artistId)) {

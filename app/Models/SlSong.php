@@ -292,7 +292,7 @@ class SlSong extends Model
         $expandFes = fn ($items) => collect($items ?? [])->flatMap(fn ($item) => ($item['type'] ?? 'song') === 'block' ? ($item['songs'] ?? []) : [$item])->all();
 
         $order = [];
-        $setlists = SlSetlist::where('date', '<=', now()->toDateString())->orderBy('date')->orderBy('id')->get();
+        $setlists = SlSetlist::where('date', '<=', now()->toDateString())->chronological()->get();
         foreach ($setlists as $setlist) {
             $entries = array_merge((array) ($setlist->setlist ?? []), (array) ($setlist->encore ?? []), $expandFes($setlist->fes_setlist), $expandFes($setlist->fes_encore));
             foreach ($entries as $entry) {

@@ -196,6 +196,20 @@ class SlSetlist extends Model
         return $this->belongsTo(Artist::class);
     }
 
+    /**
+     * 公演の順に並べる：日付、同じ日の中はメモ（note）の先頭の時刻（「14:00」など）、時刻が無ければ登録した順（id）。
+     * $direction が desc なら全部逆
+     */
+    public function scopeChronological($query, string $direction = 'asc')
+    {
+        $direction = $direction === 'desc' ? 'desc' : 'asc';
+        $table = $this->getTable();
+
+        return $query->orderBy("{$table}.date", $direction)
+            ->orderByRaw("substring({$table}.note from '^\\s*((?:[01]?\\d|2[0-3]):[0-5]\\d)')::time {$direction}")
+            ->orderBy("{$table}.id", $direction);
+    }
+
     public function dbConcert()
     {
         return $this->belongsTo(DbConcert::class);

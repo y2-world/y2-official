@@ -20,7 +20,7 @@ class SlSetlistController extends Controller
         $today = now()->toDateString();
 
         // これからのライブ（今日以降）
-        $upcomingQuery = SlSetlist::where('date', '>=', $today)->orderBy('date', 'asc');
+        $upcomingQuery = SlSetlist::where('date', '>=', $today)->chronological();
 
         if ($type === '1') {
             $upcomingQuery->where('fes', 0);
@@ -35,7 +35,7 @@ class SlSetlistController extends Controller
         // 今までのライブ（今日より前）
         // 並び順（表示設定のメニュー。?order=old で古い順。ふだんは新しい順）
         $order = request('order') === 'old' ? 'old' : 'new';
-        $pastQuery = SlSetlist::where('date', '<', $today)->orderBy('date', $order === 'old' ? 'asc' : 'desc');
+        $pastQuery = SlSetlist::where('date', '<', $today)->chronological($order === 'old' ? 'asc' : 'desc');
 
         if ($type === '1') {
             $pastQuery->where('fes', 0);
@@ -211,18 +211,11 @@ class SlSetlistController extends Controller
             return $query;
         };
 
-        $previous = $scopeQuery(SlSetlist::where(function ($q) use ($setlists) {
-                $q->where('date', '<', $setlists->date)
-                  ->orWhere(function ($q2) use ($setlists) {
-                      $q2->where('date', $setlists->date)->where('id', '<', $setlists->id);
-                  });
-            }))->orderBy('date', 'desc')->orderBy('id', 'desc')->first();
-        $next = $scopeQuery(SlSetlist::where(function ($q) use ($setlists) {
-                $q->where('date', '>', $setlists->date)
-                  ->orWhere(function ($q2) use ($setlists) {
-                      $q2->where('date', $setlists->date)->where('id', '>', $setlists->id);
-                  });
-            }))->orderBy('date')->orderBy('id')->first();
+        // 前・次は一覧と同じ並び（日付、同じ日はメモの時刻、登録した順。SlSetlist::chronological）
+        $orderedIds = $scopeQuery(SlSetlist::query())->chronological()->pluck('id')->values();
+        $position = $orderedIds->search($setlists->id);
+        $previous = $position !== false && $position > 0 ? SlSetlist::find($orderedIds[$position - 1]) : null;
+        $next = $position !== false && $position + 1 < $orderedIds->count() ? SlSetlist::find($orderedIds[$position + 1]) : null;
 
         $liveStatsByArtist = $this->liveStats($setlists);
 

@@ -494,8 +494,7 @@ class StatsController extends Controller
 
         $recentShows = SlSetlist::where('date', '<=', now()->toDateString())
             ->with('artist')
-            ->orderByDesc('date')
-            ->orderByDesc('id')
+            ->chronological('desc')
             ->get()
             ->map(function ($setlist) use ($posted, $yuki) {
                 $sameDay = $posted->get($setlist->date?->format('Y-m-d'), collect());
