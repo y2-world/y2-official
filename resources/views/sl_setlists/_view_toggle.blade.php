@@ -1,68 +1,27 @@
-{{-- Yuki's Setlists の一覧（すべて・年・アーティスト）の表示設定（Stats のアイコンの右）。押すと小さいメニュー（英語の表記）を開き、表示（View）と並び順（Sort）を選ぶ。
-     表示：カード ⇔ 一覧（1公演1行。番号の「#」・写真・会場・投稿の印のアイコンは出さない）。選んだ表示はこのブラウザに覚えておき、ほかの一覧でも同じにする。
-     並び順：新しい順・古い順（URL の ?order=。$order：今の並び、$defaultOrder：そのページのふだんの並び。ふだんの並びのときは ?order= を付けない。$defaultOrder が null のときはいつも付ける） --}}
-@php
-    $orderUrl = function (string $value) use ($defaultOrder) {
-        $query = request()->except(['order', 'page']);
-        if ($value !== $defaultOrder) {
-            $query['order'] = $value;
-        }
-
-        return url()->current() . ($query ? '?' . http_build_query($query) : '');
-    };
-@endphp
-<button type="button" class="year-select year-select-link year-select-icon" id="liveListSettingsButton" title="View" aria-label="View" aria-haspopup="true" aria-expanded="false">
-    <i class="fa-solid fa-sliders"></i>
+{{-- Yuki's Setlists の一覧（すべて・年・アーティスト）の表示の切り替え（Stats のアイコンの右）：カード ⇔ 一覧（1公演1行。番号の「#」・写真・会場・投稿の印のアイコンは出さない）。
+     ボタンには、今の表示ではない方のアイコンを出す。選んだ表示はこのブラウザに覚えておき、ほかの一覧でも同じにする。
+     並び順はそのページのふだんの並び（切り替えのボタンは無い） --}}
+<button type="button" class="year-select year-select-link year-select-icon" id="liveListViewToggle" title="List" aria-label="List">
+    <i class="fa-solid fa-list"></i>
 </button>
-<div class="live-list-settings" id="liveListSettings" hidden>
-    <div class="live-list-settings-label">View</div>
-    <div class="live-list-settings-options">
-        <button type="button" data-view="card"><i class="fa-solid fa-table-cells-large"></i> Card</button>
-        <button type="button" data-view="compact"><i class="fa-solid fa-list"></i> List</button>
-    </div>
-    <div class="live-list-settings-label">Sort</div>
-    <div class="live-list-settings-options">
-        <a href="{{ $orderUrl('new') }}" class="{{ $order === 'new' ? 'is-active' : '' }}">Newest</a>
-        <a href="{{ $orderUrl('old') }}" class="{{ $order === 'old' ? 'is-active' : '' }}">Oldest</a>
-    </div>
-</div>
 <script>
 (function () {
     var KEY = 'slListView';
     var root = document.documentElement;
-    var button = document.getElementById('liveListSettingsButton');
-    var menu = document.getElementById('liveListSettings');
-    // プルダウンの並びは横にスクロールする枠の中なので、メニューはページ直下に移して、ボタンの下に出す
-    document.body.appendChild(menu);
-    var viewButtons = menu.querySelectorAll('[data-view]');
+    var button = document.getElementById('liveListViewToggle');
     var apply = function (compact) {
         root.classList.toggle('live-list-compact', compact);
-        viewButtons.forEach(function (b) { b.classList.toggle('is-active', (b.dataset.view === 'compact') === compact); });
+        button.querySelector('i').className = compact ? 'fa-solid fa-table-cells-large' : 'fa-solid fa-list';
+        button.title = compact ? 'Card' : 'List';
+        button.setAttribute('aria-label', button.title);
     };
     var stored = null;
     try { stored = localStorage.getItem(KEY); } catch (e) {}
     apply(stored === 'compact');
-    viewButtons.forEach(function (b) {
-        b.addEventListener('click', function () {
-            var compact = b.dataset.view === 'compact';
-            apply(compact);
-            try { localStorage.setItem(KEY, compact ? 'compact' : 'card'); } catch (e) {}
-        });
+    button.addEventListener('click', function () {
+        var compact = !root.classList.contains('live-list-compact');
+        apply(compact);
+        try { localStorage.setItem(KEY, compact ? 'compact' : 'card'); } catch (e) {}
     });
-    var close = function () { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); };
-    button.addEventListener('click', function (e) {
-        e.stopPropagation();
-        if (!menu.hidden) { close(); return; }
-        menu.hidden = false;
-        button.setAttribute('aria-expanded', 'true');
-        var r = button.getBoundingClientRect();
-        var left = Math.min(r.left + window.scrollX, window.scrollX + document.documentElement.clientWidth - menu.offsetWidth - 8);
-        menu.style.top = (r.bottom + window.scrollY + 8) + 'px';
-        menu.style.left = Math.max(8, left) + 'px';
-    });
-    // メニューの外を押す・Esc で閉じる
-    document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) close(); });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
-    window.addEventListener('resize', close);
 })();
 </script>

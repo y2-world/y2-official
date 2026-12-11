@@ -6644,41 +6644,6 @@ td.posted-cell {
 .live-list-card.has-cover .live-list-card-venue:hover {
     color: #fff;
 }
-/* Yuki's Setlists の一覧の表示設定のメニュー（sl_setlists/_view_toggle）。スライダーのボタンの下に出す */
-.live-list-settings {
-    position: absolute;
-    z-index: 1050;
-    min-width: 200px;
-    padding: 12px 14px;
-    background: white;
-    border-radius: 12px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-    font-size: 0.85rem;
-}
-.live-list-settings-label { font-size: 0.72rem; color: #888; margin: 0 0 6px; }
-.live-list-settings-options + .live-list-settings-label { margin-top: 12px; }
-.live-list-settings-options { display: flex; gap: 6px; }
-.live-list-settings-options > button,
-.live-list-settings-options > a {
-    flex: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 6px 10px;
-    border: 1px solid #ddd;
-    border-radius: 999px;
-    background: white;
-    color: #4a5568;
-    font-size: 0.8rem;
-    white-space: nowrap;
-    text-decoration: none;
-    cursor: pointer;
-}
-.live-list-settings-options > button:hover,
-.live-list-settings-options > a:hover { border-color: #667eea; color: #667eea; text-decoration: none; }
-.live-list-settings-options > .is-active,
-.live-list-settings-options > .is-active:hover { background: #667eea; border-color: #667eea; color: white; }
 /* Yuki's Setlists の一覧の「細いカード」表示（sl_setlists/_view_toggle）：1公演1行（番号・日付・アーティスト・タイトル。カードにする前の表と同じ順）。番号の「#」・写真・会場・投稿の印のアイコンは出さない。
    文字の大きさはカードにする前の表と同じ（スマホ 10px、PC 13px） */
 .live-list-compact .live-list-cards { gap: 6px; }
