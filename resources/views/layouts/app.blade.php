@@ -490,7 +490,19 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
             var quotes = {};
             // 文字を単語に分けて <wbr> を入れたものを into に足す
             var addWords = function (into, part) {
-                var segments = Array.from(segmenter.segment(part));
+                // 英数字を「-」でつないだ語（「2019-2020」「LIVE-GYM」「KOI-GOKORO」）は1語にして、改行しないかたまりにする（ブラウザは「-」の後で改行するので）
+                var segments = [];
+                var all = Array.from(segmenter.segment(part));
+                for (var k = 0; k < all.length; k++) {
+                    var last = segments[segments.length - 1], following = all[k + 1];
+                    if (/^[-‐]$/.test(all[k].segment) && last && /[A-Za-z0-9]$/.test(last.segment) && following && /^[A-Za-z0-9]/.test(following.segment)) {
+                        last.segment += all[k].segment + following.segment;
+                        last.joined = true;
+                        k++;
+                        continue;
+                    }
+                    segments.push({ segment: all[k].segment, isWordLike: all[k].isWordLike });
+                }
                 var hold = null;
                 segments.forEach(function (segment, i) {
                     var prev = segments[i - 1], next = segments[i + 1];
@@ -500,8 +512,8 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
                     if (straight) quotes[segment.segment] = (quotes[segment.segment] || 0) + 1;
                     var leading = !segment.isWordLike && !/\s/.test(segment.segment) && !isClosing && !joining.test(segment.segment) && next && next.isWordLike;
                     if (prev && prev.isWordLike && (segment.isWordLike || leading)) into.appendChild(document.createElement('wbr'));
-                    // \u5358\u8a9e\u306e\u524d\u306e\u8a18\u53f7\u306f\u3001\u6b21\u306e\u5358\u8a9e\u3068\u4e00\u7dd2\u306b\u6539\u884c\u3057\u306a\u3044\u304b\u305f\u307e\u308a\u306b\u3059\u308b
-                    // \uff08WORD JOINER \u3060\u3068 iPhone \u306e Safari \u3067\u8a18\u53f7\u306e\u3042\u3068\u3067\u6539\u884c\u3055\u308c\u308b\u3053\u3068\u304c\u3042\u3063\u305f\uff09
+                    // 単語の前の記号は、次の単語と一緒に改行しないかたまりにする
+                    // （WORD JOINER だと iPhone の Safari で記号のあとで改行されることがあった）
                     if (leading) {
                         hold = document.createElement('span');
                         hold.style.whiteSpace = 'nowrap';
@@ -509,7 +521,14 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
                         into.appendChild(hold);
                         return;
                     }
-                    (hold || into).appendChild(document.createTextNode(segment.segment));
+                    var text = document.createTextNode(segment.segment);
+                    if (segment.joined) {
+                        var box = document.createElement('span');
+                        box.style.whiteSpace = 'nowrap';
+                        box.appendChild(text);
+                        text = box;
+                    }
+                    (hold || into).appendChild(text);
                     hold = null;
                 });
             };
