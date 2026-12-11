@@ -35,16 +35,16 @@
                             <option value="{{ url('/setlists/artists', $artist->id) . '?' . http_build_query(array_filter(['year' => $filterYear, 'posted' => 1])) }}" {{ $postedSelected ? 'selected' : '' }}>Posted</option>
                         @endauth
                     </select>
-                    {{-- アーティストを切り替えるとき、そのアーティストにも選んでいる年のセットリストがあれば年を引き継ぐ（無ければ年は外す） --}}
+                    {{-- アーティストを切り替えるとき、そのアーティストにも選んでいる年のセットリストがあれば年を引き継ぐ（無ければ年は外す）。Live / Fes はいつも引き継ぐ --}}
                     <select class="year-select" name="select" onChange="location.href=value;">
                         {{-- All Artists：年を選んでいればその年のすべて、選んでいなければすべてのセットリストへ --}}
-                        <option value="{{ $filterYear ? url('/setlists/years', $filterYear) : url('/setlists') }}">All Artists</option>
+                        <option value="{{ $filterYear ? url('/setlists/years', $filterYear) : url('/setlists') }}{{ $filterType ? '?type=' . $filterType : '' }}">All Artists</option>
                         {{-- Live（単独ライブで見た）/ Fes（フェスでだけ見た）に分ける --}}
                         @foreach ($artistGroups as $groupLabel => $groupArtists)
                             @if ($groupArtists->isNotEmpty())
                                 <optgroup label="{{ $groupLabel }}">
                                     @foreach ($groupArtists as $artistItem)
-                                        <option value="{{ url('/setlists/artists', $artistItem->id) }}{{ $filterYear && in_array($artistItem->id, $artistIdsInFilterYear) ? '?year=' . $filterYear : '' }}" {{ $artistItem->id == $artist->id ? 'selected' : '' }}>{{ $artistItem->name }}</option>
+                                        <option value="{{ url('/setlists/artists', $artistItem->id) . (($q = http_build_query(array_filter(['year' => $filterYear && in_array($artistItem->id, $artistIdsInFilterYear) ? $filterYear : null, 'type' => $filterType]))) ? '?' . $q : '') }}" {{ $artistItem->id == $artist->id ? 'selected' : '' }}>{{ $artistItem->name }}</option>
                                     @endforeach
                                 </optgroup>
                             @endif

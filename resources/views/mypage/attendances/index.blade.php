@@ -175,7 +175,7 @@
                             @endif
                         </select>
                         <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value; else window.location.href='{{ route('mypage.attendances.index', $userIdParam + array_filter(['year' => $year, 'type' => $liveType])) }}';">
-                            <option value="" {{ $artistId ? '' : 'selected' }}>Artists</option>
+                            <option value="" {{ $artistId ? '' : 'selected' }}>All Artists</option>
                             {{-- Yuki's Setlists と同じく Live（単独のライブに行った）/ Fes（フェス・イベントでだけ見た）に分ける --}}
                             @php
                                 $artistOptions = $officialArtists->map(fn ($artist) => ['ref' => 'official-' . $artist->id, 'name' => $artist->name])
@@ -196,7 +196,7 @@
                             @endforeach
                         </select>
                         <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value; else window.location.href='{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $artistId, 'type' => $liveType])) }}';">
-                            <option value="" {{ $year ? '' : 'selected' }}>Years</option>
+                            <option value="" {{ $year ? '' : 'selected' }}>All Years</option>
                             @foreach ($years as $y)
                                 <option value="{{ route('mypage.attendances.index', $userIdParam + array_filter(['artist_id' => $artistId, 'year' => $y, 'type' => $liveType])) }}" {{ (string)$year === (string)$y ? 'selected' : '' }}>{{ $y }}</option>
                             @endforeach

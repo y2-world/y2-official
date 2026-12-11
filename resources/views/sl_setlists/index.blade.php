@@ -32,21 +32,21 @@
                         @endauth
                     </select>
                     <select class="year-select" name="select" onChange="location.href=value;">
-                        <option value="" disabled selected>Artists</option>
+                        <option value="{{ request()->fullUrl() }}" selected>All Artists</option>
                         @foreach ($artistGroups as $groupLabel => $groupArtists)
                             @if ($groupArtists->isNotEmpty())
                                 <optgroup label="{{ $groupLabel }}">
                                     @foreach ($groupArtists as $artist)
-                                        <option value="{{ url('/setlists/artists', $artist->id) }}">{{ $artist->name }}</option>
+                                        <option value="{{ url('/setlists/artists', $artist->id) }}{{ in_array(request('type'), ['1', '2'], true) ? '?type=' . request('type') : '' }}">{{ $artist->name }}</option>
                                     @endforeach
                                 </optgroup>
                             @endif
                         @endforeach
                     </select>
                     <select class="year-select" name="select" onChange="location.href=value;">
-                        <option value="" disabled selected>Years</option>
+                        <option value="{{ request()->fullUrl() }}" selected>All Years</option>
                         @foreach ($years as $year)
-                            <option value="{{ url('/setlists/years', $year->year) }}">{{ $year->year }}</option>
+                            <option value="{{ url('/setlists/years', $year->year) }}{{ in_array(request('type'), ['1', '2'], true) ? '?type=' . request('type') : '' }}">{{ $year->year }}</option>
                         @endforeach
                     </select>
                     @include('sl_setlists._posted_filter')
