@@ -103,7 +103,7 @@
 
                 <div id="second-tab-panel" style="display: {{ $initialTab === 'mine' ? 'block' : 'none' }};">
                     @if ($setlists->isEmpty())
-                        <p style="color: #718096; text-align: center;">参加記録がありません。</p>
+                        <p style="color: #718096; text-align: center; margin: 0; padding: 25px 0;">参加記録がありません。</p>
                     @else
                         <table class="table table-striped count fixed-cols">
                             <thead>

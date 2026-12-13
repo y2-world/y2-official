@@ -95,7 +95,7 @@
         @if ($secondTab)
         <div id="second-tab-panel" style="display: {{ $isSecondTab ? 'block' : 'none' }};">
             @if ($secondTabSetlists->isEmpty())
-                <p style="color: #718096; text-align: center;">参加記録がありません。</p>
+                <p style="color: #718096; text-align: center; margin: 0; padding: 25px 0;">参加記録がありません。</p>
             @else
                 {{-- SlSetlist: date/title/venueを直接持つ --}}
                 <table class="table table-striped count fixed-cols">

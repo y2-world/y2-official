@@ -17,7 +17,7 @@
     $normalTourIds = $normalTourIds ?? [];
 @endphp
 @if ($tours->isEmpty())
-    <p style="color: #718096; text-align: center;">演奏記録がありません。</p>
+    <p style="color: #718096; text-align: center; margin: 0; padding: 25px 0;">演奏記録がありません。</p>
 @else
     <table class="table table-striped count fixed-cols">
         <thead>

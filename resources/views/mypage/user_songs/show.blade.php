@@ -83,7 +83,7 @@
 
         <div id="second-tab-panel" style="display: {{ $secondTab === 'mine' ? 'block' : 'none' }};">
             @if ($secondTabAttendances->isEmpty())
-                <p style="color: #718096; text-align: center;">参加記録がありません。</p>
+                <p style="color: #718096; text-align: center; margin: 0; padding: 25px 0;">参加記録がありません。</p>
             @else
                 <table class="table table-striped count">
                     <thead>

@@ -50,7 +50,7 @@
                     if (!message) {
                         message = document.createElement('p');
                         message.className = 'song-title-filter-empty';
-                        message.style.cssText = 'color: #718096; text-align: center;';
+                        message.style.cssText = 'color: #718096; text-align: center; margin: 0; padding: 25px 0;';
                         message.textContent = table.closest('#live-performances-panel') ? '演奏記録がありません。' : '参加記録がありません。';
                         table.parentNode.insertBefore(message, table.nextSibling);
                     }
