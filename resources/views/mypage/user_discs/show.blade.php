@@ -44,31 +44,23 @@
         @if ($tracksByDisc->isEmpty())
             <p style="text-align: center; color: #999;">収録曲が登録されていません。</p>
         @else
-            <div style="background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08); padding: 30px; max-width: 560px; margin: 0 auto;">
-                @foreach ($tracksByDisc as $discNumber => $tracks)
-                    @if ($tracksByDisc->count() > 1)
-                        {{-- 公式のアルバムの詳細と同じディスクの見出し --}}
-                        <div style="font-weight: 400; color: #2d3748; margin-top: {{ $loop->first ? '0' : '15px' }}; margin-bottom: 5px;">Disc {{ $discNumber }}</div>
-                    @endif
-                    <ol style="margin: 0; padding-left: 25px; font-size: 15px; line-height: 2;">
-                        @foreach ($tracks as $track)
-                            @php $song = $songs[$track['id']] ?? null; @endphp
-                            <li>
-                                @if ($song)
-                                    <a href="{{ route('mypage.user_songs.show', $song->id) }}" style="color: #667eea; text-decoration: none; font-weight: 500;">{{ $track['exception'] ?? $song->title }}</a>
-                                @else
-                                    <span style="color: #718096;">{{ $track['exception'] ?? '' }}</span>
-                                @endif
-                            </li>
-                        @endforeach
-                    </ol>
-                @endforeach
+            {{-- 曲目は、公式のシングル・アルバムと同じカード（ディスクが2枚以上なら「Disc 2」等の見出し） --}}
+            <div class="row justify-content-center">
+                <div class="col-xl-9">
+                    @include('database._track_cards', ['sections' => $tracksByDisc->map(fn ($tracks, $discNumber) => [
+                        'label' => $tracksByDisc->count() > 1 ? 'Disc ' . $discNumber : null,
+                        'tracks' => collect($tracks)->map(fn ($track) => isset($songs[$track['id'] ?? null])
+                            ? ['title' => $track['exception'] ?? $songs[$track['id']]->title, 'url' => route('mypage.user_songs.show', $track['id'])]
+                            : ['title' => $track['exception'] ?? '', 'url' => null])->all(),
+                    ])->values()->all()])
+                </div>
             </div>
         @endif
 
-        {{-- 前後リンク（公式と同じ） --}}
+        {{-- 前後リンク（公式と同じ。曲目のカードと同じ幅） --}}
         @php $showRoute = $kind === 'albums' ? 'mypage.user_albums.show' : 'mypage.user_singles.show'; @endphp
-        <div style="display: flex; justify-content: space-between; max-width: 560px; margin: 40px auto 0; padding-bottom: 40px;">
+        <div class="row justify-content-center">
+        <div class="col-xl-9" style="display: flex; justify-content: space-between; margin-top: 40px; padding-bottom: 40px;">
             @if ($previous)
                 <a href="{{ route($showRoute, $previous->id) }}" rel="prev"
                     style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">
@@ -85,6 +77,7 @@
                     <i class="fa-solid fa-arrow-right" style="margin-left: 8px;"></i>
                 </a>
             @endif
+        </div>
         </div>
     </div>
 @endsection

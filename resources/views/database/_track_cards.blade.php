@@ -1,14 +1,20 @@
 {{-- シングル・アルバムの曲目を、マイページの参加記録の詳細のセトリ（mypage.attendances._setlist_cards）と同じカードで出す。
-     渡すもの：$tracklist（tracklist の配列）、$songs（id => DbSong）。
-     ディスク（disc）が変わったら見出しを出し、番号を 1 からに戻す。曲につながっていないもの（インスト等）はリンクなしのカード --}}
+     公式：$tracklist（tracklist の配列）と $songs（id => DbSong）を渡す。ディスク（disc）が変わったら見出しを出し、番号を 1 からに戻す。
+     マイページ：$sections（[['label' => 見出し or null, 'tracks' => [['title' => 曲名, 'url' => リンク先 or null], …]], …]）を渡す。
+     曲につながっていないもの（インスト等）はリンクなしのカード --}}
 @php
-    $sections = [];
-    foreach ((array) $tracklist as $data) {
-        $disc = $data['disc'] ?? null;
-        if (empty($sections) || ($disc && $disc !== end($sections)['label'])) {
-            $sections[] = ['label' => $disc, 'items' => []];
+    if (!isset($sections)) {
+        $sections = [];
+        foreach ((array) $tracklist as $data) {
+            $disc = $data['disc'] ?? null;
+            if (empty($sections) || ($disc && $disc !== end($sections)['label'])) {
+                $sections[] = ['label' => $disc, 'tracks' => []];
+            }
+            $sections[array_key_last($sections)]['tracks'][] = [
+                'title' => isset($data['id']) ? ($data['exception'] ?? ($songs[$data['id']]->title ?? '')) : ($data['exception'] ?? ''),
+                'url' => isset($data['id']) ? \App\Models\DbSong::showUrl($data['id'], $data['exception'] ?? null) : null,
+            ];
         }
-        $sections[array_key_last($sections)]['items'][] = $data;
     }
 @endphp
 @foreach ($sections as $section)
@@ -16,18 +22,15 @@
         <div class="setlist-card-section-label">{{ $section['label'] }}</div>
     @endif
     <div class="setlist-card-grid">
-        @foreach ($section['items'] as $data)
-            @php
-                $link = isset($data['id']) ? \App\Models\DbSong::showUrl($data['id'], $data['exception'] ?? null) : null;
-                $title = isset($data['id']) ? ($data['exception'] ?? ($songs[$data['id']]->title ?? '')) : ($data['exception'] ?? '');
-            @endphp
+        @foreach ($section['tracks'] as $track)
+            @php $link = $track['url'] ?? null; @endphp
             @if ($link)
                 <a href="{{ $link }}" class="setlist-card">
             @else
                 <div class="setlist-card">
             @endif
                 <span class="setlist-card-number">{{ sprintf('%02d', $loop->iteration) }}</span>
-                <span class="setlist-card-title">{{ $title }}</span>
+                <span class="setlist-card-title">{{ $track['title'] }}</span>
             @if ($link)
                 </a>
             @else
