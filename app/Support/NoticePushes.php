@@ -25,11 +25,10 @@ class NoticePushes
                 if (!$attendance || $attendance->external_user_id === $comment->external_user_id) {
                     return;
                 }
-                $tour = $attendance->attendedTour;
                 PushNotifier::send([$attendance->external_user_id],
                     ($comment->externalUser?->name ?: 'ゲスト') . 'さんがコメントしました',
-                    // 本文：1行目にコメント、2行目にライブ（アーティスト名とタイトル）
-                    \Illuminate\Support\Str::limit($comment->body, 60) . ($tour ? "\n" . trim($tour->artist?->name . ' ' . $tour->title) : ''),
+                    // 本文：コメントだけ（全文。押すとその投稿が開くので、ライブ名は付けない）
+                    (string) $comment->body,
                     route('mypage.attendances.show', $attendance));
             });
         });
