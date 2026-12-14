@@ -69,13 +69,13 @@
                 <div id="timelineList">
                     @foreach ($items as $item)
                         @if ($item['type'] === 'comment')
-                            {{-- コメント：書いた人・コメント・どの投稿へのコメントか。押すとその投稿を開く --}}
+                            {{-- コメント：書いた人・コメント・どの投稿へのコメントか。押すとその投稿のコメントのタブを開く --}}
                             @php
                                 $comment = $item['model'];
                                 $target = $comment->attendance;
                                 $targetTour = $target->attendedTour;
                             @endphp
-                            <a href="{{ route('mypage.attendances.show', ['attendance' => $target, 'from' => 'timeline']) }}" class="timeline-card timeline-comment-card{{ $target->is_planned ? ' is-planned' : '' }}">
+                            <a href="{{ route('mypage.attendances.show', ['attendance' => $target, 'from' => 'timeline', 'tab' => 'comment']) }}" class="timeline-card timeline-comment-card{{ $target->is_planned ? ' is-planned' : '' }}">
                                 <div class="timeline-card-meta">
                                     <span class="timeline-card-user" data-nav-url="{{ route('mypage.users.show', $comment->external_user_id) }}">
                                         @if ($comment->externalUser?->avatar_url)
@@ -166,7 +166,8 @@
                                         </div>
                                     </div>
 
-                                    <span class="timeline-card-comment-count">
+                                    {{-- コメントの数を押すと、その投稿のコメントのタブを開く --}}
+                                    <span class="timeline-card-comment-count" data-nav-url="{{ route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'timeline', 'tab' => 'comment']) }}">
                                         <i class="fa-regular fa-comment"></i> {{ $attendance->comments->count() }}
                                     </span>
                                 </div>
