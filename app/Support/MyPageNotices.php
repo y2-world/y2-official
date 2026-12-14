@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\MyPageController;
 use App\Http\Controllers\SlSetlistController;
-use App\Http\Controllers\StatsController;
 use App\Models\ExternalUser;
 use App\Models\ExternalUserAttendance;
 use App\Models\MyPageNoticeRead;
@@ -230,12 +229,14 @@ class MyPageNotices
         return $texts;
     }
 
-    // その人の地図（Map）に入っていない会場（都道府県が未設定）。Yuki は Yuki's Map と同じ記録で
+    // 都道府県が未設定の会場。公演日を待たず、登録した時点で出す（先の公演の会場も）。
+    // Yuki は Yuki's Setlists の全公演、ほかの人は自分の参加記録すべて（参加予定も）
     public static function unassignedVenues(ExternalUser $user): array
     {
         $counts = $user->is_yuki
-            ? app(StatsController::class)->personalVenueCounts()
-            : MyPageController::venueCounts($user->attendances()->withSetlist()->get(['id', 'venue']));
+            ? \App\Models\VenueAlias::countByVenue(SlSetlist::whereNotNull('venue')->where('venue', '!=', '')
+                ->get(['venue', 'date'])->map(fn ($s) => [$s->venue, $s->date]))->mapWithKeys(fn ($v) => [$v->venue => $v->count])
+            : MyPageController::venueCounts($user->attendances()->whereNotNull('venue')->where('venue', '!=', '')->get(['id', 'venue', 'attended_date']));
 
         return VenueMap::build($counts)['unassigned'];
     }
