@@ -18,7 +18,6 @@
         {{-- ブラウザの通知のオン・オフ（このブラウザだけ）。iPhone はホーム画面に追加したときだけ使える --}}
         <button type="button" class="hub-notice-push" id="hubNoticePush" hidden aria-pressed="false" aria-label="ブラウザ通知"><i class="fa-solid fa-bell-slash"></i> <span>OFF</span></button>
     </div>
-    <p class="hub-notice-push-hint" id="hubNoticePushHint" hidden>iPhone では、共有ボタンから「ホーム画面に追加」して開くと、通知を受け取れます</p>
     <div id="hubNoticeEntries">
 @include('mypage._notice_entries', ['notices' => $notices])
     </div>
@@ -40,8 +39,6 @@
     .hub-notice-push[aria-pressed="true"] { background: #667eea; border-color: #667eea; color: #fff; }
     .hub-notice-push:focus { outline: none; }
     .hub-notice-push:focus-visible { outline: 2px solid #c3c8f6; }
-    .hub-notice-push-hint { margin: 0 0 8px; font-size: 0.74rem; color: #718096; }
-    .hub-notice-push-hint[hidden] { display: none; }
     .hub-notice-empty { margin: 4px 0; font-size: 0.82rem; color: #a0aec0; }
     .hub-notice-empty[hidden] { display: none; }
     /* お知らせ1件ずつ：左にアイコン、まん中に文、右に ×。お知らせの間は線で仕切る */
@@ -213,17 +210,11 @@
         }).catch(function () { alert('消せませんでした。もう一度お試しください。'); });
     });
 
-    // ブラウザの通知（Web Push）のオン・オフ。使えるブラウザだけボタンを出す。iPhone でホーム画面から開いていないときは案内を出す
+    // ブラウザの通知（Web Push）のオン・オフ。使えるブラウザだけボタンを出す
     (function () {
-        var button = document.getElementById('hubNoticePush'), hint = document.getElementById('hubNoticePushHint');
+        var button = document.getElementById('hubNoticePush');
         var publicKey = @json(config('services.webpush.public_key'));
-        var isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
-        var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-        if (!publicKey || !('serviceWorker' in navigator)) return;
-        if (!('PushManager' in window) || !('Notification' in window)) {
-            if (isIos && !standalone) hint.hidden = false;
-            return;
-        }
+        if (!publicKey || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
         function keyBytes(base64) {
             var padded = (base64 + '='.repeat((4 - base64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
             var raw = atob(padded), out = new Uint8Array(raw.length);
