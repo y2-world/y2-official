@@ -23,6 +23,33 @@
     </div>
     </div>
 </div>
+{{-- My Page を開いたときのお誘い（画面の下）。iPhone の Safari では「ホーム画面に追加」の手順、通知が使えてまだ OFF なら「通知を ON」。
+     「あとで」「×」で閉じると7日は出さない。通知を許可しなかったブラウザ・ON のブラウザには出さない --}}
+<div class="hub-prompt" id="hubPrompt" role="dialog" aria-labelledby="hubPromptTitle" hidden>
+    <button type="button" class="hub-prompt-close" data-prompt-later aria-label="閉じる"><i class="fa-solid fa-xmark"></i></button>
+    <div class="hub-prompt-head">
+        <img src="/images/icon-192.png" alt="" class="hub-prompt-icon" width="44" height="44">
+        <p class="hub-prompt-title" id="hubPromptTitle"></p>
+    </div>
+    <div class="hub-prompt-body" data-prompt="add" hidden>
+        <p class="hub-prompt-text">ホーム画面に追加すると、コメントや新しい投稿を通知で受け取れます</p>
+        <ol class="hub-prompt-steps">
+            <li>下の <i class="fa-solid fa-arrow-up-from-bracket" aria-label="共有"></i> 共有ボタンを押す</li>
+            <li>「ホーム画面に追加」を選ぶ</li>
+            <li>ホーム画面のアイコンから開いて、もう一度ログインする</li>
+        </ol>
+        <div class="hub-prompt-actions">
+            <button type="button" class="hub-prompt-btn" data-prompt-later>OK</button>
+        </div>
+    </div>
+    <div class="hub-prompt-body" data-prompt="push" hidden>
+        <p class="hub-prompt-text">コメントや新しい投稿、初めて聴いた曲などを通知で受け取れます</p>
+        <div class="hub-prompt-actions">
+            <button type="button" class="hub-prompt-btn" data-prompt-later>あとで</button>
+            <button type="button" class="hub-prompt-btn is-primary" id="hubPromptPushOn"><i class="fa-solid fa-bell"></i> ON にする</button>
+        </div>
+    </div>
+</div>
 <style>
     .hub-notice { position: absolute; top: 4px; right: 0; z-index: 20; text-align: left; }
     .hub-notice-bell { position: relative; width: 42px; height: 42px; border-radius: 50%; border: none; background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 1.15rem; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s ease; }
@@ -82,6 +109,25 @@
     @keyframes hub-notice-glow { 0%, 100% { background: rgba(255, 255, 255, 0.15); box-shadow: none; } 15%, 75% { background: rgba(255, 255, 255, 0.4); box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.25); } }
     @keyframes hub-notice-pop { 0% { transform: scale(0.3); } 55% { transform: scale(1.5); } 100% { transform: scale(1); } }
     @keyframes hub-notice-halo { 0% { box-shadow: 0 0 0 0 rgba(229, 62, 62, 0.7); } 100% { box-shadow: 0 0 0 12px rgba(229, 62, 62, 0); } }
+    /* お誘い（画面の下に出す） */
+    .hub-prompt { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 1050; width: min(420px, calc(100vw - 24px)); transform: translateX(-50%); background: #fff; color: #2d3748; border-radius: 18px; padding: 16px 18px; box-shadow: 0 10px 32px rgba(0, 0, 0, 0.25); text-align: left; animation: hub-prompt-up 0.4s ease; }
+    .hub-prompt[hidden], .hub-prompt-body[hidden] { display: none; }
+    .hub-prompt-close { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border: none; border-radius: 50%; background: none; color: #a0aec0; font-size: 0.95rem; cursor: pointer; }
+    .hub-prompt-close:hover { background: #f0f0f5; color: #718096; }
+    .hub-prompt-head { display: flex; align-items: center; gap: 12px; padding-right: 28px; }
+    .hub-prompt-icon { flex: none; border-radius: 10px; }
+    .hub-prompt-title { margin: 0; font-size: 0.98rem; font-weight: 600; color: #4c51bf; }
+    .hub-prompt-text { margin: 10px 0 0; font-size: 0.84rem; line-height: 1.6; color: #4a5568; }
+    .hub-prompt-steps { margin: 10px 0 0; padding-left: 1.4em; font-size: 0.84rem; line-height: 1.8; color: #2d3748; }
+    .hub-prompt-steps i { color: #3182ce; }
+    .hub-prompt-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .hub-prompt-btn { border: 1px solid #d5d8ef; border-radius: 999px; background: #fff; color: #4a5568; font-size: 0.84rem; padding: 7px 18px; cursor: pointer; }
+    .hub-prompt-btn.is-primary { background: #667eea; border-color: #667eea; color: #fff; font-weight: 600; }
+    .hub-prompt-btn:disabled { opacity: 0.6; }
+    @keyframes hub-prompt-up { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @media (prefers-reduced-motion: reduce) {
+        .hub-prompt { animation: none; }
+    }
     @media (prefers-reduced-motion: reduce) {
         /* 動きを減らす設定のときは、揺らさずに光らせるだけ */
         .hub-notice-bell.is-new i, .hub-notice-count.is-new { animation: none; }
@@ -210,11 +256,42 @@
         }).catch(function () { alert('消せませんでした。もう一度お試しください。'); });
     });
 
-    // ブラウザの通知（Web Push）のオン・オフ。使えるブラウザだけボタンを出す
+    // ブラウザの通知（Web Push）のオン・オフ。使えるブラウザだけボタンを出す。
+    // My Page を開いたときのお誘い：iPhone の Safari では「ホーム画面に追加」、通知が使えてまだ OFF なら「通知を ON」
     (function () {
         var button = document.getElementById('hubNoticePush');
+        var prompt = document.getElementById('hubPrompt'), promptOn = document.getElementById('hubPromptPushOn');
         var publicKey = @json(config('services.webpush.public_key'));
-        if (!publicKey || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+        var supported = !!publicKey && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+        var isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+        var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        // 画面に固定して出すので、body の直下に置く（親の動きの影響を受けないように）
+        document.body.appendChild(prompt);
+
+        // お誘い：「あとで」「×」で閉じたら7日は出さない
+        var LATER_KEY = 'hubPromptLater', LATER_DAYS = 7;
+        function laterActive() {
+            var at = 0;
+            try { at = Number(localStorage.getItem(LATER_KEY)) || 0; } catch (e) {}
+            return Date.now() - at < LATER_DAYS * 86400000;
+        }
+        function openPrompt(kind) {
+            if (laterActive()) return;
+            prompt.querySelector('.hub-prompt-title').textContent = kind === 'add' ? 'ホーム画面に追加して通知を受け取る' : '通知を ON にしますか？';
+            prompt.querySelectorAll('.hub-prompt-body').forEach(function (b) { b.hidden = b.dataset.prompt !== kind; });
+            setTimeout(function () { prompt.hidden = false; }, 1000);
+        }
+        function closePrompt(later) {
+            prompt.hidden = true;
+            if (later) { try { localStorage.setItem(LATER_KEY, String(Date.now())); } catch (e) {} }
+        }
+        prompt.querySelectorAll('[data-prompt-later]').forEach(function (b) { b.addEventListener('click', function () { closePrompt(true); }); });
+
+        if (!supported) {
+            // iPhone の Safari（ホーム画面から開いていない）だけ、ホーム画面に追加の手順を出す
+            if (isIos && !standalone && publicKey) openPrompt('add');
+            return;
+        }
         function keyBytes(base64) {
             var padded = (base64 + '='.repeat((4 - base64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
             var raw = atob(padded), out = new Uint8Array(raw.length);
@@ -234,10 +311,25 @@
             button.title = on ? 'ブラウザ通知：ON' : 'ブラウザ通知：OFF';
         }
         navigator.serviceWorker.register('/sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+            // ON：通知の許可を聞いて、このブラウザの送り先を保存する（ボタンを押したときだけ呼ぶ。ブラウザの決まりで、押さずに許可は聞けない）
+            function turnOn() {
+                return Notification.requestPermission().then(function (permission) {
+                    if (permission !== 'granted') {
+                        alert('通知が許可されていません。ブラウザの設定で、このサイトの通知を許可してください。');
+                        return false;
+                    }
+                    return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })
+                        .then(function (newSub) { return post(@json(route('mypage.push.subscribe')), newSub.toJSON()); })
+                        .then(function () { show(true); return true; });
+                });
+            }
             reg.pushManager.getSubscription().then(function (sub) {
-                show(!!sub && Notification.permission === 'granted');
+                var on = !!sub && Notification.permission === 'granted';
+                show(on);
                 // 前にオンにしたブラウザは、送り先を保存し直す（サーバー側で消えていても戻る）
-                if (sub && Notification.permission === 'granted') post(@json(route('mypage.push.subscribe')), sub.toJSON()).catch(function () {});
+                if (on) post(@json(route('mypage.push.subscribe')), sub.toJSON()).catch(function () {});
+                // まだ聞いていない（許可も拒否もしていない）ときだけお誘いを出す
+                if (!on && Notification.permission === 'default') openPrompt('push');
             });
             button.addEventListener('click', function () {
                 button.disabled = true;
@@ -246,18 +338,17 @@
                         // オフ：このブラウザの送り先を消す
                         return post(@json(route('mypage.push.unsubscribe')), { endpoint: sub.endpoint }).then(function () { return sub.unsubscribe(); }).then(function () { show(false); });
                     }
-                    return Notification.requestPermission().then(function (permission) {
-                        if (permission !== 'granted') {
-                            alert('通知が許可されていません。ブラウザの設定で、このサイトの通知を許可してください。');
-                            return;
-                        }
-                        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })
-                            .then(function (newSub) { return post(@json(route('mypage.push.subscribe')), newSub.toJSON()); })
-                            .then(function () { show(true); });
-                    });
+                    return turnOn().then(function (ok) { if (ok) closePrompt(false); });
                 }).catch(function () {
                     alert('ブラウザ通知を切り替えられませんでした。もう一度お試しください。');
                 }).finally(function () { button.disabled = false; });
+            });
+            promptOn.addEventListener('click', function () {
+                promptOn.disabled = true;
+                // 許可しなかったときも閉じる（もう聞けないので出さない）
+                turnOn().then(function (ok) { closePrompt(!ok); }).catch(function () {
+                    alert('通知を ON にできませんでした。もう一度お試しください。');
+                }).finally(function () { promptOn.disabled = false; });
             });
         });
     })();
