@@ -2,12 +2,81 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ExternalUser;
+use App\Models\VenuePrefecture;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+
 class MyPageHubController extends Controller
 {
     // My Pageトップ（ハブ画面）。Timeline / My Statistics / My Stamp Books /
-    // Manage My Artists & Setlists への入り口を並べるだけの、状態を持たない画面。
+    // Manage My Artists & Setlists への入り口を並べる。いちばん上にお知らせの箱（mypage._notices）
     public function index()
     {
-        return view('mypage.hub');
+        return view('mypage.hub', ['notices' => \App\Support\MyPageNotices::for(Auth::guard('external')->user())]);
+    }
+
+    // ベルの件数と一覧の中身（開いたままのページで、ときどき取り直して新しいお知らせを出す）
+    public function notices()
+    {
+        $notices = \App\Support\MyPageNotices::for(Auth::guard('external')->user());
+
+        return response()->json([
+            'count' => \App\Support\MyPageNotices::count($notices),
+            'html' => view('mypage._notice_entries', ['notices' => $notices])->render(),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    // お知らせの箱（都道府県が未設定の会場）：会場の都道府県を決める（自分の記録の会場で、まだ都道府県が決まっていないものだけ。決まっているものは変えない）
+    // お知らせの × ：そのお知らせを消す（見た印を付ける）。key はお知らせの一覧に書いてあるもの
+    public function dismissNotice(Request $request)
+    {
+        $data = $request->validate(['key' => ['required', 'string', 'max:80', 'regex:/^((live|complete):(sl:)?\d+|post:\d+|comment:\d+|venue:[0-9a-f]{40})$/']]);
+        \App\Models\MyPageNoticeRead::mark(Auth::guard('external')->id(), $data['key']);
+
+        return response()->json(['ok' => true]);
+    }
+
+    // ブラウザの通知をオンにする：そのブラウザの送り先を保存する（同じブラウザはまとめる）
+    public function pushSubscribe(Request $request)
+    {
+        $data = $request->validate([
+            'endpoint' => ['required', 'string', 'url', 'starts_with:https://', 'max:2000'],
+            'keys.p256dh' => ['required', 'string', 'max:255'],
+            'keys.auth' => ['required', 'string', 'max:255'],
+        ]);
+        \App\Models\PushSubscription::updateOrCreate(
+            ['endpoint_hash' => \App\Models\PushSubscription::hashOf($data['endpoint'])],
+            ['external_user_id' => Auth::guard('external')->id(), 'endpoint' => $data['endpoint'], 'p256dh' => $data['keys']['p256dh'], 'auth' => $data['keys']['auth']]
+        );
+
+        return response()->json(['ok' => true]);
+    }
+
+    // ブラウザの通知をオフにする（自分の送り先だけ消せる）
+    public function pushUnsubscribe(Request $request)
+    {
+        $data = $request->validate(['endpoint' => ['required', 'string', 'max:2000']]);
+        \App\Models\PushSubscription::where('external_user_id', Auth::guard('external')->id())
+            ->where('endpoint_hash', \App\Models\PushSubscription::hashOf($data['endpoint']))->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function setVenuePrefecture(Request $request)
+    {
+        $data = $request->validate([
+            'venue' => ['required', 'string', 'max:255'],
+            'prefecture' => ['required', 'string', 'in:' . implode(',', array_keys(VenuePrefecture::NAMES))],
+            'country' => ['nullable', 'string', 'max:100', 'required_if:prefecture,' . VenuePrefecture::OVERSEAS],
+        ]);
+        $venues = collect(\App\Support\MyPageNotices::unassignedVenues(Auth::guard('external')->user()))->pluck('venue');
+        abort_unless($venues->contains($data['venue']), 422);
+        VenuePrefecture::updateOrCreate(['venue' => $data['venue']], [
+            'prefecture' => $data['prefecture'],
+            'country' => $data['prefecture'] === VenuePrefecture::OVERSEAS ? trim($data['country']) : null,
+        ]);
+
+        return response()->json(['ok' => true]);
     }
 }

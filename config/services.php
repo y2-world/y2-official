@@ -14,6 +14,13 @@ return [
     |
     */
 
+    // ブラウザの通知（Web Push。App\Support\PushNotifier）。鍵は環境変数（ローカルは .env、本番は Heroku の config）
+    'webpush' => [
+        'public_key' => env('VAPID_PUBLIC_KEY'),
+        'private_key' => env('VAPID_PRIVATE_KEY'),
+        'subject' => env('VAPID_SUBJECT', 'https://y2-world.com'),
+    ],
+
     'mailgun' => [
         'domain' => env('MAILGUN_DOMAIN'),
         'secret' => env('MAILGUN_SECRET'),

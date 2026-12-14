@@ -209,6 +209,28 @@ document.addEventListener('change', function (e) {
     'detail' => fn ($row) => date('Y.m.d', strtotime($row['released']))]])
 @include('mypage.attendances._live_stats_songs', ['section' => ['rows' => $liveStats['onlyHere'] ?? [], 'icon' => 'fa-1', 'title' => 'Performed Only Once', 'desc' => 'このライブでしか演奏されていない曲 (3年以上)'], 'topicSongLink' => $topicSongLink, 'shown' => $liveStatsShown])
 
+{{-- Yet to Hear（ライブのページだけ）：このライブで演奏された曲のうち、まだ生で聴いていない曲と、最後に演奏したツアー --}}
+@if (!empty($liveStats['yetToHear']))
+<div class="stats-section visible">
+    <h2 class="section-title"><i class="fas fa-seedling"></i> Yet to Hear
+    <span class="section-title-desc">このライブで演奏された曲のうち、まだ生で聴いていない曲</span></h2>
+    <div class="stats-table-container">
+        <table class="stats-table">
+            <thead><tr><th>Song Title</th><th>Last Performed</th></tr></thead>
+            <tbody>
+                @foreach ($liveStats['yetToHear'] as $index => $row)
+                <tr @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>
+                    <td class="song-title">{!! $topicSongLink($row) !!}</td>
+                    <td style="font-size: 0.85em;">{!! $topicShowLink($row['last']['date'], $row['last']['title'], $liveStatsTourUrl($row['last']['id'])) !!}</td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+        @include('stats._show_more', ['count' => count($liveStats['yetToHear']), 'limit' => $liveStatsShown])
+    </div>
+</div>
+@endif
+
 
 
 {{-- Most Listened Songs（Yuki's Setlists のページだけ。$showMostListened）：この公演で聴いた曲を、この公演までに聴いた回数の多い順。いちばん下 --}}

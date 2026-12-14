@@ -159,7 +159,7 @@
              スマホで Summary を最初に開くのは、特定のセトリ（?view=standard・?pattern=）を開くとき以外 --}}
         @php
             $hasSummaryTab = $liveTabsMode && isset($setlistSummaries) && $setlistSummaries->count();
-            $hasLiveStats = !empty($liveStats) && collect($liveStats)->only(['returns', 'debuts', 'lateDebuts', 'onlyHere', 'notPlayedSince'])->contains(fn ($rows) => count($rows));
+            $hasLiveStats = !empty($liveStats) && collect($liveStats)->only(['returns', 'debuts', 'lateDebuts', 'onlyHere', 'notPlayedSince', 'yetToHear'])->contains(fn ($rows) => count($rows));
             $hasTimeline = !empty($liveStats['releaseYears'] ?? []);
         @endphp
         @if ($hasSummaryTab || $hasLiveStats || $hasTimeline)

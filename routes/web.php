@@ -141,12 +141,20 @@ Route::prefix('mypage')->name('mypage.')->group(function () {
         Route::post('logout', [ExternalAuthController::class, 'logout'])->name('logout');
 
         Route::get('/', [MyPageHubController::class, 'index'])->name('index');
+        // お知らせの箱：都道府県が未設定の会場の都道府県を選ぶ
+        Route::post('venue-prefecture', [MyPageHubController::class, 'setVenuePrefecture'])->name('venue_prefecture');
+        Route::get('notices', [MyPageHubController::class, 'notices'])->name('notices');
+        Route::post('notices/dismiss', [MyPageHubController::class, 'dismissNotice'])->name('notices.dismiss');
+        Route::post('push/subscribe', [MyPageHubController::class, 'pushSubscribe'])->name('push.subscribe');
+        Route::post('push/unsubscribe', [MyPageHubController::class, 'pushUnsubscribe'])->name('push.unsubscribe');
         Route::get('stats', [MyPageController::class, 'index'])->name('stats');
         // ユーザーのプロフィール（アイコン・名前・自己紹介文・Stats へのリンク・最近の参加記録・最近のコメント）
         Route::get('users/{user}', [MyPageController::class, 'profile'])->name('users.show')->whereNumber('user');
         Route::get('users/{user}/stats', [MyPageController::class, 'show'])->name('users.stats');
         Route::get('stats/map', [MyPageController::class, 'map'])->name('stats.map');
         Route::get('users/{user}/stats/map', [MyPageController::class, 'showMap'])->name('users.stats.map');
+        // Venue Map のパネルのチェック（ライブ以外で行った場所）
+        Route::post('stats/map/visited', [MyPageController::class, 'toggleVisitedPlace'])->name('stats.map.visited');
 
         // ユーザー登録アーティストの「データベース」的な閲覧ページ（公式のdatabase.live/live.show相当）。
         // 誰が登録したかに関わらず全ツアーが並ぶ、認可制限のない一覧・詳細。

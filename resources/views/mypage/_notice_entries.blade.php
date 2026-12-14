@@ -1,0 +1,91 @@
+{{-- ベルの一覧の中身（「お知らせはありません」とお知らせ1件ずつ）。My Page を開いたときと、開いたままで取り直すとき（mypage.notices）に使う --}}
+    <p class="hub-notice-empty"{{ \App\Support\MyPageNotices::count($notices) ? ' hidden' : '' }}>お知らせはありません</p>
+    @php
+        // 並び：コメント・投稿・ライブ・都道府県が未設定の会場
+        $order = ['comments' => 0, 'posts' => 1, 'live' => 2, 'venue_prefecture' => 3];
+        $sorted = collect($notices)->sortBy(fn ($n) => $order[$n['type']] ?? 9);
+    @endphp
+    @foreach ($sorted as $notice)
+        @switch($notice['type'])
+            @case('comments')
+                @foreach ($notice['comments'] as $comment)
+                    @php $t = $comment->attendance->attendedTour; @endphp
+                    <div class="hub-notice-entry" data-key="comment:{{ $comment->id }}">
+                        <span class="hub-notice-icon is-comment"><i class="fa-solid fa-comment"></i></span>
+                        <a class="hub-notice-main" href="{{ route('mypage.attendances.show', $comment->attendance) }}">
+                            <span class="hub-notice-msg"><b>{{ $comment->externalUser?->name ?: 'ゲスト' }}</b> さんがコメントしました</span>
+                            <span class="hub-notice-sub">「{{ \Illuminate\Support\Str::limit($comment->body, 80) }}」</span>
+                            <span class="hub-notice-meta">{{ $comment->created_at?->diffForHumans() }} ・ {{ $t?->artist?->name }} {{ $t?->title }}</span>
+                        </a>
+                        <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                @endforeach
+                @break
+            @case('posts')
+                @foreach ($notice['posts'] as $post)
+                    @php $t = $post->attendedTour; @endphp
+                    <div class="hub-notice-entry" data-key="post:{{ $post->id }}">
+                        <span class="hub-notice-icon is-post"><i class="fa-solid fa-pen"></i></span>
+                        <a class="hub-notice-main" href="{{ route('mypage.attendances.show', ['attendance' => $post, 'from' => 'timeline']) }}">
+                            <span class="hub-notice-msg"><b>{{ $post->externalUser?->name ?: 'ゲスト' }}</b> さんが投稿しました</span>
+                            <span class="hub-notice-sub">{{ $t?->artist?->name }} {{ $t?->title }}</span>
+                            <span class="hub-notice-meta">{{ $post->created_at?->diffForHumans() }}</span>
+                        </a>
+                        <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                @endforeach
+                @break
+            @case('live')
+                @foreach ($notice['lives'] as $row)
+                    @if ($row['first'])
+                        <div class="hub-notice-entry" data-key="{{ $row['key'] }}">
+                            <span class="hub-notice-icon is-first"><i class="fa-solid fa-seedling"></i></span>
+                            <a class="hub-notice-main" href="{{ $row['url'] }}">
+                                <span class="hub-notice-msg">初めて生で聴いた曲が <b>{{ $row['first'] }}曲</b> ありました</span>
+                                <span class="hub-notice-songs">{{ implode(' / ', $row['songs']) }}</span>
+                                <span class="hub-notice-meta">{{ str_replace('-', '.', (string) $row['date']) }} ・ {{ $row['artist'] }} {{ $row['title'] }}</span>
+                            </a>
+                            <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    @endif
+                    @if ($row['completes'])
+                        {{-- Complete は First Listens とは別のお知らせ --}}
+                        <div class="hub-notice-entry" data-key="{{ \App\Support\MyPageNotices::completeKey($row['key']) }}">
+                            <span class="hub-notice-icon is-complete"><i class="fa-solid fa-trophy"></i></span>
+                            <a class="hub-notice-main" href="{{ $row['url'] }}">
+                                @foreach ($row['completes'] as $complete)
+                                    <span class="hub-notice-msg"><b>{{ $complete }}</b> をコンプリートしました</span>
+                                @endforeach
+                                <span class="hub-notice-meta">{{ str_replace('-', '.', (string) $row['date']) }} ・ {{ $row['artist'] }} {{ $row['title'] }}</span>
+                            </a>
+                            <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    @endif
+                @endforeach
+                @break
+            @case('venue_prefecture')
+                @foreach ($notice['venues'] as $v)
+                    <div class="hub-notice-entry" data-key="{{ \App\Support\MyPageNotices::venueKey($v['venue']) }}" data-venue="{{ $v['venue'] }}">
+                        <span class="hub-notice-icon is-venue"><i class="fa-solid fa-location-dot"></i></span>
+                        <div class="hub-notice-main">
+                            <span class="hub-notice-msg">都道府県が未設定の会場があります</span>
+                            <span class="hub-notice-venue-row">
+                                <span class="hub-notice-sub">{{ $v['venue'] }}</span>
+                                <span class="hub-notice-inputs">
+                                    <select class="hub-notice-select" aria-label="{{ $v['venue'] }} の都道府県">
+                                        <option value="" selected disabled>選択</option>
+                                        @foreach (\App\Models\VenuePrefecture::NAMES as $code => $name)
+                                            <option value="{{ $code }}">{{ $name }}</option>
+                                        @endforeach
+                                    </select>
+                                    <input type="text" class="hub-notice-country" placeholder="国" hidden>
+                                    <button type="button" class="hub-notice-save" aria-label="保存" hidden><i class="fa-solid fa-check"></i></button>
+                                </span>
+                            </span>
+                        </div>
+                        <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                @endforeach
+                @break
+        @endswitch
+    @endforeach

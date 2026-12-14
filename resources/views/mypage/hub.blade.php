@@ -9,7 +9,9 @@
         <div class="row justify-content-center">
             <div class="col-xl-8">
                 <div class="element js-fadein">
-                    <div style="text-align: center;">
+                    <div style="text-align: center; position: relative;">
+                        {{-- 右上：お知らせのベル --}}
+                        @include('mypage._notices', ['notices' => $notices])
                         {{-- 見出しの代わりに、自分のアイコンと名前（メニューが増えたので「My Page」の見出しは出さず上を詰める）。押すとプロフィールへ --}}
                         <h1 class="visually-hidden">My Page</h1>
                         @php $me = Auth::guard('external')->user(); @endphp

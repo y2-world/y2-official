@@ -368,6 +368,21 @@ class ArtistTopics
             'notPlayedSince' => $notPlayedSince, 'releaseYears' => $summary['releaseYears']];
     }
 
+    // ライブのページの Analyze の Yet to Hear：このライブで演奏された曲のうち、まだ生で聴いていない曲（notYetHeard を、このライブの曲に絞ったもの。並びも同じ）
+    public function tourNotYetHeard(int $tourId, array $heard): array
+    {
+        $songIds = [];
+        foreach ($this->setlistsByTour[$tourId] ?? [] as $pattern) {
+            foreach (array_merge($pattern->setlist ?? [], $pattern->encore ?? []) as $item) {
+                if ($this->isSong($item)) {
+                    $songIds[(int) $item['song']] = true;
+                }
+            }
+        }
+
+        return array_values(array_filter($this->notYetHeard($heard), fn ($row) => isset($songIds[$row['song_id']])));
+    }
+
     // Database の曲のページの Analyze（その曲について、アーティストの stats と同じ決まりで。回数はどれも演奏したライブ（ツアー）の数）。
     // overview：初演・最後の演奏・演奏した公演の数（PatternShows で数える。stats の公演数のランキングと同じ）・演奏したツアー・ライブの数（とその順位）・最後の演奏から今日まで、
     // gaps：前の演奏ライブ（の最終日）から次の演奏ライブまで1年以上あいたところ（長い順）、
@@ -687,6 +702,39 @@ class ArtistTopics
         usort($rows, fn ($a, $b) => $b['years'] <=> $a['years']);
 
         return array_slice($rows, 0, $limit);
+    }
+
+    // その公演で、全部の曲を生で聴き終えたもの（マイページのお知らせ「Complete」。MyPageNotices）。
+    // アルバム（Album Progress と同じアルバム）・シングル（表題曲）・そのアーティストの全曲（スタンプ帳のコンプリート）。
+    // この公演より前の参加記録ではそろっていなくて、この公演まで（同じ日を含む）でそろったもの。['アルバム名', 'Singles', 'スタンプ帳'] の形
+    public function completedBy(array $show, array $heard): array
+    {
+        $before = array_values(array_filter($heard, fn ($other) => $other['date'] < $show['date']));
+        $upTo = array_values(array_filter($heard, fn ($other) => $other['date'] <= $show['date']));
+        $done = [];
+        $wasDone = [];
+        foreach ([[$before, &$wasDone], [$upTo, &$done]] as [$list, &$target]) {
+            $progress = $this->albumProgress($list);
+            foreach (array_filter(array_merge([$progress['singles']], $progress['albums'])) as $row) {
+                if ($row['total'] && $row['heard'] === $row['total']) {
+                    $target[$row['filter']] = $row['title'];
+                }
+            }
+            $heardIds = [];
+            foreach ($list as $other) {
+                foreach ($other['song_ids'] as $songId) {
+                    if (isset($this->songs[$songId])) {
+                        $heardIds[$songId] = true;
+                    }
+                }
+            }
+            if ($this->songs && count($heardIds) === count($this->songs)) {
+                $target['all'] = 'スタンプ帳';
+            }
+        }
+        unset($target);
+
+        return array_values(array_diff_key($done, $wasDone));
     }
 
     // Album Progress：アルバムごとに、収録曲のうち生で聴いた曲の数。聴いた割合の高い順（同じなら聴いた曲が多い順、発売の古い順）。

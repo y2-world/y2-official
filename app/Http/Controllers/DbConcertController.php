@@ -225,7 +225,13 @@ class DbConcertController extends Controller
         if ($bandId && !DbSong::where('artist_id', $statsArtistId)->exists()) {
             $statsArtistId = (int) $bandId;
         }
-        $liveStats = (new \App\Support\ArtistTopics($statsArtistId))->tourStats((int) $tours->id) + ['firstHeard' => [], 'welcomeBack' => []];
+        $liveTopics = new \App\Support\ArtistTopics($statsArtistId);
+        $liveStats = $liveTopics->tourStats((int) $tours->id) + ['firstHeard' => [], 'welcomeBack' => []];
+        // Yet to Hear：このライブで演奏された曲のうち、Yuki がまだ生で聴いていない曲（Yuki's Stats の Yet to Hear と同じ決まり）
+        $statsArtist = Artist::find($statsArtistId);
+        $liveStats['yetToHear'] = $statsArtist
+            ? $liveTopics->tourNotYetHeard((int) $tours->id, app(StatsController::class)->yukiHeard($statsArtist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get())['heard'])
+            : [];
 
         // フェス・イベント：同じ名前のライブを持っているほかのアーティスト（参加アーティスト）
         $fesLineup = \App\Support\FesLineup::for($tours);

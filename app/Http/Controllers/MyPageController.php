@@ -55,14 +55,32 @@ class MyPageController extends Controller
         return view('stats.map', [
             'map' => \App\Support\VenueMap::build(static::venueCounts($attendances)),
             'shapes' => \App\Support\VenueMap::shapes(),
-            'title' => ($isOwner ? 'My' : $user->name . "'s") . ' Venue Map',
+            'title' => ($isOwner ? 'My' : $user->name . "'s") . ' Map',
             // 会場はその人の My Setlists の会場の一覧へ（ほかの人なら user_id 付き）
             'venueUrl' => fn ($venue) => route('mypage.attendances.index', ($isOwner ? [] : ['user_id' => $user->id]) + ['venue' => $venue]),
+            // ライブ以外で行った場所（本人だけパネルのチェックで付け外しできる）
+            'visitedPlaces' => \App\Models\VisitedPlace::placesOf($user->id),
+            'canEditVisited' => $isOwner,
         ]);
     }
 
+    // Venue Map のパネルのチェック：ライブ以外で行った場所を付け外しする（自分の地図だけ）
+    public function toggleVisitedPlace(\Illuminate\Http\Request $request)
+    {
+        $data = $request->validate(['place' => ['required', 'string', 'max:40'], 'visited' => ['required', 'boolean']]);
+        abort_unless(\App\Models\VisitedPlace::isValidPlace($data['place']), 422);
+        $userId = Auth::guard('external')->id();
+        if ($data['visited']) {
+            \App\Models\VisitedPlace::firstOrCreate(['external_user_id' => $userId, 'place' => $data['place']]);
+        } else {
+            \App\Models\VisitedPlace::where('external_user_id', $userId)->where('place', $data['place'])->delete();
+        }
+
+        return response()->json(['place' => $data['place'], 'visited' => (bool) $data['visited']]);
+    }
+
     // 参加記録の会場ごとの回数（[会場 => 回数]。会場の前後の空白は除く）
-    private static function venueCounts($attendances): \Illuminate\Support\Collection
+    public static function venueCounts($attendances): \Illuminate\Support\Collection
     {
         // 改称する前の名前・書き方の違いは同じ会場（VenueAlias）。会場名は最後に行ったときの名前
         return \App\Models\VenueAlias::countByVenue($attendances->map(fn ($a) => [$a->venue, $a->attended_date]))

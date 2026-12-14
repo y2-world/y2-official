@@ -292,7 +292,7 @@
                         {{-- 地図のページへのリンク（いちばん上） --}}
                         <a href="{{ ($isOwner ? route('mypage.stats.map') : route('mypage.users.stats.map', ['user' => $statsUser])) }}" class="venue-map-banner">
                             <i class="fa-solid fa-map-location-dot"></i>
-                            <span>Venue Map<small>行った会場の都道府県の日本地図</small></span>
+                            <span>{{ $isOwner ? 'My' : $statsUser->name . "'s" }} Map<small>あなただけの世界地図</small></span>
                             <i class="fa-solid fa-chevron-right"></i>
                         </a>
                     <!-- Top Venues Section -->

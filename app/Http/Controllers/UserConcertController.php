@@ -93,7 +93,14 @@ class UserConcertController extends Controller
         ]));
 
         // Summary・Analyze・Timeline のタブ（公式の Database のライブのページと同じ。そのアーティストに登録されたライブ・シングル・アルバムで見る）
-        $liveStats = (new \App\Support\ArtistTopics((int) $tours->user_artist_id, true))->tourStats((int) $tours->id) + ['firstHeard' => [], 'welcomeBack' => []];
+        $liveTopics = new \App\Support\ArtistTopics((int) $tours->user_artist_id, true);
+        $liveStats = $liveTopics->tourStats((int) $tours->id) + ['firstHeard' => [], 'welcomeBack' => []];
+        // Yet to Hear：このライブで演奏された曲のうち、アーティストを登録した人がまだ生で聴いていない曲（その人の参加記録で。My Statistics の Yet to Hear と同じ決まり）
+        $ownerAttendances = \App\Models\ExternalUserAttendance::where('external_user_id', $artist->external_user_id)
+            ->with('userSetlist.concert')
+            ->whereHas('userSetlist.concert', fn ($q) => $q->where('user_artist_id', $tours->user_artist_id))
+            ->get();
+        $liveStats['yetToHear'] = $liveTopics->tourNotYetHeard((int) $tours->id, \App\Support\ArtistTopics::heardFromAttendances($ownerAttendances, true));
 
         return view('db_concerts.show', compact('songs', 'previous', 'next', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'songUrl', 'liveStats') + [
             'liveUrl' => fn ($tourId) => route('mypage.user_concerts.show', $tourId),

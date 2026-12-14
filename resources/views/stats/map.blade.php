@@ -10,6 +10,12 @@
 @php
     $prefectures = $map['prefectures'];
     $levelColors = ['#eceef4', '#c3c8f6', '#8e97ee', '#6a5bd4', '#47298c'];
+    // 足あとを付けた場所（ライブで行っていない都道府県・国だけこの色。ライブの回数の色とは別の色）
+    // ライブの色より目立たないように、薄い砂色（アイコンの押した色は少し濃く）
+    $visitedColor = '#ece0cc';
+    $visitedAccent = '#c9a77a';
+    $visitedPlaces = array_flip($visitedPlaces ?? []);
+    $canEditVisited = $canEditVisited ?? false;
     $venueLink = fn ($venue) => $venueUrl ? '<a href="' . e($venueUrl($venue)) . '" class="stats-link">' . e($venue) . '</a>' : e($venue);
     $selected = request('pref');
     $panelData = collect($prefectures)->map(fn ($p) => [
@@ -65,14 +71,23 @@
         <div class="row justify-content-center">
             <div class="col-xl-10">
                 <div class="element js-fadein venue-map-page">
-                    @php $overseas = array_filter($prefectures, fn ($p) => $p['overseas']); @endphp
+                    @php
+                        $overseas = array_filter($prefectures, fn ($p) => $p['overseas']);
+                        // 数にはライブ以外で行った所（足あと）も入れる。数え方は下の countTotals() と同じ
+                        $livePrefCodes = array_map('strval', array_keys(array_diff_key($prefectures, $overseas)));
+                        $liveIsos = array_values(array_diff(array_keys($worldCountries), ['JP']));
+                        $visitedKeys = array_map('strval', array_keys($visitedPlaces));
+                        $prefTotal = count(array_unique(array_merge($livePrefCodes, array_filter($visitedKeys, fn ($k) => !str_starts_with($k, 'world:')))));
+                        $overseasTotal = count($overseas) + count(array_filter($visitedKeys, fn ($k) => str_starts_with($k, 'world:') && $k !== 'world:JP' && !in_array(substr($k, 6), $liveIsos, true)));
+                        $countryTotal = $overseasTotal + ($prefTotal ? 1 : 0);
+                    @endphp
                     {{-- PC：左に地図、右上にタイトル、その下に会場の一覧（スクロールせずに見えるように）。スマホ：タイトル・地図・一覧の順 --}}
                     <div class="venue-map-layout">
                         <div class="venue-map-head">
                             <h1 class="stats-title venue-map-title">{{ $title }}</h1>
-                            <p class="stats-subtitle venue-map-subtitle venue-map-japan-only"><strong class="venue-map-total">{{ count($prefectures) - count($overseas) }}<span> / 47</span></strong> 都道府県<span class="venue-map-extra">@if ($overseas)<small class="venue-map-count">海外 {{ count($overseas) }}か国</small>@endif<small class="venue-map-count">{{ $totalVenues }}会場</small></span></p>
-                            {{-- 世界地図のとき：行った国の数（日本も入れる） --}}
-                            <p class="stats-subtitle venue-map-subtitle venue-map-world-only"><strong class="venue-map-total">{{ count($overseas) + ($domesticCount ? 1 : 0) }}</strong> か国<span class="venue-map-extra"><small class="venue-map-count">{{ $totalVenues }}会場</small></span></p>
+                            <p class="stats-subtitle venue-map-subtitle venue-map-japan-only"><strong class="venue-map-total"><b id="venueMapPrefTotal">{{ $prefTotal }}</b><span> / 47</span></strong> 都道府県<span class="venue-map-extra"><small class="venue-map-count">{{ $totalVenues }}会場</small></span></p>
+                            {{-- 世界地図のとき：行った国の数（日本も入れる）。「/ 196」は世界の国の数（日本が承認している195カ国＋日本） --}}
+                            <p class="stats-subtitle venue-map-subtitle venue-map-world-only"><strong class="venue-map-total"><b id="venueMapCountryTotal">{{ $countryTotal }}</b><span> / 196</span></strong> カ国<span class="venue-map-extra"><small class="venue-map-count">{{ $totalVenues }}会場</small></span></p>
                         </div>
                         <div class="venue-map-figure">
                             <div class="venue-map-canvas">
@@ -80,10 +95,10 @@
                                 <g id="venueMapShapes">
                                 <path d="{{ $shapes['divider'] }}" fill="none" stroke="#c8c8d0" stroke-width="0.8"/>
                                 @foreach ($shapes['paths'] as $code => $d)
-                                    @php $p = $prefectures[$code] ?? null; @endphp
+                                    @php $p = $prefectures[$code] ?? null; $other = !$p && isset($visitedPlaces[$code]); @endphp
                                     <path d="{{ $d }}" data-pref="{{ $code }}"
-                                        class="venue-map-pref{{ $p ? ' is-visited' : '' }}"
-                                        fill="{{ $levelColors[$p['level'] ?? 0] }}">
+                                        class="venue-map-pref{{ $p ? ' is-visited' : '' }}{{ $other ? ' is-visited-other' : '' }}"
+                                        fill="{{ $other ? $visitedColor : $levelColors[$p['level'] ?? 0] }}">
                                         {{-- 行っていない都道府県も「0回」 --}}
                                         <title>{{ \App\Models\VenuePrefecture::NAMES[$code] }} {{ $p['count'] ?? 0 }}回</title>
                                     </path>
@@ -92,10 +107,10 @@
                                 {{-- 世界地図（右下のボタンで日本地図と切り替える） --}}
                                 <g id="venueMapWorld" style="display: none;">
                                 @foreach ($world['paths'] as $iso => $d)
-                                    @php $wc = $worldCountries[$iso] ?? null; @endphp
+                                    @php $wc = $worldCountries[$iso] ?? null; $other = !$wc && isset($visitedPlaces['world:' . $iso]); @endphp
                                     <path d="{{ $d }}" data-pref="{{ $wc['code'] ?? 'world:' . $iso }}"
-                                        class="venue-map-pref{{ $wc ? ' is-visited' : '' }}"
-                                        fill="{{ $levelColors[$wc['level'] ?? 0] }}">
+                                        class="venue-map-pref{{ $wc ? ' is-visited' : '' }}{{ $other ? ' is-visited-other' : '' }}"
+                                        fill="{{ $other ? $visitedColor : $levelColors[$wc['level'] ?? 0] }}">
                                         <title>{{ $world['names'][$iso] }} {{ $wc['count'] ?? 0 }}回</title>
                                     </path>
                                 @endforeach
@@ -116,17 +131,26 @@
                                 <button type="button" data-zoom="out" aria-label="縮小"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
                                 <button type="button" data-zoom="reset" aria-label="元に戻す" hidden><i class="fa-solid fa-expand"></i></button>
                             </div>
-                                {{-- 右下：世界地図と日本地図の切り替え --}}
-                                <button type="button" class="venue-map-switch" id="venueMapSwitch">
-                                    <span class="venue-map-japan-only" aria-label="世界地図"><i class="fa-solid fa-earth-asia"></i></span>
-                                    <span class="venue-map-world-only">日本</span>
-                                </button>
+                                {{-- 右下：足あと（ライブ以外で行った所）を地図と数に入れるかの切り替え ＋ 世界地図と日本地図の切り替え --}}
+                                <div class="venue-map-buttons">
+                                    @if ($canEditVisited || $visitedPlaces)
+                                        <button type="button" class="venue-map-mode" id="venueMapMode" aria-pressed="true" aria-label="足あとも表示"><i class="fa-solid fa-shoe-prints"></i></button>
+                                    @endif
+                                    <button type="button" class="venue-map-switch" id="venueMapSwitch">
+                                        <span class="venue-map-japan-only" aria-label="世界地図"><i class="fa-solid fa-earth-asia"></i></span>
+                                        <span class="venue-map-world-only">日本</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
                         {{-- 会場の一覧のカード：都道府県を押したときに出す --}}
                         <div class="venue-map-panel stats-section visible" id="venueMapPanel" style="display: none;">
                             <h2 class="section-title" id="venueMapPanelTitle"></h2>
+                            {{-- ライブで行っていない都道府県・国：足あとのアイコンを押すと、行った場所としてその色で塗る（地図の持ち主だけ。文字は出さない） --}}
+                            @if ($canEditVisited)
+                                <button type="button" class="venue-map-visited" id="venueMapVisited" aria-pressed="false" aria-label="行った" hidden><i class="fa-solid fa-shoe-prints"></i></button>
+                            @endif
                             <div class="stats-table-container">
                                 <table class="stats-table">
                                     <thead>
@@ -155,24 +179,6 @@
                         </div>
                     </div>
 
-                    @if ($map['unassigned'])
-                        <div class="stats-section visible">
-                            <h2 class="section-title">都道府県が未設定の会場
-                                <span class="section-title-desc">地図には入っていません</span></h2>
-                            <div class="stats-table-container">
-                                <table class="stats-table">
-                                    <tbody>
-                                        @foreach ($map['unassigned'] as $v)
-                                            <tr>
-                                                <td class="venue-name">{!! $venueLink($v['venue']) !!}</td>
-                                                <td class="count-col"><span class="count-badge">{{ $v['count'] }}</span></td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    @endif
 
                 </div>
             </div>
@@ -230,7 +236,7 @@
         /* 世界地図は横長すぎるので、枠は 4:3 にする。拡大中は見出しを隠し、上の空いた所も使って縦長（3:4）にする */
         /* 高さは JS（apply の frameHeight）で決める。拡大中は地図をヘッダーのすぐ下から出す（見出しは隠れる） */
         .venue-map-layout.is-world.is-zoomed { min-height: 0 !important; align-content: start; }
-        /* 「海外 1か国　78会場」は2行目に */
+        /* 「78会場」は2行目に */
         .venue-map-extra { display: block; margin-top: 2px; }
         .venue-map-extra .venue-map-count { font-size: 0.75rem; }
         .venue-map-extra .venue-map-count:first-child { margin-left: 0; }
@@ -239,6 +245,8 @@
     /* 行った都道府県の数を目立たせる */
     .venue-map-total { font-size: 2em; font-weight: 700; color: #fff; line-height: 1; margin-right: 4px; }
     .venue-map-total span { font-size: 0.55em; font-weight: 500; opacity: 0.85; }
+    .venue-map-total b { font-weight: inherit; }
+    .venue-map-extra .venue-map-count[hidden] { display: none; }
     /* タイトルの下の文字と一覧のカードの間を詰める */
     .venue-map-subtitle { margin-bottom: 0 !important; }
     .venue-map-svg { width: 100%; height: auto; display: block; }
@@ -274,12 +282,30 @@
     /* 境目は、白い県どうしでも分かるように色を付ける（世界地図も同じ色） */
     .venue-map-pref { stroke: #a9aedd; stroke-width: 0.6; stroke-linejoin: round; }
     .venue-map-pref { cursor: pointer; }
-    .venue-map-pref.is-visited:hover { filter: brightness(0.92); }
+    .venue-map-pref.is-visited:hover, .venue-map-pref.is-visited-other:hover { filter: brightness(0.92); }
+    /* パネルの「行った」 */
+    .venue-map-panel { position: relative; }
+    .venue-map-visited { position: absolute; top: 14px; right: 14px; z-index: 2; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #e2e4f0; background: #fff; color: #c3c6d6; display: flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease; }
+    .venue-map-visited[hidden] { display: none; }
+    .venue-map-visited:hover { color: {{ $visitedAccent }}; border-color: {{ $visitedAccent }}; }
+    .venue-map-visited[aria-pressed="true"] { background: {{ $visitedAccent }}; border-color: {{ $visitedAccent }}; color: #fff; }
+    .venue-map-visited:active { transform: scale(0.9); }
+    /* 塗ったとき、その都道府県・国を少しはねさせる */
+    @keyframes venueMapPop { 0% { filter: brightness(1); } 40% { filter: brightness(1.25) drop-shadow(0 0 6px {{ $visitedColor }}); } 100% { filter: brightness(1); } }
+    .venue-map-pref.is-popping { animation: venueMapPop 0.6s ease; }
     .venue-map-pref.is-selected { stroke: #ffb703; stroke-width: 1; }
     .venue-map-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; margin-top: 8px; font-size: 0.8rem; color: #fff; }
     .venue-map-legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 4px; vertical-align: -2px; }
     /* 世界地図と日本地図の切り替えのボタンは、地図の右下に重ねる */
-    .venue-map-switch { position: absolute; right: 0; bottom: 2%; z-index: 5; background: #fff; border: 1px solid #d5d8ef; border-radius: 999px; padding: 4px 12px; font-size: 0.8rem; color: #555; cursor: pointer; }
+    .venue-map-buttons { position: absolute; right: 0; bottom: 2%; z-index: 5; display: flex; align-items: center; gap: 8px; }
+    .venue-map-mode { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #d5d8ef; background: #fff; color: #a0a4bc; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; cursor: pointer; transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease; }
+    .venue-map-mode[aria-pressed="true"] { background: {{ $visitedAccent }}; border-color: {{ $visitedAccent }}; color: #fff; }
+    .venue-map-mode:focus, .venue-map-switch:focus { outline: none; }
+    .venue-map-mode:focus-visible, .venue-map-switch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    /* 足あとを表示しないとき：足あとの所は色を付けず、パネルの足あとのボタンも出さない */
+    .venue-map-layout.is-live-only .venue-map-pref.is-visited-other { fill: {{ $levelColors[0] }}; }
+    .venue-map-layout.is-live-only .venue-map-visited { display: none; }
+    .venue-map-switch { background: #fff; border: 1px solid #d5d8ef; border-radius: 999px; padding: 4px 12px; font-size: 0.8rem; color: #555; cursor: pointer; }
     .venue-map-switch:hover { border-color: #667eea; color: #667eea; }
     .venue-map-layout:not(.is-world) .venue-map-world-only, .venue-map-layout.is-world .venue-map-japan-only { display: none !important; }
     /* 世界地図の国の境目は、白い国どうしでも分かるように色を付ける */
@@ -312,6 +338,68 @@
     var worldNames = @json($world['names']);
     var title = document.getElementById('venueMapPanelTitle');
     var rows = document.getElementById('venueMapPanelRows');
+    // ライブ以外で行った場所（足あとのアイコンで付け外し。押したらすぐ地図の色を変えて保存し、保存できなければ元に戻す）
+    var visited = new Set(@json(array_map('strval', array_keys($visitedPlaces))));
+    var visitedBtn = document.getElementById('venueMapVisited');
+    var visitedColor = @json($visitedColor), emptyColor = @json($levelColors[0]);
+    // 会場が無くて足あとを付けた所は、「まだ訪れていません」の表を出さない
+    function syncEmptyTable() {
+        var container = document.querySelector('#venueMapPanel .stats-table-container');
+        var place = visitedBtn ? visitedBtn.dataset.place : document.getElementById('venueMapPanel').dataset.place;
+        container.style.display = rows.querySelector('.table-empty-row') && visited.has(place) && showVisited() ? 'none' : '';
+    }
+    function paintVisited(place, on) {
+        if (on) visited.add(place); else visited.delete(place);
+        document.querySelectorAll('.venue-map-pref[data-pref="' + place + '"]').forEach(function (el) {
+            el.classList.toggle('is-visited-other', on);
+            el.setAttribute('fill', on ? visitedColor : emptyColor);
+            el.classList.remove('is-popping'); el.getBoundingClientRect();
+            if (on) el.classList.add('is-popping');
+        });
+        if (visitedBtn && visitedBtn.dataset.place === place) visitedBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        syncEmptyTable();
+        countTotals();
+    }
+    // 見出しの数（都道府県・海外・国）：ライブで行った所（足あとを表示するときは足あとの所も足す）
+    var livePrefCodes = @json($livePrefCodes), liveIsos = @json($liveIsos);
+    function showVisited() { return !document.querySelector('.venue-map-layout').classList.contains('is-live-only'); }
+    function countTotals() {
+        var prefs = new Set(livePrefCodes), overseas = @json(count($overseas));
+        if (showVisited()) visited.forEach(function (k) {
+            if (k.indexOf('world:') !== 0) prefs.add(k);
+            else if (k !== 'world:JP' && liveIsos.indexOf(k.slice(6)) === -1) overseas++;
+        });
+        document.getElementById('venueMapPrefTotal').textContent = prefs.size;
+        document.getElementById('venueMapCountryTotal').textContent = overseas + (prefs.size ? 1 : 0);
+    }
+    // 足あとの表示の切り替え（地図の色と数をまとめて替える。選んだ方はこのブラウザに覚えておく）
+    var modeBtn = document.getElementById('venueMapMode');
+    function setShowVisited(on) {
+        document.querySelector('.venue-map-layout').classList.toggle('is-live-only', !on);
+        if (modeBtn) {
+            modeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            modeBtn.setAttribute('aria-label', on ? '足あとも表示' : 'ライブだけ表示');
+            modeBtn.title = on ? '足あとも表示中' : 'ライブだけ表示中';
+        }
+        try { localStorage.setItem('venueMapShowVisited', on ? '1' : '0'); } catch (e) {}
+        countTotals();
+        syncEmptyTable();
+    }
+    if (modeBtn) modeBtn.addEventListener('click', function () { setShowVisited(!showVisited()); });
+    if (visitedBtn) visitedBtn.addEventListener('click', function () {
+        var place = visitedBtn.dataset.place, on = !visited.has(place);
+        paintVisited(place, on);
+        fetch(@json($canEditVisited ? route('mypage.stats.map.visited') : ''), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+            body: JSON.stringify({ place: place, visited: on })
+        }).then(function (res) {
+            if (!res.ok) throw new Error(res.status);
+        }).catch(function () {
+            paintVisited(place, !on);
+            alert('保存できませんでした。もう一度お試しください。');
+        });
+    });
 
     function show(code) {
         var empty = function (name) { return { name: name, count: 0, venueCount: 0, venues: [] }; };
@@ -369,12 +457,20 @@
         document.querySelector('#venueMapPanel .stats-table-container').scrollTop = 0;
         var hasCountry = pref.venues.some(function (v) { return v.country; });
         document.getElementById('venueMapCountryHead').style.display = hasCountry ? '' : 'none';
+        // ライブで行っていない都道府県・国（日本全体・海外のまとめは除く）：足あとのアイコンを出す（地図の持ち主だけ）
+        if (visitedBtn) {
+            visitedBtn.hidden = !(!pref.count && code !== 'japan' && code !== 'overseas');
+            visitedBtn.dataset.place = code;
+            visitedBtn.setAttribute('aria-pressed', visited.has(code) ? 'true' : 'false');
+        }
         rows.innerHTML = pref.venues.length ? '' : '<tr class="table-empty-row"><td colspan="3" style="color: #999; text-align: center;">まだ訪れていません</td></tr>';
         rows.innerHTML += pref.venues.map(function (v) {
             var country = document.createElement('td');
             country.textContent = v.country || '';
             return '<tr>' + (hasCountry ? country.outerHTML : '') + '<td class="venue-name">' + v.html + '</td><td class="count-col"><span class="count-badge">' + v.count + '</span></td></tr>';
         }).join('');
+        document.getElementById('venueMapPanel').dataset.place = code;
+        syncEmptyTable();
         var url = new URL(window.location.href);
         url.searchParams.set('pref', code);
         history.replaceState(null, '', url);
@@ -616,6 +712,11 @@
     // ランキングから来たとき（?pref=13）は、その都道府県を開いておく
     var initial = @json($selected);
     // 世界地図で見ていたとき（?view=world）や、国を選んでいたときは、世界地図で開く
+    (function () {
+        var saved = null;
+        try { saved = localStorage.getItem('venueMapShowVisited'); } catch (e) {}
+        if (saved === '0' && modeBtn) setShowVisited(false);
+    })();
     if (@json(request('view') === 'world') || (initial && /^(country:|world:|japan$)/.test(initial))) setMode('world');
     if (initial) show(initial);
 })();

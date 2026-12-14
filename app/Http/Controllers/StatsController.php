@@ -414,7 +414,7 @@ class StatsController extends Controller
     }
 
     // 参加したライブの会場ごとの回数（[会場 => 回数]。会場の前後の空白は除く）
-    private function personalVenueCounts(): \Illuminate\Support\Collection
+    public function personalVenueCounts(): \Illuminate\Support\Collection
     {
         // 改称する前の名前・書き方の違いは同じ会場（VenueAlias）。会場名は最後に行ったときの名前
         return \App\Models\VenueAlias::countByVenue(SlSetlist::where('date', '<=', now()->toDateString())
@@ -429,8 +429,11 @@ class StatsController extends Controller
         return view('stats.map', [
             'map' => \App\Support\VenueMap::build($this->personalVenueCounts()),
             'shapes' => \App\Support\VenueMap::shapes(),
-            'title' => "Yuki's Venue Map",
+            'title' => "Yuki's Map",
             'venueUrl' => fn ($venue) => url('/venue') . '?keyword=' . urlencode($venue),
+            // ライブ以外で行った場所（Yuki のもの。Yuki でログインしているときだけパネルのチェックで付け外しできる）
+            'visitedPlaces' => \App\Models\VisitedPlace::placesOf(\App\Models\ExternalUser::where('is_yuki', true)->value('id')),
+            'canEditVisited' => (bool) \Illuminate\Support\Facades\Auth::guard('external')->user()?->is_yuki,
         ]);
     }
 

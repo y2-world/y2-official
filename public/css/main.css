@@ -482,6 +482,24 @@ footer {
     font-size: 0.75rem;
 }
 
+/* お知らせがあるときの点（ヘッダーの My Page と、スマホのメニューのボタンの右上） */
+.mypage-nav-button, .navbar-toggler { position: relative; }
+.mypage-notice-dot {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #e53e3e;
+    border: 2px solid #fff;
+    pointer-events: none;
+}
+/* スマホのメニューの中の My Page は横いっぱいのボタンなので、点は文字のすぐ右に */
+@media (max-width: 991px) {
+    .mypage-nav-button .mypage-notice-dot { position: relative; top: -6px; right: auto; display: inline-block; margin-left: 4px; }
+}
+
 @media (max-width: 991px) {
     .mypage-nav-button {
         display: block !important;

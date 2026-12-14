@@ -311,6 +311,7 @@ class SlSetlistController extends Controller
                         'stats' => $topics->attendanceSummary($show, $heard),
                         'songUrl' => fn ($id) => route('songs.show', ['id' => $id, 'tab' => 'mine']),
                         'tourUrl' => fn ($id) => route('live.show', $id),
+                        'context' => ['topics' => $topics, 'heard' => $heard, 'show' => $show],
                     ];
                 }
                 continue;
@@ -326,6 +327,8 @@ class SlSetlistController extends Controller
                         'stats' => \App\Support\ArtistTopics::personalListens($show, $heard, SlSong::sungBy($artist->id)->pluck('title', 'id')->all()) + ['returns' => [], 'debuts' => [], 'releaseYears' => []],
                         'songUrl' => fn ($id) => url('/setlists/songs/' . $id),
                         'tourUrl' => fn ($id) => route('setlists.show', $id),
+                        // お知らせで使う（初めて行ったアーティストか）。Complete は出さないので topics は無し
+                        'context' => ['topics' => null, 'heard' => $heard, 'show' => $show],
                     ];
                 }
                 continue;
@@ -347,6 +350,8 @@ class SlSetlistController extends Controller
                 // マイページで作ったアーティストと結び付いた曲は、マイページの曲・ライブのページへ（アーティストの stats と同じ）
                 'songUrl' => $userArtist ? fn ($id) => route('mypage.user_songs.show', ['id' => $id, 'tab' => 'mine']) : fn ($id) => route('songs.show', ['id' => $id, 'tab' => 'mine']),
                 'tourUrl' => $userArtist ? fn ($id) => route('mypage.user_concerts.show', $id) : fn ($id) => route('live.show', $id),
+                // お知らせの Complete で使う（[ArtistTopics, Yuki の参加記録, この公演]）
+                'context' => ['topics' => $topics, 'heard' => $heard, 'show' => $show],
             ];
         }
 

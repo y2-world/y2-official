@@ -1,0 +1,242 @@
+<?php
+
+namespace App\Support;
+
+use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\MyPageController;
+use App\Http\Controllers\SlSetlistController;
+use App\Http\Controllers\StatsController;
+use App\Models\ExternalUser;
+use App\Models\ExternalUserAttendance;
+use App\Models\MyPageNoticeRead;
+use App\Models\SlSetlist;
+use App\Models\TimelineComment;
+use Illuminate\Support\Facades\Cache;
+
+// My Page のお知らせ（右上のベル。mypage._notices）に出すもの。お知らせがあれば、ヘッダーの My Page に点を付ける。
+// 種類を足すときは、for と mypage._notices に足す
+class MyPageNotices
+{
+    private static array $cache = [];
+
+    // ライブ・コメントのお知らせを出す期間（セトリの登録・コメントから）。全ユーザー、この期間のものは出す
+    const LIVE_DAYS = 30;
+
+    // [['type' => 種類, …], …]
+    public static function for(ExternalUser $user): array
+    {
+        if (isset(static::$cache[$user->id])) {
+            return static::$cache[$user->id];
+        }
+        $notices = [];
+        // 都道府県が未設定の会場（その場で都道府県を選べる）
+        if ($venues = static::unassignedVenues($user)) {
+            // × で消したものは出さない（'venue:会場名の sha1'）
+            $hidden = MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'like', 'venue:%')->pluck('key')->flip();
+            $venues = array_values(array_filter($venues, fn ($v) => !isset($hidden[static::venueKey($v['venue'])])));
+            if ($venues) {
+                $notices[] = ['type' => 'venue_prefecture', 'venues' => $venues];
+            }
+        }
+        // 最近登録したライブでできたこと（First Listens・Complete）。× で消すまで出す
+        if ($rows = static::liveEvents($user)) {
+            $notices[] = ['type' => 'live', 'lives' => $rows];
+        }
+
+        // 自分の投稿へのコメント（× で消すまで出す）
+        if ($comments = static::comments($user)) {
+            $notices[] = ['type' => 'comments', 'comments' => $comments];
+        }
+        // ほかの人の投稿（× で消すまで出す）
+        if ($posts = static::posts($user)) {
+            $notices[] = ['type' => 'posts', 'posts' => $posts];
+        }
+
+        return static::$cache[$user->id] = $notices;
+    }
+
+    // ベルの件数：お知らせ1件ずつ（ライブは First Listens と Complete を別に数える）
+    public static function count(array $notices): int
+    {
+        return (int) collect($notices)->sum(fn ($n) => $n['type'] === 'live'
+            ? collect($n['lives'])->sum(fn ($row) => ($row['first'] ? 1 : 0) + ($row['completes'] ? 1 : 0))
+            : count($n['venues'] ?? $n['posts'] ?? $n['comments'] ?? [1]));
+    }
+
+    // ほかの人の投稿を出す期間
+    const POSTS_DAYS = 7;
+
+    // ほかの人が最近投稿した参加記録（参加予定も。Timeline と同じ）のうち、× で消していないもの（'post:ID'）。新しい順
+    public static function posts(ExternalUser $user): array
+    {
+        $dismissed = MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'like', 'post:%')->pluck('key')->flip();
+
+        return ExternalUserAttendance::with(['externalUser', 'dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist'])
+            ->where('external_user_id', '!=', $user->id)->where('created_at', '>', now()->subDays(static::POSTS_DAYS))
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(20)->get()
+            // ツアーが消えている記録は出さない（開いても 404 なので。Timeline と同じ）
+            ->filter(fn ($a) => $a->attendedTour?->artist && !isset($dismissed['post:' . $a->id]))
+            ->values()->all();
+    }
+
+    // 自分の投稿に、ほかの人が最近書いたコメントのうち、× で消していないもの（'comment:ID'）。新しい順
+    public static function comments(ExternalUser $user): array
+    {
+        $dismissed = MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'like', 'comment:%')->pluck('key')->flip();
+
+        return TimelineComment::with(['externalUser', 'attendance.dbSetlist.tour.artist', 'attendance.userSetlist.concert.artist', 'attendance.dbConcert.artist', 'attendance.userConcert.artist'])
+            ->whereHas('attendance', fn ($q) => $q->where('external_user_id', $user->id))
+            ->where('external_user_id', '!=', $user->id)->where('created_at', '>', now()->subDays(static::LIVE_DAYS))
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(20)->get()
+            ->filter(fn ($comment) => $comment->attendance?->attendedTour?->artist && !isset($dismissed['comment:' . $comment->id]))
+            ->values()->all();
+    }
+
+    // 都道府県が未設定の会場のお知らせを × で消したときの印（会場名は長いことがあるので sha1）
+    public static function venueKey(string $venue): string
+    {
+        return 'venue:' . sha1($venue);
+    }
+
+    // 最近登録した（参加予定にセトリを足した）公演のうち、何かできたもので、× で消していないもの。公演日の新しい順。
+    // [['key', 'url', 'date', 'artist', 'title', 'first' => 初めて生で聴いた曲の数, 'songs' => [その曲名], 'completes' => [全曲聴き終えたもの]], …]
+    // Yuki は Yuki's Setlists の公演（Yuki's Setlists に登録したとき）、ほかの人はマイページの参加記録。中身は1時間覚えておく
+    public static function liveEvents(ExternalUser $user): array
+    {
+        $since = now()->subDays(static::LIVE_DAYS)->toDateTimeString();
+        // First Listens（'live:…'）と Complete（'complete:…'）は別のお知らせ。見た印も別
+        $read = MyPageNoticeRead::where('external_user_id', $user->id)->where(fn ($q) => $q->where('key', 'like', 'live:%')->orWhere('key', 'like', 'complete:%'))->pluck('key')->flip();
+        $rows = [];
+        $unread = function (array $row) use ($read) {
+            if (isset($read[$row['key']])) {
+                [$row['first'], $row['songs']] = [0, []];
+            }
+            if (isset($read[static::completeKey($row['key'])])) {
+                $row['completes'] = [];
+            }
+
+            return $row;
+        };
+
+        if ($user->is_yuki) {
+            // 新しく登録した公演と、最近の公演（30日以内）でセトリを直したもの。昔の公演をまとめて直したもの（取り込み・表記の直し）は出さない
+            $setlists = SlSetlist::with('artist')->where('date', '<=', now()->toDateString())
+                ->where(fn ($q) => $q->where('created_at', '>=', $since)
+                    ->orWhere(fn ($q2) => $q2->where('updated_at', '>=', $since)->where('date', '>=', now()->subDays(static::LIVE_DAYS)->toDateString())))
+                ->orderByDesc('date')->get();
+            foreach ($setlists as $setlist) {
+                $rows[] = $unread(static::liveRowForSetlist($setlist));
+            }
+        } else {
+            // 新しく登録した参加記録と、最近の公演（30日以内）でセトリを足した・直したもの
+            $attendances = $user->attendances()
+                ->where(fn ($q) => $q->where('created_at', '>=', $since)
+                    ->orWhere(fn ($q2) => $q2->where('updated_at', '>=', $since)->where('attended_date', '>=', now()->subDays(static::LIVE_DAYS)->toDateString())))
+                ->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist', 'slSetlist', 'externalUser'])
+                ->orderByDesc('attended_date')->get();
+            foreach ($attendances as $attendance) {
+                if (!$attendance->is_planned) {
+                    $rows[] = $unread(static::liveRowForAttendance($attendance));
+                }
+            }
+        }
+
+        return array_values(array_filter($rows, fn ($row) => $row['first'] || $row['completes']));
+    }
+
+    // Yuki's Setlists の公演1つのお知らせ（liveEvents の1行。ブラウザの通知でも使う）
+    public static function liveRowForSetlist(SlSetlist $setlist): array
+    {
+        $key = 'live:sl:' . $setlist->id;
+        $row = Cache::remember('mypage_notice:v5:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
+            $songs = [];
+            $completes = [];
+            foreach (app(SlSetlistController::class)->liveStats($setlist) as $entry) {
+                // 新曲（ライブの1年前以降に発売された曲）は入れない（First Listens の「新曲を除く」と同じ）。
+                // フェスで2人以上で歌った曲は、歌った人それぞれに入っているので1曲にまとめる（同じ曲・同じ曲名）
+                // 初めて行ったアーティストのライブは、初めて聴いた曲があって当たり前なので出さない
+                $context = $entry['context'] ?? null;
+                $firstTime = $context && !static::heardBefore($context['heard'], $context['show']);
+                foreach ($firstTime ? [] : ($entry['stats']['firstHeard'] ?? []) as $song) {
+                    if (empty($song['new'])) {
+                        $songs[$song['song_id'] ?? $song['title']] ??= $song['title'];
+                    }
+                }
+                if ($context && $context['topics']) {
+                    foreach ($context['topics']->completedBy($context['show'], $context['heard']) as $title) {
+                        $completes[] = $entry['artist']->name . '：' . $title;
+                    }
+                }
+            }
+
+            $songs = array_values(array_unique($songs));
+
+            return ['first' => count($songs), 'songs' => $songs, 'completes' => $completes];
+        });
+
+        return $row + ['key' => $key, 'url' => route('setlists.show', $setlist->id), 'date' => substr((string) $setlist->date, 0, 10),
+            'artist' => $setlist->fes ? null : $setlist->artist?->name, 'title' => $setlist->title];
+    }
+
+    // マイページの参加記録1つのお知らせ（liveEvents の1行。ブラウザの通知でも使う）
+    public static function liveRowForAttendance(ExternalUserAttendance $attendance): array
+    {
+        $key = 'live:' . $attendance->id;
+        $tour = $attendance->attendedTour;
+        $row = Cache::remember('mypage_notice:v5:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
+            [$stats, , , $context] = app(AttendanceController::class)->liveStatsFor($attendance);
+            // 新曲は入れない（First Listens の「新曲を除く」と同じ）。初めて行ったアーティストのライブは出さない
+            $firstTime = $context && !static::heardBefore($context['heard'], $context['show']);
+            $notNew = $firstTime ? [] : array_values(array_filter($stats['firstHeard'] ?? [], fn ($song) => empty($song['new'])));
+
+            return ['first' => count($notNew), 'songs' => array_column($notNew, 'title'),
+                'completes' => $context ? array_map(fn ($title) => $tour?->artist?->name . '：' . $title, $context['topics']->completedBy($context['show'], $context['heard'])) : []];
+        });
+
+        return $row + ['key' => $key, 'url' => route('mypage.attendances.show', $attendance), 'date' => $attendance->attended_date?->format('Y-m-d'),
+            'artist' => $tour?->artist?->name, 'title' => $tour?->title];
+    }
+
+    // その公演より前に、そのアーティストのライブに行ったことがあるか
+    public static function heardBefore(array $heard, array $show): bool
+    {
+        foreach ($heard as $other) {
+            if ($other['date'] < $show['date']) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Complete のお知らせの見た印（'live:sl:188' → 'complete:sl:188'）
+    public static function completeKey(string $liveKey): string
+    {
+        return 'complete:' . substr($liveKey, strlen('live:'));
+    }
+
+    // ライブのお知らせの、ブラウザの通知の文。First Listens と Complete は別の通知。[[見た印, タイトル, 本文], …]
+    public static function livePushTexts(array $row): array
+    {
+        $show = trim(($row['artist'] ? $row['artist'] . ' ' : '') . $row['title']);
+        $texts = [];
+        if ($row['first']) {
+            $texts[] = [$row['key'], '初めて生で聴いた曲が' . $row['first'] . '曲ありました', implode(' / ', array_slice($row['songs'], 0, 5)) . (count($row['songs']) > 5 ? ' ほか' : '') . "\n" . $show];
+        }
+        if ($row['completes']) {
+            $texts[] = [static::completeKey($row['key']), implode('・', $row['completes']) . ' をコンプリートしました', $show];
+        }
+
+        return $texts;
+    }
+
+    // その人の地図（Map）に入っていない会場（都道府県が未設定）。Yuki は Yuki's Map と同じ記録で
+    public static function unassignedVenues(ExternalUser $user): array
+    {
+        $counts = $user->is_yuki
+            ? app(StatsController::class)->personalVenueCounts()
+            : MyPageController::venueCounts($user->attendances()->withSetlist()->get(['id', 'venue']));
+
+        return VenueMap::build($counts)['unassigned'];
+    }
+}

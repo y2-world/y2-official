@@ -26,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
+        // ブラウザの通知（Web Push）を送るきっかけ（コメント・投稿・セトリの登録）
+        \App\Support\NoticePushes::register();
+
         if (config('app.env') !== 'production') {
             error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
         }

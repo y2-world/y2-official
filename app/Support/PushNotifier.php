@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\PushSubscription;
+use Illuminate\Support\Facades\Log;
+use Minishlink\WebPush\Subscription;
+use Minishlink\WebPush\WebPush;
+
+// ブラウザの通知（Web Push）を送る。送り先はその人が「ブラウザ通知」をオンにしたブラウザ（PushSubscription）。
+// 送れなかった送り先のうち、もう使えないもの（404・410）は消す。鍵が無ければ何もしない
+class PushNotifier
+{
+    // $userIds：送る人。$title・$body：通知の文、$url：押したときに開くページ
+    public static function send(array $userIds, string $title, string $body, string $url): int
+    {
+        $config = config('services.webpush');
+        if (!$userIds || empty($config['public_key']) || empty($config['private_key'])) {
+            return 0;
+        }
+        $subscriptions = PushSubscription::whereIn('external_user_id', array_unique($userIds))->get();
+        if ($subscriptions->isEmpty()) {
+            return 0;
+        }
+        $webPush = new WebPush(['VAPID' => ['subject' => $config['subject'], 'publicKey' => $config['public_key'], 'privateKey' => $config['private_key']]]);
+        $payload = json_encode(['title' => $title, 'body' => $body, 'url' => $url], JSON_UNESCAPED_UNICODE);
+        foreach ($subscriptions as $sub) {
+            $webPush->queueNotification(Subscription::create(['endpoint' => $sub->endpoint, 'keys' => ['p256dh' => $sub->p256dh, 'auth' => $sub->auth]]), $payload);
+        }
+        $sent = 0;
+        foreach ($webPush->flush() as $report) {
+            if ($report->isSuccess()) {
+                $sent++;
+            } elseif ($report->isSubscriptionExpired()) {
+                PushSubscription::where('endpoint_hash', PushSubscription::hashOf($report->getEndpoint()))->delete();
+            } else {
+                Log::warning('Web Push を送れなかった: ' . $report->getReason());
+            }
+        }
+
+        return $sent;
+    }
+}

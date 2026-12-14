@@ -41,6 +41,17 @@
     <link rel="stylesheet" href="{{ asset('/css/main.css?time=' . time()) }}">
 
     @livewireStyles
+    {{-- ホーム画面に追加（アプリのように開く）と、ブラウザの通知（Web Push）を受け取る service worker --}}
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Yuki Official">
+    <meta name="theme-color" content="#667eea">
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+        }
+    </script>
 </head>
 <body>
 <div class="container">
@@ -48,9 +59,11 @@
         <nav class="navbar navbar-expand-lg navbar-light bg-light fixed-top">
             <a class="navbar-brand" href="{{ url('/') }}">Yuki Official
                 <span class="logo">Yuki Yoshida Official Website</span></a>
+            @php $hasMypageNotice = auth('external')->check() && \App\Support\MyPageNotices::for(auth('external')->user()); @endphp
             <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent"
                 aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
                 <div class="navbar-toggler-icon"></div>
+                @if ($hasMypageNotice)<span class="mypage-notice-dot"></span>@endif
             </button>
             <div class="sns-nav">
                 {{-- <a href="https://www.facebook.com/yuki92496?locale=ja_JP" target="_blank"><i class="fab fa-facebook"></i></a>
@@ -102,7 +115,10 @@
                     </li> --}}
                     <li class="nav-item">
                         @auth('external')
-                            <a class="btn btn-outline-dark mypage-nav-button" href="{{ route('mypage.index') }}">My Page</a>
+                            {{-- お知らせ（MyPageNotices）があれば、右上に点を付ける（スマホはメニューのボタンにも） --}}
+                            <a class="btn btn-outline-dark mypage-nav-button" href="{{ route('mypage.index') }}">My Page
+                                @if ($hasMypageNotice)<span class="mypage-notice-dot" aria-label="お知らせがあります"></span>@endif
+                            </a>
                         @else
                             <a class="btn btn-outline-dark mypage-nav-button" href="{{ route('mypage.login') }}">Login</a>
                         @endauth

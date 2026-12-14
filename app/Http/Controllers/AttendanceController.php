@@ -1232,6 +1232,78 @@ class AttendanceController extends Controller
 
     // 参加記録の詳細（セットリスト表示）。Timeline経由で誰でも他人の投稿を閲覧できるが、
     // 前後ナビゲーション・編集操作は本人の記録内でのみ意味を持つため、本人閲覧時だけ表示する。
+    // 参加記録のページの、セトリの下のその公演の stats（First Listens など）。[stats（無ければ null）, 曲のリンク先, ライブのリンク先]。
+    // 参加記録のページと、マイページのお知らせ（First Listens ができたとき。MyPageNotices）で使う
+    public function liveStatsFor(ExternalUserAttendance $attendance): array
+    {
+        $isOfficial = $attendance->is_official;
+        $isSlPost = $attendance->is_sl_post;
+        $artist = $attendance->attendedTour?->artist;
+        if (!$artist) {
+            return [null, null, null, null];
+        }
+        $liveStats = null;
+        $context = null;
+        $liveStatsSongUrl = $isOfficial ? null : fn ($id) => route('mypage.user_songs.show', $id);
+        $liveStatsTourUrl = $isOfficial ? null : fn ($id) => route('mypage.user_concerts.show', $id);
+        if (!$attendance->is_planned && ($isOfficial ? $attendance->dbSetlist : $attendance->userSetlist)) {
+            // 名義の曲が無いソロプロジェクト（桜井和寿など）のライブは、帰属しているバンドの曲を演奏しているので、バンドの記録で見る
+            $statsArtist = $isOfficial && $artist->band_artist_id && !DbSong::where('artist_id', $artist->id)->exists()
+                ? (Artist::find($artist->band_artist_id) ?? $artist)
+                : $artist;
+            $heard = \App\Support\ArtistTopics::heardFromAttendances(
+                ExternalUserAttendance::where('external_user_id', $attendance->external_user_id)
+                    ->when($isOfficial,
+                        fn ($q) => $q->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($t) => $t->ofSongArtist($statsArtist->id)),
+                        fn ($q) => $q->with('userSetlist.concert')->whereHas('userSetlist.concert', fn ($t) => $t->where('user_artist_id', $artist->id)))
+                    ->get(),
+                !$isOfficial
+            );
+            $show = collect($heard)->firstWhere('attendance_id', $attendance->id);
+            if ($show) {
+                $topics = new \App\Support\ArtistTopics((int) $statsArtist->id, !$isOfficial);
+                $liveStats = $topics->attendanceSummary($show, $heard);
+                $context = ['topics' => $topics, 'heard' => $heard, 'show' => $show];
+            }
+            // Yuki 本人のアカウントは、マイページの参加記録ではなく Yuki's Setlists の参加記録で見る（Yuki's Setlists のセットリストのページと同じ。
+            // マイページには一部しか登録していないため）。その日の Yuki's Setlists の公演が無ければ、マイページの記録のまま
+            if ($isOfficial && $attendance->externalUser?->is_yuki && $attendance->attended_date) {
+                ['heard' => $yukiHeard, 'topics' => $yukiTopics, 'topicUserArtist' => $yukiUserArtist] = (new StatsController())
+                    ->yukiHeard($statsArtist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get());
+                $yukiShow = collect($yukiHeard)->firstWhere('date', $attendance->attended_date->format('Y-m-d'));
+                if ($yukiShow && !$yukiUserArtist) {
+                    $liveStats = $yukiTopics->attendanceSummary($yukiShow + ['tour_id' => $attendance->dbSetlist->tour_id], $yukiHeard);
+                    $liveStatsSongUrl = fn ($id) => route('songs.show', ['id' => $id, 'tab' => 'mine']);
+                }
+            }
+            // マイページで作ったアーティストの記録も、同じ名前の公式アーティスト（ArtistLink。Yuki's Stats と同じ結び付け）の
+            // Yuki's Setlists の参加記録で見る。曲・ライブはマイページのアーティストのもの
+            if (!$isOfficial && $attendance->externalUser?->is_yuki && $attendance->attended_date) {
+                if ($officialArtist = \App\Support\ArtistLink::officialFor($artist)) {
+                    ['heard' => $yukiHeard, 'topics' => $yukiTopics, 'topicUserArtist' => $yukiUserArtist] = (new StatsController())
+                        ->yukiHeard($officialArtist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get());
+                    $yukiShow = collect($yukiHeard)->firstWhere('date', $attendance->attended_date->format('Y-m-d'));
+                    if ($yukiShow && $yukiUserArtist?->id === $artist->id) {
+                        $liveStats = $yukiTopics->attendanceSummary($yukiShow + ['tour_id' => $attendance->userSetlist->user_concert_id], $yukiHeard);
+                    }
+                }
+            }
+        }
+
+        // Yuki's Setlists の公演の投稿は、その公演の stats も Yuki's Setlists のセットリストのページと同じもの（その出演者の分）。
+        // Database に曲が無いアーティストも、Yuki's Setlists の曲で初めて聴いた曲・久しぶりに聴いた曲を出す
+        if ($isSlPost && $attendance->slSetlist && !$attendance->is_planned) {
+            $slStats = collect((new SlSetlistController())->liveStats($attendance->slSetlist))
+                ->first(fn ($entry) => (int) $entry['artist']->id === (int) $attendance->sl_artist_id);
+            if ($slStats) {
+                [$liveStats, $liveStatsSongUrl, $liveStatsTourUrl] = [$slStats['stats'], $slStats['songUrl'], $slStats['tourUrl']];
+            }
+        }
+
+        // 4つめ：その公演の [ArtistTopics, その人の参加記録, その公演]（お知らせの Complete で使う。Yuki・Yuki's Setlists の投稿は Yuki's Setlists で見るので null）
+        return [$liveStats, $liveStatsSongUrl, $liveStatsTourUrl, $attendance->externalUser?->is_yuki || $isSlPost ? null : $context];
+    }
+
     public function show(Request $request, ExternalUserAttendance $attendance)
     {
         $userId = Auth::guard('external')->id();
@@ -1300,60 +1372,7 @@ class AttendanceController extends Controller
         // セトリの下の、その公演の stats（初めて聴いた曲・久しぶりに聴いた曲・久しぶりに演奏された曲・初披露の曲）。
         // 聴いた曲はその記録の人の、そのアーティストの参加記録で見る（マイページのアーティストの stats と同じ）。
         // Database のパターンの記録は Database の演奏記録、マイページで作ったアーティストの記録はそのアーティストに登録されたライブで見る
-        $liveStats = null;
-        $liveStatsSongUrl = $isOfficial ? null : fn ($id) => route('mypage.user_songs.show', $id);
-        $liveStatsTourUrl = $isOfficial ? null : fn ($id) => route('mypage.user_concerts.show', $id);
-        if (!$attendance->is_planned && ($isOfficial ? $attendance->dbSetlist : $attendance->userSetlist)) {
-            // 名義の曲が無いソロプロジェクト（桜井和寿など）のライブは、帰属しているバンドの曲を演奏しているので、バンドの記録で見る
-            $statsArtist = $isOfficial && $artist->band_artist_id && !DbSong::where('artist_id', $artist->id)->exists()
-                ? (Artist::find($artist->band_artist_id) ?? $artist)
-                : $artist;
-            $heard = \App\Support\ArtistTopics::heardFromAttendances(
-                ExternalUserAttendance::where('external_user_id', $attendance->external_user_id)
-                    ->when($isOfficial,
-                        fn ($q) => $q->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($t) => $t->ofSongArtist($statsArtist->id)),
-                        fn ($q) => $q->with('userSetlist.concert')->whereHas('userSetlist.concert', fn ($t) => $t->where('user_artist_id', $artist->id)))
-                    ->get(),
-                !$isOfficial
-            );
-            $show = collect($heard)->firstWhere('attendance_id', $attendance->id);
-            if ($show) {
-                $liveStats = (new \App\Support\ArtistTopics((int) $statsArtist->id, !$isOfficial))->attendanceSummary($show, $heard);
-            }
-            // Yuki 本人のアカウントは、マイページの参加記録ではなく Yuki's Setlists の参加記録で見る（Yuki's Setlists のセットリストのページと同じ。
-            // マイページには一部しか登録していないため）。その日の Yuki's Setlists の公演が無ければ、マイページの記録のまま
-            if ($isOfficial && $attendance->externalUser?->is_yuki && $attendance->attended_date) {
-                ['heard' => $yukiHeard, 'topics' => $yukiTopics, 'topicUserArtist' => $yukiUserArtist] = (new StatsController())
-                    ->yukiHeard($statsArtist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get());
-                $yukiShow = collect($yukiHeard)->firstWhere('date', $attendance->attended_date->format('Y-m-d'));
-                if ($yukiShow && !$yukiUserArtist) {
-                    $liveStats = $yukiTopics->attendanceSummary($yukiShow + ['tour_id' => $attendance->dbSetlist->tour_id], $yukiHeard);
-                    $liveStatsSongUrl = fn ($id) => route('songs.show', ['id' => $id, 'tab' => 'mine']);
-                }
-            }
-            // マイページで作ったアーティストの記録も、同じ名前の公式アーティスト（ArtistLink。Yuki's Stats と同じ結び付け）の
-            // Yuki's Setlists の参加記録で見る。曲・ライブはマイページのアーティストのもの
-            if (!$isOfficial && $attendance->externalUser?->is_yuki && $attendance->attended_date) {
-                if ($officialArtist = \App\Support\ArtistLink::officialFor($artist)) {
-                    ['heard' => $yukiHeard, 'topics' => $yukiTopics, 'topicUserArtist' => $yukiUserArtist] = (new StatsController())
-                        ->yukiHeard($officialArtist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get());
-                    $yukiShow = collect($yukiHeard)->firstWhere('date', $attendance->attended_date->format('Y-m-d'));
-                    if ($yukiShow && $yukiUserArtist?->id === $artist->id) {
-                        $liveStats = $yukiTopics->attendanceSummary($yukiShow + ['tour_id' => $attendance->userSetlist->user_concert_id], $yukiHeard);
-                    }
-                }
-            }
-        }
-
-        // Yuki's Setlists の公演の投稿は、その公演の stats も Yuki's Setlists のセットリストのページと同じもの（その出演者の分）。
-        // Database に曲が無いアーティストも、Yuki's Setlists の曲で初めて聴いた曲・久しぶりに聴いた曲を出す
-        if ($isSlPost && $attendance->slSetlist && !$attendance->is_planned) {
-            $slStats = collect((new SlSetlistController())->liveStats($attendance->slSetlist))
-                ->first(fn ($entry) => (int) $entry['artist']->id === (int) $attendance->sl_artist_id);
-            if ($slStats) {
-                [$liveStats, $liveStatsSongUrl, $liveStatsTourUrl] = [$slStats['stats'], $slStats['songUrl'], $slStats['tourUrl']];
-            }
-        }
+        [$liveStats, $liveStatsSongUrl, $liveStatsTourUrl] = $this->liveStatsFor($attendance);
 
         // 同じ公演（同じツアーの同じ日）に参加した・参加予定のほかの人の記録（見出しの下に名前を並べ、その人の記録へリンクする）
         $sameShowAttendances = collect();

@@ -1,0 +1,291 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\ExternalUser;
+use App\Models\ExternalUserAttendance;
+use App\Models\MyPageNoticeRead;
+use App\Models\SlSetlist;
+use App\Models\VisitedPlace;
+use App\Support\ArtistTopics;
+use App\Support\MyPageNotices;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Tests\TestCase;
+
+// マイページのお知らせ（右上のベル）と、地図の足あと。ローカルの本物の DB で確かめる（DatabaseTransactions で元に戻す。RefreshDatabase は使わない）
+class MyPageNoticesTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->resetNoticeCache();
+    }
+
+    private function resetNoticeCache(): void
+    {
+        (new \ReflectionProperty(MyPageNotices::class, 'cache'))->setValue(null, []);
+    }
+
+    private function yuki(): ExternalUser
+    {
+        return ExternalUser::where('is_yuki', true)->firstOrFail();
+    }
+
+    // 1. Complete：アルバムの最後の1曲をこの公演で聴いたら、そのアルバムが出る。前にそろっていたものは出ない
+    public function test_completed_by_album(): void
+    {
+        $album = \App\Models\DbAlbum::where('artist_id', 1)->where(fn ($q) => $q->whereNull('best')->orWhere('best', 0))
+            ->where(fn ($q) => $q->whereNull('special')->orWhere('special', 0))->where(fn ($q) => $q->whereNull('mini')->orWhere('mini', 0))
+            ->get()->first(fn ($a) => count(array_filter($a->tracklist ?? [], fn ($t) => is_numeric($t['id'] ?? null))) >= 3);
+        $this->assertNotNull($album, 'テストに使うアルバムが無い');
+        $ids = array_values(array_unique(array_map(fn ($t) => (int) $t['id'], array_filter($album->tracklist, fn ($t) => is_numeric($t['id'] ?? null)))));
+        $topics = new ArtistTopics(1);
+        $last = array_pop($ids);
+        $heard = [
+            ['date' => '2020-01-01', 'song_ids' => $ids],
+            ['date' => '2021-01-01', 'song_ids' => [$last]],
+        ];
+        $this->assertContains($album->title, $topics->completedBy($heard[1], $heard));
+        // そろったあとの公演では出ない
+        $heard[] = ['date' => '2022-01-01', 'song_ids' => [$last]];
+        $this->assertNotContains($album->title, $topics->completedBy($heard[2], $heard));
+        // 最後の曲が無ければ出ない
+        $this->assertNotContains($album->title, $topics->completedBy($heard[0], [$heard[0]]));
+    }
+
+    // 2. スタンプ帳のコンプリート：そのアーティストの最後の1曲をこの公演で聴いたら「スタンプ帳」が出る
+    public function test_completed_by_stamp_book(): void
+    {
+        $artistId = \App\Models\DbSong::selectRaw('artist_id')->groupBy('artist_id')->havingRaw('count(*) >= 2')->orderByRaw('count(*)')->value('artist_id');
+        $ids = \App\Models\DbSong::where('artist_id', $artistId)->pluck('id')->all();
+        $last = array_pop($ids);
+        $heard = [['date' => '2020-01-01', 'song_ids' => $ids], ['date' => '2021-01-01', 'song_ids' => [$last]]];
+        $topics = new ArtistTopics($artistId);
+        $this->assertContains('スタンプ帳', $topics->completedBy($heard[1], $heard));
+        $this->assertNotContains('スタンプ帳', $topics->completedBy($heard[0], $heard));
+    }
+
+    // 3. Yuki：Yuki's Setlists にセトリを登録した公演が出て（First Listens の曲数）、そのセットリストのページを開くと消える
+    public function test_yuki_live_event_from_sl_setlist(): void
+    {
+        $yuki = $this->yuki();
+        $controller = app(\App\Http\Controllers\SlSetlistController::class);
+        $first = fn ($s) => collect($controller->liveStats($s))->sum(fn ($e) => count(array_filter($e['stats']['firstHeard'] ?? [], fn ($song) => empty($song['new']))));
+        $setlist = SlSetlist::where('date', '<=', now()->toDateString())->orderByDesc('date')->limit(40)->get()->first(fn ($s) => $first($s) > 0);
+        $this->assertNotNull($setlist, 'First Listens のある公演が無い');
+        // セトリを登録した（直した）ことにする（キャッシュのキーが前の実行と重ならないよう、時刻をずらす）
+        SlSetlist::whereKey($setlist->id)->update(['created_at' => now()->subSeconds(random_int(1, 50)), 'updated_at' => now()->subSeconds(random_int(1, 50))]);
+        // ブラウザで前に開いていると見た印があるので、消してから
+        MyPageNoticeRead::where('external_user_id', $yuki->id)->where('key', 'live:sl:' . $setlist->id)->delete();
+
+        $row = collect(MyPageNotices::liveEvents($yuki->fresh()))->firstWhere('key', 'live:sl:' . $setlist->id);
+        $this->assertNotNull($row, 'Yuki の公演のお知らせが出ない');
+        $this->assertSame($first($setlist), $row['first']);
+        $this->assertSame(route('setlists.show', $setlist->id), $row['url']);
+
+        // ベルとヘッダーの点
+        $hub = $this->actingAs($yuki, 'external')->get('/mypage')->assertOk()->getContent();
+        $this->assertStringContainsString('初めて生で聴いた曲が <b>' . $row['first'] . '曲</b>', $hub);
+        $this->assertSame($row['first'], count($row['songs']));
+        $this->assertStringContainsString(e($row['songs'][0]), $hub);
+        $this->assertStringContainsString('class="mypage-notice-dot"', $hub);
+
+        // ページを開いても消えない。× で消える
+        $this->actingAs($yuki, 'external')->get('/setlists/' . $setlist->id)->assertOk();
+        $this->resetNoticeCache();
+        $this->assertNotNull(collect(MyPageNotices::liveEvents($yuki->fresh()))->firstWhere('key', 'live:sl:' . $setlist->id));
+        $this->actingAs($yuki, 'external')->postJson('/mypage/notices/dismiss', ['key' => 'live:sl:' . $setlist->id])->assertOk();
+        $this->resetNoticeCache();
+        $row = collect(MyPageNotices::liveEvents($yuki->fresh()))->firstWhere('key', 'live:sl:' . $setlist->id);
+        $this->assertTrue(!$row || !$row['first'], '× で消した First Listens が出ている');
+    }
+
+    // 4. Yuki 以外：マイページの参加記録（セトリを登録したとき）。開いても消えず、× で消える。30日より前の登録は出ない
+    public function test_user_live_event_from_attendance(): void
+    {
+        $controller = app(\App\Http\Controllers\AttendanceController::class);
+        $attendance = ExternalUserAttendance::withSetlist()->whereHas('externalUser', fn ($q) => $q->where('is_yuki', false))
+            ->orderByDesc('attended_date')->limit(60)->get()->first(fn ($a) => count(array_filter($controller->liveStatsFor($a)[0]['firstHeard'] ?? [], fn ($song) => empty($song['new']))) > 0);
+        $this->assertNotNull($attendance, 'First Listens のある参加記録が無い');
+        $user = $attendance->externalUser;
+        ExternalUserAttendance::whereKey($attendance->id)->update(['created_at' => now()->subSeconds(random_int(1, 50)), 'updated_at' => now()->subSeconds(random_int(1, 50))]);
+
+        $row = collect(MyPageNotices::liveEvents($user->fresh()))->firstWhere('key', 'live:' . $attendance->id);
+        $this->assertNotNull($row, '参加記録のお知らせが出ない');
+        $this->assertGreaterThan(0, $row['first']);
+
+        $other = ExternalUser::where('id', '!=', $user->id)->where('is_yuki', false)->first();
+        if ($other) {
+            $this->actingAs($other, 'external')->get('/mypage/attendances/' . $attendance->id);
+            $this->resetNoticeCache();
+            $this->assertNotNull(collect(MyPageNotices::liveEvents($user->fresh()))->firstWhere('key', 'live:' . $attendance->id));
+        }
+        $this->actingAs($user, 'external')->get('/mypage/attendances/' . $attendance->id)->assertOk();
+        $this->resetNoticeCache();
+        $this->assertNotNull(collect(MyPageNotices::liveEvents($user->fresh()))->firstWhere('key', 'live:' . $attendance->id));
+        $this->actingAs($user, 'external')->postJson('/mypage/notices/dismiss', ['key' => 'live:' . $attendance->id])->assertOk();
+        $this->resetNoticeCache();
+        $row = collect(MyPageNotices::liveEvents($user->fresh()))->firstWhere('key', 'live:' . $attendance->id);
+        $this->assertTrue(!$row || !$row['first'], '× で消した First Listens が出ている');
+
+        // 30日より前の登録は出ない
+        MyPageNoticeRead::where('external_user_id', $user->id)->delete();
+        ExternalUserAttendance::whereKey($attendance->id)->update(['created_at' => now()->subDays(31), 'updated_at' => now()->subDays(31)]);
+        $this->resetNoticeCache();
+        $this->assertNull(collect(MyPageNotices::liveEvents($user->fresh()))->firstWhere('key', 'live:' . $attendance->id));
+    }
+
+    // 4b. ほかの人の投稿：出る。自分の投稿は出ない。投稿や Timeline を開いても消えず、× で消える
+    public function test_posts_notice(): void
+    {
+        $poster = ExternalUser::where('is_yuki', false)->get()->first(fn ($u) => ExternalUserAttendance::where('external_user_id', $u->id)->count() >= 2);
+        $me = ExternalUser::where('is_yuki', false)->where('id', '!=', $poster?->id)->first();
+        $this->assertNotNull($poster);
+        $this->assertNotNull($me);
+        $attendances = ExternalUserAttendance::where('external_user_id', $poster->id)->get()->filter(fn ($a) => $a->attendedTour?->artist)->take(2)->values();
+        $this->assertCount(2, $attendances);
+        ExternalUserAttendance::whereIn('id', $attendances->pluck('id'))->update(['created_at' => now()]);
+        $mine = ExternalUserAttendance::where('external_user_id', $me->id)->first();
+        $mine?->update(['created_at' => now()]);
+        MyPageNoticeRead::where('external_user_id', $me->id)->delete();
+
+        $ids = collect(MyPageNotices::posts($me))->pluck('id');
+        $this->assertTrue($ids->contains($attendances[0]->id) && $ids->contains($attendances[1]->id), 'ほかの人の投稿が出ない');
+        if ($mine) {
+            $this->assertFalse($ids->contains($mine->id), '自分の投稿が出ている');
+        }
+        $hub = $this->actingAs($me, 'external')->get('/mypage')->assertOk()->getContent();
+        $this->assertStringContainsString('さんが投稿しました', $hub);
+
+        // 投稿や Timeline を開いても消えない
+        $this->actingAs($me, 'external')->get('/mypage/attendances/' . $attendances[0]->id)->assertOk();
+        $this->actingAs($me, 'external')->get('/mypage/timeline')->assertOk();
+        $ids = collect(MyPageNotices::posts($me))->pluck('id');
+        $this->assertTrue($ids->contains($attendances[0]->id) && $ids->contains($attendances[1]->id), '開いただけで消えている');
+
+        // × で消すとその1件だけ消える
+        $this->actingAs($me, 'external')->postJson('/mypage/notices/dismiss', ['key' => 'post:' . $attendances[0]->id])->assertOk();
+        $ids = collect(MyPageNotices::posts($me))->pluck('id');
+        $this->assertFalse($ids->contains($attendances[0]->id));
+        $this->assertTrue($ids->contains($attendances[1]->id));
+    }
+
+    // 4c. コメント：自分の投稿へのほかの人のコメントが出る。自分のコメントは出ない。投稿を開いても消えず、× で消える
+    public function test_comments_notice(): void
+    {
+        $attendance = ExternalUserAttendance::whereHas('externalUser', fn ($q) => $q->where('is_yuki', false))->get()->first(fn ($a) => $a->attendedTour?->artist);
+        $owner = $attendance->externalUser;
+        $other = ExternalUser::where('id', '!=', $owner->id)->first();
+        MyPageNoticeRead::where('external_user_id', $owner->id)->delete();
+        $theirs = \App\Models\TimelineComment::create(['external_user_attendance_id' => $attendance->id, 'external_user_id' => $other->id, 'body' => 'テストのコメント']);
+        $mine = \App\Models\TimelineComment::create(['external_user_attendance_id' => $attendance->id, 'external_user_id' => $owner->id, 'body' => '自分のコメント']);
+
+        $ids = collect(MyPageNotices::comments($owner))->pluck('id');
+        $this->assertTrue($ids->contains($theirs->id), 'ほかの人のコメントが出ない');
+        $this->assertFalse($ids->contains($mine->id), '自分のコメントが出ている');
+        $hub = $this->actingAs($owner, 'external')->get('/mypage')->assertOk()->getContent();
+        $this->assertStringContainsString('テストのコメント', $hub);
+        $this->assertStringContainsString('さんがコメントしました', $hub);
+
+        // 投稿や Timeline を開いても消えない
+        $this->actingAs($owner, 'external')->get('/mypage/attendances/' . $attendance->id)->assertOk();
+        $this->actingAs($owner, 'external')->get('/mypage/timeline')->assertOk();
+        $this->assertTrue(collect(MyPageNotices::comments($owner))->pluck('id')->contains($theirs->id), '開いただけで消えている');
+
+        // × で消すと出ない（おかしな key は 422）
+        $this->actingAs($owner, 'external')->postJson('/mypage/notices/dismiss', ['key' => 'comment:' . $theirs->id])->assertOk();
+        $this->assertFalse(collect(MyPageNotices::comments($owner))->pluck('id')->contains($theirs->id));
+        $this->actingAs($owner, 'external')->postJson('/mypage/notices/dismiss', ['key' => 'bad key'])->assertStatus(422);
+        $this->actingAs($owner, 'external')->postJson('/mypage/notices/dismiss', ['key' => 'venue:abc'])->assertStatus(422);
+
+        // そのあとのコメントはまた出る
+        $later = \App\Models\TimelineComment::create(['external_user_attendance_id' => $attendance->id, 'external_user_id' => $other->id, 'body' => 'あとのコメント']);
+        $this->assertTrue(collect(MyPageNotices::comments($owner))->pluck('id')->contains($later->id));
+    }
+
+    // 5. 都道府県が未設定の会場：自分の会場だけ保存できる。海外は国が要る
+    public function test_venue_prefecture_endpoint(): void
+    {
+        $yuki = $this->yuki();
+        $this->actingAs($yuki, 'external')->postJson('/mypage/venue-prefecture', ['venue' => '存在しない会場', 'prefecture' => '13'])->assertStatus(422);
+        $this->actingAs($yuki, 'external')->postJson('/mypage/venue-prefecture', ['venue' => 'x', 'prefecture' => '99'])->assertStatus(422);
+        $this->actingAs($yuki, 'external')->postJson('/mypage/venue-prefecture', ['venue' => 'x', 'prefecture' => 'overseas'])->assertStatus(422);
+        auth('external')->logout();
+        $this->postJson('/mypage/venue-prefecture', ['venue' => 'x', 'prefecture' => '13'])->assertStatus(401);
+    }
+
+    // 6. 地図の足あと：本人だけ付け外しできる。おかしな場所は 422、ログインなしは 401
+    public function test_visited_place_toggle(): void
+    {
+        $yuki = $this->yuki();
+        $this->actingAs($yuki, 'external')->postJson('/mypage/stats/map/visited', ['place' => '47', 'visited' => true])->assertOk();
+        $this->assertContains('47', array_map('strval', VisitedPlace::placesOf($yuki->id)));
+        $this->actingAs($yuki, 'external')->postJson('/mypage/stats/map/visited', ['place' => '47', 'visited' => false])->assertOk();
+        $this->assertNotContains('47', array_map('strval', VisitedPlace::placesOf($yuki->id)));
+        $this->actingAs($yuki, 'external')->postJson('/mypage/stats/map/visited', ['place' => 'world:FR', 'visited' => true])->assertOk();
+        $this->actingAs($yuki, 'external')->postJson('/mypage/stats/map/visited', ['place' => 'world:XX', 'visited' => true])->assertStatus(422);
+        $this->actingAs($yuki, 'external')->postJson('/mypage/stats/map/visited', ['place' => 'overseas', 'visited' => true])->assertStatus(422);
+        auth('external')->logout();
+        $this->postJson('/mypage/stats/map/visited', ['place' => '47', 'visited' => true])->assertStatus(401);
+    }
+
+    // 6b. ブラウザ通知の送り先：本人だけ保存・削除できる。同じブラウザは1行。https 以外・ログインなしは弾く。ほかの人の送り先は消せない
+    public function test_push_subscription_endpoints(): void
+    {
+        [$a, $b] = ExternalUser::orderBy('id')->limit(2)->get()->all();
+        $sub = ['endpoint' => 'https://push.example.com/test/' . uniqid(), 'keys' => ['p256dh' => 'p256dh-test', 'auth' => 'auth-test']];
+        $this->actingAs($a, 'external')->postJson('/mypage/push/subscribe', $sub)->assertOk();
+        $this->actingAs($a, 'external')->postJson('/mypage/push/subscribe', $sub)->assertOk();
+        $count = fn () => \App\Models\PushSubscription::where('endpoint_hash', \App\Models\PushSubscription::hashOf($sub['endpoint']))->count();
+        $this->assertSame(1, $count());
+        $this->actingAs($a, 'external')->postJson('/mypage/push/subscribe', ['endpoint' => 'http://push.example.com/x', 'keys' => ['p256dh' => 'x', 'auth' => 'y']])->assertStatus(422);
+        $this->actingAs($a, 'external')->postJson('/mypage/push/subscribe', ['endpoint' => 'https://push.example.com/x'])->assertStatus(422);
+        $this->actingAs($b, 'external')->postJson('/mypage/push/unsubscribe', ['endpoint' => $sub['endpoint']])->assertOk();
+        $this->assertSame(1, $count());
+        $this->actingAs($a, 'external')->postJson('/mypage/push/unsubscribe', ['endpoint' => $sub['endpoint']])->assertOk();
+        $this->assertSame(0, $count());
+        auth('external')->logout();
+        $this->postJson('/mypage/push/subscribe', $sub)->assertStatus(401);
+    }
+
+    // 6c. フェスで2人で歌った曲は、First Listens の曲の一覧で1曲にまとめる
+    public function test_live_row_dedupes_songs(): void
+    {
+        foreach (SlSetlist::where('fes', true)->where('date', '<=', now()->toDateString())->orderByDesc('date')->limit(10)->get() as $setlist) {
+            $row = MyPageNotices::liveRowForSetlist($setlist);
+            $this->assertSame(count(array_unique($row['songs'])), count($row['songs']), 'setlist ' . $setlist->id);
+            $this->assertSame($row['first'], count($row['songs']));
+        }
+    }
+
+    // 6d. 初めて行ったアーティストのライブは First Listens を出さない。Complete は First Listens と別のお知らせ（見た印も別）
+    public function test_first_time_artist_and_separate_complete(): void
+    {
+        $this->assertFalse(MyPageNotices::heardBefore([['date' => '2020-01-01'], ['date' => '2020-01-01']], ['date' => '2020-01-01']));
+        $this->assertTrue(MyPageNotices::heardBefore([['date' => '2019-01-01'], ['date' => '2020-01-01']], ['date' => '2020-01-01']));
+        $this->assertSame('complete:sl:5', MyPageNotices::completeKey('live:sl:5'));
+        $texts = MyPageNotices::livePushTexts(['key' => 'live:9', 'artist' => 'A', 'title' => 'T', 'first' => 2, 'songs' => ['x', 'y'], 'completes' => ['A：スタンプ帳']]);
+        $this->assertCount(2, $texts);
+        $this->assertSame(['live:9', 'complete:9'], array_column($texts, 0));
+        $yuki = $this->yuki();
+        $this->actingAs($yuki, 'external')->postJson('/mypage/notices/dismiss', ['key' => 'complete:sl:5'])->assertOk();
+    }
+
+    // 7. ページ：地図（足あと込み・ライブだけの数）、ハブのベル、お知らせが無い人
+    public function test_pages_render(): void
+    {
+        $yuki = $this->yuki();
+        $map = $this->actingAs($yuki, 'external')->get('/stats/map')->assertOk()->getContent();
+        $this->assertStringContainsString('id="venueMapMode"', $map);
+        $this->assertStringContainsString(' / 196', $map);
+        $this->assertStringNotContainsString('Venue Map', $map);
+        $this->actingAs($yuki, 'external')->get('/mypage')->assertOk()->assertSee('id="hubNoticeToggle"', false);
+        foreach (ExternalUser::where('is_yuki', false)->get() as $user) {
+            $this->resetNoticeCache();
+            $this->actingAs($user, 'external')->get('/mypage')->assertOk();
+            $this->actingAs($user, 'external')->get('/mypage/stats/map')->assertOk();
+        }
+    }
+}
