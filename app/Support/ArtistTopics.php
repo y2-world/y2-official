@@ -705,37 +705,52 @@ class ArtistTopics
     }
 
     // その公演で、全部の曲を生で聴き終えたもの（マイページのお知らせ「Complete」。MyPageNotices）。
-    // アルバム（Album Progress と同じアルバム）・シングル（表題曲）・そのアーティストの全曲（スタンプ帳のコンプリート）。
-    // この公演より前の参加記録ではそろっていなくて、この公演まで（同じ日を含む）でそろったもの。['album-ID' => 'アルバム名', 'single' => 'Singles', 'all' => 'スタンプ帳'] の形
-    public function completedBy(array $show, array $heard): array
+    // スタンプ帳の絞り込みで選べるもの全部：シングル（表題曲）・アルバム（ベスト盤・企画盤・ミニアルバムも）・Themes（$userId の人が付けた色）・そのアーティストの全曲。
+    // この公演より前の参加記録ではそろっていなくて、この公演まで（同じ日を含む）でそろったもの。
+    // ['single' => 'Singles', 'album-ID' => 'アルバム名', 'color:ID' => 'Themes のタイトル', 'all' => 'スタンプ帳'] の形（キーはスタンプ帳の絞り込みの値）
+    public function completedBy(array $show, array $heard, ?int $userId = null): array
     {
-        $before = array_values(array_filter($heard, fn ($other) => $other['date'] < $show['date']));
-        $upTo = array_values(array_filter($heard, fn ($other) => $other['date'] <= $show['date']));
-        $done = [];
-        $wasDone = [];
-        foreach ([[$before, &$wasDone], [$upTo, &$done]] as [$list, &$target]) {
-            $progress = $this->albumProgress($list);
-            foreach (array_filter(array_merge([$progress['singles']], $progress['albums'])) as $row) {
-                if ($row['total'] && $row['heard'] === $row['total']) {
-                    $target[$row['filter']] = $row['title'];
+        // 絞り込みの値 => [タイトル, 曲 ID]（曲はこのアーティストの曲だけ数える）
+        $groups = ['single' => ['Singles', array_keys($this->singleSongIds())]];
+        $albumModel = $this->discModels()[1];
+        foreach ($albumModel::where($this->artistColumn(), $this->artistId)->orderBy('date')->orderBy('id')->get(['id', 'title', 'tracklist']) as $album) {
+            $groups['album-' . $album->id] = [$album->title, array_map(fn ($track) => (int) $track['id'], array_filter($album->tracklist ?? [], fn ($track) => is_numeric($track['id'] ?? null)))];
+        }
+        if ($userId) {
+            $labels = \App\Models\StampColor::where('external_user_id', $userId)->pluck('label', 'id');
+            $marks = \App\Models\StampMark::where('external_user_id', $userId)->where('artist_ref', ($this->userArtist ? 'user-' : 'official-') . $this->artistId)
+                ->whereNotNull('stamp_color_id')->get(['song_id', 'stamp_color_id']);
+            foreach ($marks->groupBy('stamp_color_id') as $colorId => $rows) {
+                if (isset($labels[$colorId])) {
+                    $groups['color:' . $colorId] = [$labels[$colorId], $rows->pluck('song_id')->map(fn ($id) => (int) $id)->all()];
                 }
             }
+        }
+        $groups['all'] = ['スタンプ帳', array_keys($this->songs)];
+        foreach ($groups as $filter => [$title, $ids]) {
+            $groups[$filter] = [$title, array_values(array_unique(array_filter($ids, fn ($id) => isset($this->songs[$id]))))];
+        }
+
+        $completeIn = function (array $list) use ($groups) {
             $heardIds = [];
             foreach ($list as $other) {
                 foreach ($other['song_ids'] as $songId) {
-                    if (isset($this->songs[$songId])) {
-                        $heardIds[$songId] = true;
-                    }
+                    $heardIds[$songId] = true;
                 }
             }
-            if ($this->songs && count($heardIds) === count($this->songs)) {
-                $target['all'] = 'スタンプ帳';
+            $done = [];
+            foreach ($groups as $filter => [$title, $ids]) {
+                if ($ids && !array_filter($ids, fn ($id) => !isset($heardIds[$id]))) {
+                    $done[$filter] = $title;
+                }
             }
-        }
-        unset($target);
 
-        // キーはスタンプ帳の絞り込みの値（single / album-ID。スタンプ帳ぜんぶは all）
-        return array_diff_key($done, $wasDone);
+            return $done;
+        };
+        $before = array_values(array_filter($heard, fn ($other) => $other['date'] < $show['date']));
+        $upTo = array_values(array_filter($heard, fn ($other) => $other['date'] <= $show['date']));
+
+        return array_diff_key($completeIn($upTo), $completeIn($before));
     }
 
     // Album Progress：アルバムごとに、収録曲のうち生で聴いた曲の数。聴いた割合の高い順（同じなら聴いた曲が多い順、発売の古い順）。

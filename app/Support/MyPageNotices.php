@@ -147,7 +147,7 @@ class MyPageNotices
     public static function liveRowForSetlist(SlSetlist $setlist): array
     {
         $key = 'live:sl:' . $setlist->id;
-        $row = Cache::remember('mypage_notice:v7:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
+        $row = Cache::remember('mypage_notice:v8:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
             $songs = [];
             $completes = [];
             $completeUrl = null;
@@ -163,7 +163,8 @@ class MyPageNotices
                     }
                 }
                 if ($context && $context['topics']) {
-                    foreach ($context['topics']->completedBy($context['show'], $context['heard']) as $filter => $title) {
+                    // Themes は Yuki が付けた色で数える
+                    foreach ($context['topics']->completedBy($context['show'], $context['heard'], ExternalUser::where('is_yuki', true)->value('id')) as $filter => $title) {
                         $completes[] = $entry['artist']->name . '：' . $title;
                         $completeUrl ??= static::stampUrl(route('stats.stamps', $entry['artist']->id), $filter);
                     }
@@ -186,7 +187,7 @@ class MyPageNotices
     {
         $key = 'live:' . $attendance->id;
         $tour = $attendance->attendedTour;
-        $row = Cache::remember('mypage_notice:v7:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
+        $row = Cache::remember('mypage_notice:v8:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
             [$stats, , , $context] = app(AttendanceController::class)->liveStatsFor($attendance);
             // 新曲は入れない（First Listens の「新曲を除く」と同じ）。初めて行ったアーティストのライブは出さない
             $firstTime = $context && !static::heardBefore($context['heard'], $context['show']);
@@ -194,7 +195,7 @@ class MyPageNotices
 
             // コンプリートを押したら、そのアーティストのスタンプ帳（My Page）をコンプリートしたもので絞って開く
             $ref = $tour?->artist ? ($tour->artist instanceof \App\Models\UserArtist ? 'user-' : 'official-') . $tour->artist->id : null;
-            $done = $context ? $context['topics']->completedBy($context['show'], $context['heard']) : [];
+            $done = $context ? $context['topics']->completedBy($context['show'], $context['heard'], $attendance->external_user_id) : [];
 
             return ['first' => count($notNew), 'songs' => array_column($notNew, 'title'),
                 'completes' => array_values(array_map(fn ($title) => $tour?->artist?->name . '：' . $title, $done)),

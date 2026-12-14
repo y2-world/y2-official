@@ -67,6 +67,35 @@ class MyPageNoticesTest extends TestCase
         $this->assertNotContains('スタンプ帳', $topics->completedBy($heard[0], $heard));
     }
 
+    // 2b. Themes（自分で付けた色）とベスト盤などのアルバムも、そろったら出る（キーはスタンプ帳の絞り込みの値）
+    public function test_completed_by_theme_and_any_album(): void
+    {
+        $user = ExternalUser::where('is_yuki', false)->firstOrFail();
+        $songIds = \App\Models\DbSong::where('artist_id', 1)->orderBy('id')->limit(3)->pluck('id')->all();
+        $this->assertCount(3, $songIds);
+        $color = \App\Models\StampColor::create(['external_user_id' => $user->id, 'color' => '#123456', 'label' => 'テストのテーマ', 'sort_order' => 99]);
+        foreach ($songIds as $id) {
+            \App\Models\StampMark::create(['external_user_id' => $user->id, 'artist_ref' => 'official-1', 'song_id' => $id, 'stamp_color_id' => $color->id]);
+        }
+        $topics = new ArtistTopics(1);
+        $heard = [['date' => '2020-01-01', 'song_ids' => array_slice($songIds, 0, 2)], ['date' => '2021-01-01', 'song_ids' => [$songIds[2]]]];
+        $done = $topics->completedBy($heard[1], $heard, $user->id);
+        $this->assertSame('テストのテーマ', $done['color:' . $color->id] ?? null);
+        // 人を渡さなければ Themes は数えない。前の公演ではそろっていない
+        $this->assertArrayNotHasKey('color:' . $color->id, $topics->completedBy($heard[1], $heard));
+        $this->assertArrayNotHasKey('color:' . $color->id, $topics->completedBy($heard[0], $heard, $user->id));
+
+        // ベスト盤・企画盤・ミニアルバムも数える
+        $album = \App\Models\DbAlbum::where('artist_id', 1)->where(fn ($q) => $q->where('best', 1)->orWhere('special', 1)->orWhere('mini', 1))
+            ->get()->first(fn ($a) => count(array_filter($a->tracklist ?? [], fn ($t) => is_numeric($t['id'] ?? null))) >= 2);
+        if ($album) {
+            $ids = array_values(array_unique(array_map(fn ($t) => (int) $t['id'], array_filter($album->tracklist, fn ($t) => is_numeric($t['id'] ?? null)))));
+            $last = array_pop($ids);
+            $heard = [['date' => '2020-01-01', 'song_ids' => $ids], ['date' => '2021-01-01', 'song_ids' => [$last]]];
+            $this->assertSame($album->title, $topics->completedBy($heard[1], $heard)['album-' . $album->id] ?? null);
+        }
+    }
+
     // 3. Yuki：Yuki's Setlists にセトリを登録した公演が出て（First Listens の曲数）、そのセットリストのページを開くと消える
     public function test_yuki_live_event_from_sl_setlist(): void
     {
