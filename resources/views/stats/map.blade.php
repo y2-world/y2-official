@@ -202,13 +202,13 @@
     .venue-map-foot { grid-area: foot; }
     .venue-map-head { grid-area: head; }
     .venue-map-figure { grid-area: map; position: relative; min-width: 0; }
-    /* 会場の一覧のカード：高さは決まった大きさにして、会場が多いときはカードの中でスクロール（スマホも PC も） */
-    .venue-map-panel { grid-area: panel; min-width: 0; margin: 0 !important; padding: 16px !important; height: 324px; }
+    /* 会場の一覧のカード：高さは会場の数に合わせる。多いときは 324px で止めて、カードの中でスクロール（スマホも PC も） */
+    .venue-map-panel { grid-area: panel; min-width: 0; margin: 0 !important; padding: 16px !important; max-height: 324px; }
     /* カードの中でスクロールするのは表だけ。見出しはスクロールの外、表の見出しはスクロールの中で上に止める */
     #venueMapPanel:not([style*="none"]) { display: flex; flex-direction: column; }
     /* カードの見出しは下の紫の線なし */
     .venue-map-panel .section-title { flex: none; margin-bottom: 8px !important; border-bottom: none; padding-bottom: 0; }
-    .venue-map-panel .stats-table-container { flex: 1; min-height: 0; margin-bottom: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .venue-map-panel .stats-table-container { flex: 0 1 auto; min-height: 0; margin-bottom: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     /* 表の overflow: hidden（角を丸めるため）があると止まらないので外し、角は見出しのセルで丸める */
     .venue-map-panel .stats-table { overflow: visible; }
     .venue-map-panel .stats-table thead th { position: sticky; top: 0; z-index: 1; background: #6f72dc; }
@@ -270,8 +270,8 @@
         .venue-map-svg { height: auto; max-height: calc(100% - 40px); width: auto; max-width: 100%; margin: 0 auto; }
         .venue-map-foot { margin-top: 12px; }
         .venue-map-foot .venue-map-legend, .venue-map-foot .venue-map-credit { justify-content: flex-start; text-align: left; }
-        /* カードの大きさは、どの都道府県を選んでも同じ（会場5件ぐらいの高さ。多いときは中でスクロール） */
-        .venue-map-panel { padding: 24px !important; margin-top: 16px !important; height: 324px; }
+        /* カードの高さは会場の数に合わせる（多いときは会場5件ぐらいの高さで止めて、中でスクロール） */
+        .venue-map-panel { padding: 24px !important; margin-top: 16px !important; max-height: 324px; }
         /* 世界地図は横長なので、地図の列を広くする */
         .venue-map-layout.is-world { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
         /* 世界地図のときは、ページの横幅いっぱいまで使う */
