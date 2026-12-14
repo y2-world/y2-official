@@ -372,7 +372,7 @@
         document.getElementById('venueMapPrefTotal').textContent = prefs.size;
         document.getElementById('venueMapCountryTotal').textContent = overseas + (prefs.size ? 1 : 0);
     }
-    // 足あとの表示の切り替え（地図の色と数をまとめて替える。選んだ方はこのブラウザに覚えておく）
+    // 足あとの表示の切り替え（地図の色と数をまとめて替える）。開いたときはいつも両方（ライブ＋足あと）
     var modeBtn = document.getElementById('venueMapMode');
     function setShowVisited(on) {
         document.querySelector('.venue-map-layout').classList.toggle('is-live-only', !on);
@@ -381,7 +381,6 @@
             modeBtn.setAttribute('aria-label', on ? '足あとも表示' : 'ライブだけ表示');
             modeBtn.title = on ? '足あとも表示中' : 'ライブだけ表示中';
         }
-        try { localStorage.setItem('venueMapShowVisited', on ? '1' : '0'); } catch (e) {}
         countTotals();
         syncEmptyTable();
     }
@@ -712,11 +711,8 @@
     // ランキングから来たとき（?pref=13）は、その都道府県を開いておく
     var initial = @json($selected);
     // 世界地図で見ていたとき（?view=world）や、国を選んでいたときは、世界地図で開く
-    (function () {
-        var saved = null;
-        try { saved = localStorage.getItem('venueMapShowVisited'); } catch (e) {}
-        if (saved === '0' && modeBtn) setShowVisited(false);
-    })();
+    // 前に覚えていた切り替え（もう使わない）を消す
+    try { localStorage.removeItem('venueMapShowVisited'); } catch (e) {}
     if (@json(request('view') === 'world') || (initial && /^(country:|world:|japan$)/.test(initial))) setMode('world');
     if (initial) show(initial);
 })();
