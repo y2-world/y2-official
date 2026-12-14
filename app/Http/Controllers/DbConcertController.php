@@ -227,11 +227,14 @@ class DbConcertController extends Controller
         }
         $liveTopics = new \App\Support\ArtistTopics($statsArtistId);
         $liveStats = $liveTopics->tourStats((int) $tours->id) + ['firstHeard' => [], 'welcomeBack' => []];
-        // Yet to Hear：このライブで演奏された曲のうち、Yuki がまだ生で聴いていない曲（Yuki's Stats の Yet to Hear と同じ決まり）
+        // Yet to Hear：このライブで演奏された曲のうち、Yuki がまだ生で聴いていない曲（Yuki's Stats の Yet to Hear と同じ決まり）。
+        // このページでは、最後に演奏されたライブ（Last Performed）の日付の新しい順（同じ日はもとの並び）
         $statsArtist = Artist::find($statsArtistId);
-        $liveStats['yetToHear'] = $statsArtist
+        $yetToHear = $statsArtist
             ? $liveTopics->tourNotYetHeard((int) $tours->id, app(StatsController::class)->yukiHeard($statsArtist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get())['heard'])
             : [];
+        uksort($yetToHear, fn ($a, $b) => [(string) ($yetToHear[$b]['last']['date'] ?? ''), $a] <=> [(string) ($yetToHear[$a]['last']['date'] ?? ''), $b]);
+        $liveStats['yetToHear'] = array_values($yetToHear);
 
         // フェス・イベント：同じ名前のライブを持っているほかのアーティスト（参加アーティスト）
         $fesLineup = \App\Support\FesLineup::for($tours);
