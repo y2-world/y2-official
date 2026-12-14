@@ -269,6 +269,8 @@ class MyPageNoticesTest extends TestCase
         $texts = MyPageNotices::livePushTexts(['key' => 'live:9', 'artist' => 'A', 'title' => 'T', 'first' => 2, 'songs' => ['x', 'y'], 'completes' => ['A：スタンプ帳']]);
         $this->assertCount(2, $texts);
         $this->assertSame(['live:9', 'complete:9'], array_column($texts, 0));
+        // コンプリート：見出しは短く、何をコンプリートしたかは本文に（ライブ名なし）
+        $this->assertSame(['コンプリートしました', 'A：スタンプ帳'], [$texts[1][1], $texts[1][2]]);
         $yuki = $this->yuki();
         $this->actingAs($yuki, 'external')->postJson('/mypage/notices/dismiss', ['key' => 'complete:sl:5'])->assertOk();
     }

@@ -223,7 +223,8 @@ class MyPageNotices
             $texts[] = [$row['key'], '初めて生で聴いた曲が' . $row['first'] . '曲ありました', implode(' / ', array_slice($row['songs'], 0, 5)) . (count($row['songs']) > 5 ? ' ほか' : '') . "\n" . $show];
         }
         if ($row['completes']) {
-            $texts[] = [static::completeKey($row['key']), implode('・', $row['completes']) . ' をコンプリートしました', $show];
+            // 見出しは1行で切れるので短く、何をコンプリートしたかは本文に（本文は折り返して全部出る。ライブ名は付けない）
+            $texts[] = [static::completeKey($row['key']), 'コンプリートしました', implode(' / ', $row['completes'])];
         }
 
         return $texts;
