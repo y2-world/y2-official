@@ -28,7 +28,8 @@ class NoticePushes
                 $tour = $attendance->attendedTour;
                 PushNotifier::send([$attendance->external_user_id],
                     ($comment->externalUser?->name ?: 'ゲスト') . ' さんがコメントしました',
-                    '「' . \Illuminate\Support\Str::limit($comment->body, 60) . '」' . ($tour ? ' ' . $tour->artist?->name . ' ' . $tour->title : ''),
+                    // 本文：1行目にコメント、2行目にライブ（アーティスト名とタイトル）
+                    \Illuminate\Support\Str::limit($comment->body, 60) . ($tour ? "\n" . trim($tour->artist?->name . ' ' . $tour->title) : ''),
                     route('mypage.attendances.show', $attendance));
             });
         });
