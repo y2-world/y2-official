@@ -29,7 +29,8 @@ class NoticePushes
                     ($comment->externalUser?->name ?: 'ゲスト') . 'さんがコメントしました',
                     // 本文：コメントだけ（全文。押すとその投稿が開くので、ライブ名は付けない）
                     (string) $comment->body,
-                    route('mypage.attendances.show', $attendance));
+                    // 押したら、その投稿のコメントのタブを開く
+                    route('mypage.attendances.show', ['attendance' => $attendance, 'tab' => 'comment']));
             });
         });
 
@@ -101,9 +102,9 @@ class NoticePushes
 
     private static function sendLive(int $userId, array $row): void
     {
-        foreach (MyPageNotices::livePushTexts($row) as [$key, $title, $body]) {
+        foreach (MyPageNotices::livePushTexts($row) as [$key, $title, $body, $url]) {
             if (Cache::add('push_sent:' . $key, true, now()->addDays(MyPageNotices::LIVE_DAYS))) {
-                PushNotifier::send([$userId], $title, $body, $row['url']);
+                PushNotifier::send([$userId], $title, $body, $url);
             }
         }
     }

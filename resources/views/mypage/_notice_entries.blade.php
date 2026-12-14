@@ -12,7 +12,7 @@
                     @php $t = $comment->attendance->attendedTour; @endphp
                     <div class="hub-notice-entry" data-key="comment:{{ $comment->id }}">
                         <span class="hub-notice-icon is-comment"><i class="fa-solid fa-comment"></i></span>
-                        <a class="hub-notice-main" href="{{ route('mypage.attendances.show', $comment->attendance) }}">
+                        <a class="hub-notice-main" href="{{ route('mypage.attendances.show', ['attendance' => $comment->attendance, 'tab' => 'comment']) }}">
                             <span class="hub-notice-msg"><b>{{ $comment->externalUser?->name ?: 'ゲスト' }}</b>さんがコメントしました</span>
                             <span class="hub-notice-sub">「{{ \Illuminate\Support\Str::limit($comment->body, 80) }}」</span>
                             <span class="hub-notice-meta">{{ $comment->created_at?->diffForHumans() }} ・ {{ $t?->artist?->name }} {{ $t?->title }}</span>
@@ -52,7 +52,8 @@
                         {{-- Complete は First Listens とは別のお知らせ --}}
                         <div class="hub-notice-entry" data-key="{{ \App\Support\MyPageNotices::completeKey($row['key']) }}">
                             <span class="hub-notice-icon is-complete"><i class="fa-solid fa-trophy"></i></span>
-                            <a class="hub-notice-main" href="{{ $row['url'] }}">
+                            {{-- 押したらそのアーティストのスタンプ帳へ --}}
+                            <a class="hub-notice-main" href="{{ $row['completeUrl'] ?? $row['url'] }}">
                                 @foreach ($row['completes'] as $complete)
                                     <span class="hub-notice-msg"><b>{{ $complete }}</b> をコンプリートしました</span>
                                 @endforeach

@@ -147,9 +147,10 @@ class MyPageNotices
     public static function liveRowForSetlist(SlSetlist $setlist): array
     {
         $key = 'live:sl:' . $setlist->id;
-        $row = Cache::remember('mypage_notice:v5:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
+        $row = Cache::remember('mypage_notice:v7:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
             $songs = [];
             $completes = [];
+            $completeUrl = null;
             foreach (app(SlSetlistController::class)->liveStats($setlist) as $entry) {
                 // 新曲（ライブの1年前以降に発売された曲）は入れない（First Listens の「新曲を除く」と同じ）。
                 // フェスで2人以上で歌った曲は、歌った人それぞれに入っているので1曲にまとめる（同じ曲・同じ曲名）
@@ -162,15 +163,18 @@ class MyPageNotices
                     }
                 }
                 if ($context && $context['topics']) {
-                    foreach ($context['topics']->completedBy($context['show'], $context['heard']) as $title) {
+                    foreach ($context['topics']->completedBy($context['show'], $context['heard']) as $filter => $title) {
                         $completes[] = $entry['artist']->name . '：' . $title;
+                        $completeUrl ??= static::stampUrl(route('stats.stamps', $entry['artist']->id), $filter);
                     }
                 }
             }
 
             $songs = array_values(array_unique($songs));
 
-            return ['first' => count($songs), 'songs' => $songs, 'completes' => $completes];
+            return ['first' => count($songs), 'songs' => $songs, 'completes' => $completes,
+                // コンプリートを押したら、そのアーティストのスタンプ帳（Yuki's Stamps）をコンプリートしたもので絞って開く
+                'completeUrl' => $completeUrl];
         });
 
         return $row + ['key' => $key, 'url' => route('setlists.show', $setlist->id), 'date' => substr((string) $setlist->date, 0, 10),
@@ -182,18 +186,29 @@ class MyPageNotices
     {
         $key = 'live:' . $attendance->id;
         $tour = $attendance->attendedTour;
-        $row = Cache::remember('mypage_notice:v5:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
+        $row = Cache::remember('mypage_notice:v7:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
             [$stats, , , $context] = app(AttendanceController::class)->liveStatsFor($attendance);
             // 新曲は入れない（First Listens の「新曲を除く」と同じ）。初めて行ったアーティストのライブは出さない
             $firstTime = $context && !static::heardBefore($context['heard'], $context['show']);
             $notNew = $firstTime ? [] : array_values(array_filter($stats['firstHeard'] ?? [], fn ($song) => empty($song['new'])));
 
+            // コンプリートを押したら、そのアーティストのスタンプ帳（My Page）をコンプリートしたもので絞って開く
+            $ref = $tour?->artist ? ($tour->artist instanceof \App\Models\UserArtist ? 'user-' : 'official-') . $tour->artist->id : null;
+            $done = $context ? $context['topics']->completedBy($context['show'], $context['heard']) : [];
+
             return ['first' => count($notNew), 'songs' => array_column($notNew, 'title'),
-                'completes' => $context ? array_map(fn ($title) => $tour?->artist?->name . '：' . $title, $context['topics']->completedBy($context['show'], $context['heard'])) : []];
+                'completes' => array_values(array_map(fn ($title) => $tour?->artist?->name . '：' . $title, $done)),
+                'completeUrl' => $ref && $done ? static::stampUrl(route('mypage.stats.stamps', $ref), array_key_first($done)) : null];
         });
 
         return $row + ['key' => $key, 'url' => route('mypage.attendances.show', $attendance), 'date' => $attendance->attended_date?->format('Y-m-d'),
             'artist' => $tour?->artist?->name, 'title' => $tour?->title];
+    }
+
+    // スタンプ帳の URL に絞り込み（?filter=single / album-ID）を付ける。スタンプ帳ぜんぶ（all）は付けない
+    public static function stampUrl(string $url, string $filter): string
+    {
+        return $filter === 'all' ? $url : $url . '?' . http_build_query(['filter' => $filter]);
     }
 
     // その公演より前に、そのアーティストのライブに行ったことがあるか
@@ -220,11 +235,11 @@ class MyPageNotices
         $show = trim(($row['artist'] ? $row['artist'] . ' ' : '') . $row['title']);
         $texts = [];
         if ($row['first']) {
-            $texts[] = [$row['key'], '初めて生で聴いた曲が' . $row['first'] . '曲ありました', implode(' / ', array_slice($row['songs'], 0, 5)) . (count($row['songs']) > 5 ? ' ほか' : '') . "\n" . $show];
+            $texts[] = [$row['key'], '初めて生で聴いた曲が' . $row['first'] . '曲ありました', implode(' / ', array_slice($row['songs'], 0, 5)) . (count($row['songs']) > 5 ? ' ほか' : '') . "\n" . $show, $row['url']];
         }
         if ($row['completes']) {
             // 見出しは1行で切れるので短く、何をコンプリートしたかは本文に（本文は折り返して全部出る。ライブ名は付けない）
-            $texts[] = [static::completeKey($row['key']), 'コンプリートしました', implode(' / ', $row['completes'])];
+            $texts[] = [static::completeKey($row['key']), 'コンプリートしました', implode(' / ', $row['completes']), $row['completeUrl'] ?? $row['url']];
         }
 
         return $texts;

@@ -706,7 +706,7 @@ class ArtistTopics
 
     // その公演で、全部の曲を生で聴き終えたもの（マイページのお知らせ「Complete」。MyPageNotices）。
     // アルバム（Album Progress と同じアルバム）・シングル（表題曲）・そのアーティストの全曲（スタンプ帳のコンプリート）。
-    // この公演より前の参加記録ではそろっていなくて、この公演まで（同じ日を含む）でそろったもの。['アルバム名', 'Singles', 'スタンプ帳'] の形
+    // この公演より前の参加記録ではそろっていなくて、この公演まで（同じ日を含む）でそろったもの。['album-ID' => 'アルバム名', 'single' => 'Singles', 'all' => 'スタンプ帳'] の形
     public function completedBy(array $show, array $heard): array
     {
         $before = array_values(array_filter($heard, fn ($other) => $other['date'] < $show['date']));
@@ -734,7 +734,8 @@ class ArtistTopics
         }
         unset($target);
 
-        return array_values(array_diff_key($done, $wasDone));
+        // キーはスタンプ帳の絞り込みの値（single / album-ID。スタンプ帳ぜんぶは all）
+        return array_diff_key($done, $wasDone);
     }
 
     // Album Progress：アルバムごとに、収録曲のうち生で聴いた曲の数。聴いた割合の高い順（同じなら聴いた曲が多い順、発売の古い順）。

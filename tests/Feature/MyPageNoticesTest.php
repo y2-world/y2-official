@@ -266,7 +266,10 @@ class MyPageNoticesTest extends TestCase
         $this->assertFalse(MyPageNotices::heardBefore([['date' => '2020-01-01'], ['date' => '2020-01-01']], ['date' => '2020-01-01']));
         $this->assertTrue(MyPageNotices::heardBefore([['date' => '2019-01-01'], ['date' => '2020-01-01']], ['date' => '2020-01-01']));
         $this->assertSame('complete:sl:5', MyPageNotices::completeKey('live:sl:5'));
-        $texts = MyPageNotices::livePushTexts(['key' => 'live:9', 'artist' => 'A', 'title' => 'T', 'first' => 2, 'songs' => ['x', 'y'], 'completes' => ['A：スタンプ帳']]);
+        $texts = MyPageNotices::livePushTexts(['key' => 'live:9', 'artist' => 'A', 'title' => 'T', 'first' => 2, 'songs' => ['x', 'y'], 'completes' => ['A：スタンプ帳'],
+            'url' => '/live', 'completeUrl' => '/stamps']);
+        // First Listens は公演のページ、コンプリートはスタンプ帳へ
+        $this->assertSame(['/live', '/stamps'], array_column($texts, 3));
         $this->assertCount(2, $texts);
         $this->assertSame(['live:9', 'complete:9'], array_column($texts, 0));
         // コンプリート：見出しは短く、何をコンプリートしたかは本文に（ライブ名なし）
