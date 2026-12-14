@@ -13,7 +13,7 @@
                     <div class="hub-notice-entry" data-key="comment:{{ $comment->id }}">
                         <span class="hub-notice-icon is-comment"><i class="fa-solid fa-comment"></i></span>
                         <a class="hub-notice-main" href="{{ route('mypage.attendances.show', $comment->attendance) }}">
-                            <span class="hub-notice-msg"><b>{{ $comment->externalUser?->name ?: 'ゲスト' }}</b> さんがコメントしました</span>
+                            <span class="hub-notice-msg"><b>{{ $comment->externalUser?->name ?: 'ゲスト' }}</b>さんがコメントしました</span>
                             <span class="hub-notice-sub">「{{ \Illuminate\Support\Str::limit($comment->body, 80) }}」</span>
                             <span class="hub-notice-meta">{{ $comment->created_at?->diffForHumans() }} ・ {{ $t?->artist?->name }} {{ $t?->title }}</span>
                         </a>
@@ -27,7 +27,7 @@
                     <div class="hub-notice-entry" data-key="post:{{ $post->id }}">
                         <span class="hub-notice-icon is-post"><i class="fa-solid fa-pen"></i></span>
                         <a class="hub-notice-main" href="{{ route('mypage.attendances.show', ['attendance' => $post, 'from' => 'timeline']) }}">
-                            <span class="hub-notice-msg"><b>{{ $post->externalUser?->name ?: 'ゲスト' }}</b> さんが投稿しました</span>
+                            <span class="hub-notice-msg"><b>{{ $post->externalUser?->name ?: 'ゲスト' }}</b>さんが投稿しました</span>
                             <span class="hub-notice-sub">{{ $t?->artist?->name }} {{ $t?->title }}</span>
                             <span class="hub-notice-meta">{{ $post->created_at?->diffForHumans() }}</span>
                         </a>

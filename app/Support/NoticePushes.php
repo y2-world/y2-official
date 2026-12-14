@@ -27,7 +27,7 @@ class NoticePushes
                 }
                 $tour = $attendance->attendedTour;
                 PushNotifier::send([$attendance->external_user_id],
-                    ($comment->externalUser?->name ?: 'ゲスト') . ' さんがコメントしました',
+                    ($comment->externalUser?->name ?: 'ゲスト') . 'さんがコメントしました',
                     // 本文：1行目にコメント、2行目にライブ（アーティスト名とタイトル）
                     \Illuminate\Support\Str::limit($comment->body, 60) . ($tour ? "\n" . trim($tour->artist?->name . ' ' . $tour->title) : ''),
                     route('mypage.attendances.show', $attendance));
@@ -46,7 +46,7 @@ class NoticePushes
                 // ほかの人の投稿
                 if ($created && $tour?->artist) {
                     $others = PushSubscription::where('external_user_id', '!=', $attendance->external_user_id)->distinct()->pluck('external_user_id')->all();
-                    PushNotifier::send($others, ($attendance->externalUser?->name ?: 'ゲスト') . ' さんが投稿しました',
+                    PushNotifier::send($others, ($attendance->externalUser?->name ?: 'ゲスト') . 'さんが投稿しました',
                         trim($tour->artist->name . ' ' . $tour->title), route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'timeline']));
                 }
                 // セトリを登録した：First Listens・Complete（Yuki は Yuki's Setlists の方で送る）
