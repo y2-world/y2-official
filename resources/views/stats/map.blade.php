@@ -85,9 +85,9 @@
                     <div class="venue-map-layout">
                         <div class="venue-map-head">
                             <h1 class="stats-title venue-map-title">{{ $title }}</h1>
-                            <p class="stats-subtitle venue-map-subtitle venue-map-japan-only"><strong class="venue-map-total"><b id="venueMapPrefTotal">{{ $prefTotal }}</b><span> / 47</span></strong> 都道府県<span class="venue-map-extra"><small class="venue-map-count">{{ $totalVenues }}会場</small></span></p>
+                            <p class="stats-subtitle venue-map-subtitle venue-map-japan-only"><strong class="venue-map-total"><b id="venueMapPrefTotal">{{ $prefTotal }}</b><span>/ 47</span></strong> 都道府県<span class="venue-map-extra"><small class="venue-map-count">{{ $totalVenues }}会場</small></span></p>
                             {{-- 世界地図のとき：行った国の数（日本も入れる）。「/ 196」は世界の国の数（日本が承認している195カ国＋日本） --}}
-                            <p class="stats-subtitle venue-map-subtitle venue-map-world-only"><strong class="venue-map-total"><b id="venueMapCountryTotal">{{ $countryTotal }}</b><span> / 196</span></strong> カ国<span class="venue-map-extra"><small class="venue-map-count">{{ $totalVenues }}会場</small></span></p>
+                            <p class="stats-subtitle venue-map-subtitle venue-map-world-only"><strong class="venue-map-total"><b id="venueMapCountryTotal">{{ $countryTotal }}</b><span>/ 196</span></strong> カ国<span class="venue-map-extra"><small class="venue-map-count">{{ $totalVenues }}会場</small></span></p>
                         </div>
                         <div class="venue-map-figure">
                             <div class="venue-map-canvas">
@@ -225,7 +225,8 @@
         .venue-map-head { grid-area: map; align-self: start; justify-self: start; position: relative; z-index: 4; margin-top: 4px; pointer-events: none; text-align: left; }
         /* 都道府県を選ぶ前は、地図と色の見本を画面の上下の真ん中に置く */
         /* iPhone の Safari の 100vh はアドレスバーなどを含む高さなので、真ん中の計算は見えている高さ（dvh）で（使えないブラウザは vh） */
-        .venue-map-layout:not(.has-selection) { min-height: calc(100vh - 56px - 36px); min-height: calc(100dvh - 56px - 36px); align-content: center; }
+        /* ホーム画面のアプリで開いた直後は dvh が見えている高さと合わないことがあるので、JS で測った高さ（--map-view-h）を使う */
+        .venue-map-layout:not(.has-selection) { min-height: calc(100vh - 56px - 36px); min-height: calc(100dvh - 56px - 36px); min-height: calc(var(--map-view-h, 100dvh) - 56px - 36px); align-content: center; }
         .venue-map-head .venue-map-title, .venue-map-head .venue-map-subtitle { text-align: left; }
         .venue-map-title { font-size: 1.15rem; margin-bottom: 2px; }
         .venue-map-subtitle { font-size: 0.8rem; }
@@ -244,7 +245,8 @@
     .venue-map-title { font-size: 1.6rem; margin-bottom: 4px; }
     /* 行った都道府県の数を目立たせる */
     .venue-map-total { font-size: 2em; font-weight: 700; color: #fff; line-height: 1; margin-right: 4px; }
-    .venue-map-total span { font-size: 0.55em; font-weight: 500; opacity: 0.85; }
+    /* 「/ 47」：数字と「/」の間も、「/」と 47 の間と同じくらい空ける（小さい字の先頭の空白だと詰まって見える） */
+    .venue-map-total span { font-size: 0.55em; font-weight: 500; opacity: 0.85; margin-left: 0.3em; }
     .venue-map-total b { font-weight: inherit; }
     .venue-map-extra .venue-map-count[hidden] { display: none; }
     /* タイトルの下の文字と一覧のカードの間を詰める */
@@ -601,6 +603,16 @@
         return layoutEl.classList.contains('is-world') && window.innerWidth < 992;
     }
     // スマホの世界地図の枠の高さ：ふだんは幅の 3/4。拡大中はヘッダーのすぐ下から、色の見本の上まで（画面の高さいっぱい）
+    // 見えている画面の高さを測って、地図を上下の真ん中に置く高さに使う（開いた直後・向きを変えた・戻ってきたとき）
+    function setViewHeight() {
+        layoutEl.style.setProperty('--map-view-h', window.innerHeight + 'px');
+    }
+    setViewHeight();
+    window.addEventListener('resize', setViewHeight);
+    window.addEventListener('orientationchange', function () { setTimeout(setViewHeight, 300); });
+    window.addEventListener('pageshow', setViewHeight);
+    window.addEventListener('load', setViewHeight);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', setViewHeight);
     function frameHeight() {
         var w = svg.getBoundingClientRect().width;
         return view.s > 1 ? Math.max(w * 3 / 4, window.innerHeight - 56 - 110) : w * 3 / 4;

@@ -6950,6 +6950,10 @@ tr.table-empty-row > td {
     text-align: center !important;
     padding: 12px 0 !important;
 }
+/* Statistics のカードの中：見出しの線の下は 25px 空き、カードの下は 15px なので、上を詰めて下を空け、線とカードの下の真ん中に置く */
+.stats-section tr.table-empty-row > td {
+    padding: 7px 0 17px !important;
+}
 
 /* Welcome Back・Long-Awaited Returns：同じ公演・ツアーにまとめた曲。1曲の中の折り返しは詰め、曲と曲の間を空ける（折り返しが別の曲に見えないように）。
    PC は曲名の列が細くなりすぎないように幅を取る */

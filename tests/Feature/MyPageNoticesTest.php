@@ -319,7 +319,7 @@ class MyPageNoticesTest extends TestCase
         $yuki = $this->yuki();
         $map = $this->actingAs($yuki, 'external')->get('/stats/map')->assertOk()->getContent();
         $this->assertStringContainsString('id="venueMapMode"', $map);
-        $this->assertStringContainsString(' / 196', $map);
+        $this->assertStringContainsString('<span>/ 196</span>', $map);
         $this->assertStringNotContainsString('Venue Map', $map);
         $this->actingAs($yuki, 'external')->get('/mypage')->assertOk()->assertSee('id="hubNoticeToggle"', false);
         foreach (ExternalUser::where('is_yuki', false)->get() as $user) {
