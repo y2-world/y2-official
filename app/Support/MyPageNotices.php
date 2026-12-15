@@ -150,7 +150,7 @@ class MyPageNotices
     public static function liveRowForSetlist(SlSetlist $setlist): array
     {
         $key = 'live:sl:' . $setlist->id;
-        $row = Cache::remember('mypage_notice:v11:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
+        $row = Cache::remember('mypage_notice:v12:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
             $songs = [];
             $completes = [];
             $completeUrl = null;
@@ -192,7 +192,7 @@ class MyPageNotices
     {
         $key = 'live:' . $attendance->id;
         $tour = $attendance->attendedTour;
-        $row = Cache::remember('mypage_notice:v11:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
+        $row = Cache::remember('mypage_notice:v12:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
             [$stats, , , $context] = app(AttendanceController::class)->liveStatsFor($attendance);
             // 新曲は入れない（First Listens の「新曲を除く」と同じ）。初めて行ったアーティストのライブは出さない
             $firstTime = $context && !static::heardBefore($context['heard'], $context['show']);
@@ -214,10 +214,10 @@ class MyPageNotices
             'artist' => $tour?->artist?->name, 'title' => $tour?->title];
     }
 
-    // Welcome Back のお知らせに出す、あいた年数（この年数以上ぶりに聴いた曲だけ）
+    // Welcome Back のお知らせに出す、あいた年数（この年数以上振りに聴いた曲だけ）
     const WELCOME_YEARS = 10;
 
-    // Welcome Back の曲のうち、WELCOME_YEARS 年以上ぶりのものを [曲 => ['title', 'years']] に足す（フェスで2人以上で歌った曲は1曲に）
+    // Welcome Back の曲のうち、WELCOME_YEARS 年以上振りのものを [曲 => ['title', 'years']] に足す（フェスで2人以上で歌った曲は1曲に）
     private static function addWelcome(array &$welcome, array $rows): void
     {
         foreach ($rows as $song) {
@@ -242,10 +242,10 @@ class MyPageNotices
         return 'welcome:' . substr($liveKey, strlen('live:'));
     }
 
-    // 「曲名（12年ぶり）」の形
+    // 「曲名（12年振り）」の形
     public static function welcomeLabel(array $song): string
     {
-        return $song['title'] . '（' . (int) floor($song['years']) . '年ぶり）';
+        return $song['title'] . '（' . (int) floor($song['years']) . '年振り）';
     }
 
     // スタンプ帳の URL に絞り込み（?filter=single / album-ID）を付ける。スタンプ帳ぜんぶ（all）は付けない
@@ -283,12 +283,12 @@ class MyPageNotices
         if (!empty($row['welcome'])) {
             // First Listens と同じ形：見出しに曲数、本文に先頭5曲（ほか）とライブ
             $labels = array_map(fn ($song) => static::welcomeLabel($song), $row['welcome']);
-            $texts[] = [static::welcomeKey($row['key']), static::WELCOME_YEARS . '年以上ぶりに聴いた曲が' . count($labels) . '曲ありました',
+            $texts[] = [static::welcomeKey($row['key']), static::WELCOME_YEARS . '年以上振りに聴いた曲が' . count($labels) . '曲ありました',
                 implode(' / ', array_slice($labels, 0, 5)) . (count($labels) > 5 ? ' ほか' : '') . "\n" . $show, $row['url']];
         }
         if ($row['completes']) {
             // 見出しは1行で切れるので短く、何をコンプリートしたかは本文に（本文は折り返して全部出る。ライブ名は付けない）
-            $texts[] = [static::completeKey($row['key']), 'コンプリートしました', implode(' / ', $row['completes']), $row['completeUrl'] ?? $row['url']];
+            $texts[] = [static::completeKey($row['key']), 'スタンプコンプリートしました', implode(' / ', $row['completes']), $row['completeUrl'] ?? $row['url']];
         }
 
         return $texts;

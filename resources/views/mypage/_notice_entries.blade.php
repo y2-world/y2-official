@@ -49,11 +49,11 @@
                         </div>
                     @endif
                     @if (!empty($row['welcome']))
-                        {{-- Welcome Back（10年以上ぶりに聴いた曲）も別のお知らせ --}}
+                        {{-- Welcome Back（10年以上振りに聴いた曲）も別のお知らせ --}}
                         <div class="hub-notice-entry" data-key="{{ \App\Support\MyPageNotices::welcomeKey($row['key']) }}">
                             <span class="hub-notice-icon is-welcome"><i class="fa-solid fa-rotate-left"></i></span>
                             <a class="hub-notice-main" href="{{ $row['url'] }}">
-                                <span class="hub-notice-msg">{{ \App\Support\MyPageNotices::WELCOME_YEARS }}年以上ぶりに聴いた曲が <b>{{ count($row['welcome']) }}曲</b> ありました</span>
+                                <span class="hub-notice-msg">{{ \App\Support\MyPageNotices::WELCOME_YEARS }}年以上振りに聴いた曲が <b>{{ count($row['welcome']) }}曲</b> ありました</span>
                                 <span class="hub-notice-songs is-welcome">{{ implode(' / ', array_map(fn ($song) => \App\Support\MyPageNotices::welcomeLabel($song), $row['welcome'])) }}</span>
                                 <span class="hub-notice-meta">{{ str_replace('-', '.', (string) $row['date']) }} ・ {{ $row['artist'] }} {{ $row['title'] }}</span>
                             </a>
