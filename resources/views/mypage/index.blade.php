@@ -428,7 +428,7 @@
                                                 @endif
                                             </td>
                                             <td class="artist-name">
-                                                {!! $link($artistUrl($artistStat['id']), $artistStat['name']) !!}
+                                                {!! $link($stampsUrl($artistStat['id']), $artistStat['name']) !!}
                                             </td>
                                             <td class="count-col">{{ $artistStat['unique_songs'] }} / {{ $artistStat['total_songs'] }}</td>
                                             <td class="percentage-col">

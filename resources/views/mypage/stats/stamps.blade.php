@@ -9,7 +9,8 @@
         <div class="row justify-content-center">
             <div class="col-xl-10">
                 <div class="element js-fadein">
-                    <h1 class="stats-title">{{ $artist->name }}</h1>
+                    {{-- 見出しのアーティスト名から、そのアーティストの参加記録へ --}}
+                    <h1 class="stats-title"><a href="{{ route('mypage.attendances.index', ($isOwner ? [] : ['user_id' => $externalUser->id]) + ['artist_id' => $artistRef]) }}" class="header-link">{{ $artist->name }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a></h1>
                     <p class="stats-subtitle">
                         @if ($isOwner)
                             My Live Stamp Book

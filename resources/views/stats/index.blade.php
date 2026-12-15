@@ -421,7 +421,7 @@
                                                 @endif
                                             </td>
                                             <td class="artist-name">
-                                                <a href="{{ url('/setlists/artists/' . $artistStat['id']) }}" class="stats-link">{{ $artistStat['name'] }}</a>
+                                                <a href="{{ route('stats.stamps', $artistStat['id']) }}" class="stats-link">{{ $artistStat['name'] }}</a>
                                             </td>
                                             <td class="count-col">{{ $artistStat['done_count'] }} / {{ $artistStat['total_count'] }}</td>
                                             <td class="percentage-col">
