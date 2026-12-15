@@ -7,6 +7,8 @@ self.addEventListener('push', function (event) {
             body: data.body || '',
             icon: '/images/icon-192.png',
             badge: '/images/icon-192.png',
+            // 写真（投稿・同じ公演に参加）。出せるかはブラウザ・端末による
+            image: data.image || undefined,
             data: { url: data.url || '/mypage' }
         }),
         // 開いている My Page に知らせて、ベルの件数をすぐ取り直してもらう

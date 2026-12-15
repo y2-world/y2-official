@@ -328,4 +328,16 @@ class MyPageNoticesTest extends TestCase
             $this->actingAs($user, 'external')->get('/mypage/stats/map')->assertOk();
         }
     }
+
+    // 同じ公演（同じツアーの同じ日）のほかの人：参加予定どうし・別の日・同じ人
+    public function test_same_show_others(): void
+    {
+        $tourId = \App\Models\DbConcert::value('id');
+        $make = fn ($userId, $date) => ExternalUserAttendance::create(['external_user_id' => $userId, 'db_concert_id' => $tourId, 'attended_date' => $date]);
+        $mine = $make(4, '2099-01-01');
+        $other = $make(3, '2099-01-01');
+        $make(3, '2099-01-02');
+        $make(5, '2099-01-02');
+        $this->assertSame([$other->id], $mine->sameShowOthers()->pluck('id')->all());
+    }
 }

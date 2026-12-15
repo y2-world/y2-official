@@ -44,11 +44,17 @@ class NoticePushes
                     return;
                 }
                 $tour = $attendance->attendedTour;
-                // ほかの人の投稿
+                // ほかの人の投稿。同じ公演に参加した・参加予定の人には「同じ公演に参加しました」（「投稿しました」は送らない）
                 if ($created && $tour?->artist) {
-                    $others = PushSubscription::where('external_user_id', '!=', $attendance->external_user_id)->distinct()->pluck('external_user_id')->all();
-                    PushNotifier::send($others, ($attendance->externalUser?->name ?: 'ゲスト') . 'さんが投稿しました',
-                        trim($tour->artist->name . ' ' . $tour->title), route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'timeline']));
+                    $name = $attendance->externalUser?->name ?: 'ゲスト';
+                    $body = trim($tour->artist->name . ' ' . $tour->title);
+                    $url = route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'timeline']);
+                    $sameShow = $attendance->sameShowOthers()->pluck('external_user_id')->all();
+                    $others = PushSubscription::where('external_user_id', '!=', $attendance->external_user_id)
+                        ->whereNotIn('external_user_id', $sameShow)->distinct()->pluck('external_user_id')->all();
+                    // 写真があれば通知にも出す
+                    PushNotifier::send($sameShow, $name . 'さんが同じ公演に参加しました', $body, $url, $attendance->cover_image_url ?: null);
+                    PushNotifier::send($others, $name . 'さんが投稿しました', $body, $url, $attendance->cover_image_url ?: null);
                 }
                 // セトリを登録した：First Listens・Complete（Yuki は Yuki's Setlists の方で送る）
                 if (($created || $setlistAdded) && !$attendance->is_planned && !$attendance->is_sl_post && !$attendance->externalUser?->is_yuki) {
@@ -83,6 +89,24 @@ class NoticePushes
                 }
             });
         });
+    }
+
+    // 今日の公演の参加記録がある人に「本日は○○の参加予定です」（毎朝コマンドで。同じ記録は1回だけ）。送った数を返す
+    public static function sendTodayPlans(): int
+    {
+        $sent = 0;
+        $attendances = ExternalUserAttendance::with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist', 'slSetlist', 'slArtist'])
+            ->whereDate('attended_date', now()->toDateString())->orderBy('id')->get();
+        foreach ($attendances as $attendance) {
+            $tour = $attendance->attendedTour;
+            if (!$tour?->artist || !Cache::add('push_sent:today:' . $attendance->id, true, now()->addDays(2))) {
+                continue;
+            }
+            $sent += PushNotifier::send([$attendance->external_user_id], '本日は' . $tour->artist->name . 'の参加予定です',
+                trim($tour->title . ($attendance->venue ? "\n" . $attendance->venue : '')), route('mypage.attendances.show', $attendance));
+        }
+
+        return $sent;
     }
 
     // ライブのお知らせを送る（First Listens と Complete は別の通知。同じ公演のそれぞれは1回だけ）

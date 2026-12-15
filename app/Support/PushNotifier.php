@@ -11,8 +11,8 @@ use Minishlink\WebPush\WebPush;
 // 送れなかった送り先のうち、もう使えないもの（404・410）は消す。鍵が無ければ何もしない
 class PushNotifier
 {
-    // $userIds：送る人。$title・$body：通知の文、$url：押したときに開くページ
-    public static function send(array $userIds, string $title, string $body, string $url): int
+    // $userIds：送る人。$title・$body：通知の文、$url：押したときに開くページ、$image：通知に出す写真（無ければ null）
+    public static function send(array $userIds, string $title, string $body, string $url, ?string $image = null): int
     {
         $config = config('services.webpush');
         if (!$userIds || empty($config['public_key']) || empty($config['private_key'])) {
@@ -23,7 +23,7 @@ class PushNotifier
             return 0;
         }
         $webPush = new WebPush(['VAPID' => ['subject' => $config['subject'], 'publicKey' => $config['public_key'], 'privateKey' => $config['private_key']]]);
-        $payload = json_encode(['title' => $title, 'body' => $body, 'url' => $url], JSON_UNESCAPED_UNICODE);
+        $payload = json_encode(array_filter(['title' => $title, 'body' => $body, 'url' => $url, 'image' => $image]), JSON_UNESCAPED_UNICODE);
         foreach ($subscriptions as $sub) {
             $webPush->queueNotification(Subscription::create(['endpoint' => $sub->endpoint, 'keys' => ['p256dh' => $sub->p256dh, 'auth' => $sub->auth]]), $payload);
         }

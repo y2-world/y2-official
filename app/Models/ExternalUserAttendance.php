@@ -92,6 +92,29 @@ class ExternalUserAttendance extends Model
         return $this->is_planned && !$this->is_sl_post && $this->attended_date && $this->attended_date->toDateString() <= now()->toDateString();
     }
 
+    // 同じ公演（同じツアーの同じ日）に参加した・参加予定のほかの人の記録（1人1件。参加記録のページの「同じ公演に参加」と同じ決め方）
+    public function sameShowOthers()
+    {
+        $official = $this->is_official;
+        $tourId = $this->is_planned
+            ? ($this->db_concert_id ?: $this->user_concert_id)
+            : ($official ? $this->dbSetlist?->tour_id : $this->userSetlist?->user_concert_id);
+        if (!$tourId || !$this->attended_date) {
+            return collect();
+        }
+
+        return static::with('externalUser')
+            ->where('external_user_id', '!=', $this->external_user_id)
+            ->whereDate('attended_date', $this->attended_date)
+            ->where(fn ($q) => $official
+                ? $q->where('db_concert_id', $tourId)->orWhereHas('dbSetlist', fn ($s) => $s->where('tour_id', $tourId))
+                : $q->where('user_concert_id', $tourId)->orWhereHas('userSetlist', fn ($s) => $s->where('user_concert_id', $tourId)))
+            ->orderBy('id')
+            ->get()
+            ->unique('external_user_id')
+            ->values();
+    }
+
     // 公式のツアー（db_concerts）の記録か。参加予定の記録はパターンが無いので、ツアーの列でも見る。
     // Yuki's Setlists の公演の投稿も、アーティストは公式のアーティストなので公式
     public function getIsOfficialAttribute(): bool
