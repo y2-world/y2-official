@@ -191,13 +191,15 @@ class MyPageNotices
     public static function liveRowForSetlist(SlSetlist $setlist): array
     {
         $key = 'live:sl:' . $setlist->id;
-        $row = Cache::remember('mypage_notice:v12:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
+        $row = Cache::remember('mypage_notice:v13:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
             $songs = [];
             $completes = [];
             $completeUrl = null;
             $welcome = [];
+            // 曲名はセットリストの表記（Yuki's Setlists の曲名）で出す
+            $slTitles = static::setlistSongTitles($setlist);
             foreach (app(SlSetlistController::class)->liveStats($setlist) as $entry) {
-                static::addWelcome($welcome, $entry['stats']['welcomeBack'] ?? []);
+                static::addWelcome($welcome, $entry['stats']['welcomeBack'] ?? [], $slTitles);
                 // 新曲（ライブの1年前以降に発売された曲）は入れない（First Listens の「新曲を除く」と同じ）。
                 // フェスで2人以上で歌った曲は、歌った人それぞれに入っているので1曲にまとめる（同じ曲・同じ曲名）
                 // 初めて行ったアーティストのライブは、初めて聴いた曲があって当たり前なので出さない
@@ -205,7 +207,7 @@ class MyPageNotices
                 $firstTime = $context && !static::heardBefore($context['heard'], $context['show']);
                 foreach ($firstTime ? [] : ($entry['stats']['firstHeard'] ?? []) as $song) {
                     if (empty($song['new'])) {
-                        $songs[$song['song_id'] ?? $song['title']] ??= $song['title'];
+                        $songs[$song['song_id'] ?? $song['title']] ??= static::setlistTitle($song, $slTitles);
                     }
                 }
                 if ($context && $context['topics']) {
@@ -233,7 +235,7 @@ class MyPageNotices
     {
         $key = 'live:' . $attendance->id;
         $tour = $attendance->attendedTour;
-        $row = Cache::remember('mypage_notice:v12:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
+        $row = Cache::remember('mypage_notice:v13:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
             [$stats, , , $context] = app(AttendanceController::class)->liveStatsFor($attendance);
             // 新曲は入れない（First Listens の「新曲を除く」と同じ）。初めて行ったアーティストのライブは出さない
             $firstTime = $context && !static::heardBefore($context['heard'], $context['show']);
@@ -259,13 +261,31 @@ class MyPageNotices
     const WELCOME_YEARS = 10;
 
     // Welcome Back の曲のうち、WELCOME_YEARS 年以上振りのものを [曲 => ['title', 'years']] に足す（フェスで2人以上で歌った曲は1曲に）
-    private static function addWelcome(array &$welcome, array $rows): void
+    private static function addWelcome(array &$welcome, array $rows, array $slTitles = []): void
     {
         foreach ($rows as $song) {
             if (($song['years'] ?? 0) >= static::WELCOME_YEARS) {
-                $welcome[$song['song_id'] ?? $song['title']] ??= ['title' => $song['title'], 'years' => (float) $song['years']];
+                $welcome[$song['song_id'] ?? $song['title']] ??= ['title' => static::setlistTitle($song, $slTitles), 'years' => (float) $song['years']];
             }
         }
+    }
+
+    // Yuki's Setlists の1公演の曲：Database の曲の ID => セットリストの曲名（Yuki's Setlists の曲がつながっている Database の曲）
+    private static function setlistSongTitles(SlSetlist $setlist): array
+    {
+        $items = array_merge((array) ($setlist->setlist ?? []), (array) ($setlist->encore ?? []));
+        foreach (array_merge((array) ($setlist->fes_setlist ?? []), (array) ($setlist->fes_encore ?? [])) as $item) {
+            $items = array_merge($items, ($item['type'] ?? 'song') === 'block' ? (array) ($item['songs'] ?? []) : [$item]);
+        }
+        $ids = array_values(array_unique(array_map('intval', array_filter(array_column($items, 'song'), 'is_numeric'))));
+
+        return $ids ? \App\Models\SlSong::whereIn('id', $ids)->whereNotNull('db_song_id')->pluck('title', 'db_song_id')->all() : [];
+    }
+
+    // お知らせに出す曲名：その公演の別表記があればそれ、なければセットリストの曲名、どちらも無ければ Database の曲名
+    private static function setlistTitle(array $song, array $slTitles): string
+    {
+        return !empty($song['version']) ? $song['title'] : ($slTitles[$song['song_id'] ?? 0] ?? $song['title']);
     }
 
     // あいた年数の長い順

@@ -106,8 +106,9 @@ class MyPageNoticesTest extends TestCase
         $this->assertNotNull($setlist, 'First Listens のある公演が無い');
         // セトリを登録した（直した）ことにする（キャッシュのキーが前の実行と重ならないよう、時刻をずらす）
         SlSetlist::whereKey($setlist->id)->update(['created_at' => now()->subSeconds(random_int(1, 50)), 'updated_at' => now()->subSeconds(random_int(1, 50))]);
-        // ブラウザで前に開いていると見た印があるので、消してから
-        MyPageNoticeRead::where('external_user_id', $yuki->id)->where('key', 'live:sl:' . $setlist->id)->delete();
+        // ブラウザで前に開いていると印（× の印・読んだ read:・ベルを開いた seen:）があるので、消してから（テストの中だけ。終わると戻る）
+        $key = 'live:sl:' . $setlist->id;
+        MyPageNoticeRead::where('external_user_id', $yuki->id)->whereIn('key', [$key, 'read:' . $key, 'seen:' . $key])->delete();
 
         $row = collect(MyPageNotices::liveEvents($yuki->fresh()))->firstWhere('key', 'live:sl:' . $setlist->id);
         $this->assertNotNull($row, 'Yuki の公演のお知らせが出ない');
