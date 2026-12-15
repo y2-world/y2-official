@@ -59,34 +59,36 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 済みスタンプは、スクロールして画面に入ってきた瞬間にパコンと押す
     // 上下どちらへスクロールしても押す：画面からすっかり出たスタンプは押す前に戻し、また入ってきたらもう一度押す
+    // 見張るのはマス（枠）。スタンプ自体を見張ると、重ねるスタンプ（FES など）は押す前の大きさでずらして置かれ、
+    // 枠からはみ出した分が見えない扱いになって 0.4 に届かず、押されないことがあった
     const stampObserver = new IntersectionObserver(function (entries) {
         entries.forEach(function (entry) {
-            const mark = entry.target;
+            const marks = entry.target.querySelectorAll('.stamp-mark');
             if (entry.isIntersecting && entry.intersectionRatio >= 0.4) {
-                mark.classList.add('is-stamp-in');
+                marks.forEach(function (mark) { mark.classList.add('is-stamp-in'); });
             } else if (!entry.isIntersecting) {
-                mark.classList.remove('is-stamp-in', 'is-restamp');
+                marks.forEach(function (mark) { mark.classList.remove('is-stamp-in', 'is-restamp'); });
             }
         });
     }, { threshold: [0, 0.4] });
 
-    document.querySelectorAll('.stamp-slot.is-stamped .stamp-mark').forEach(function (mark) {
-        stampObserver.observe(mark);
+    document.querySelectorAll('.stamp-slot.is-stamped .stamp-slot-frame').forEach(function (frame) {
+        stampObserver.observe(frame);
     });
 
     // 絞り込みなどで出し直したときは、押す前に戻して、画面に入ったらもう一度押す
     const stampBook = document.querySelector('.stamp-book');
     if (stampBook) {
         stampBook.addEventListener('stampbook:replay', function () {
-            document.querySelectorAll('.stamp-slot.is-stamped .stamp-mark').forEach(function (mark) {
-                stampObserver.unobserve(mark);
-                mark.classList.remove('is-stamp-in');
+            document.querySelectorAll('.stamp-slot.is-stamped .stamp-slot-frame').forEach(function (frame) {
+                stampObserver.unobserve(frame);
+                frame.querySelectorAll('.stamp-mark').forEach(function (mark) { mark.classList.remove('is-stamp-in'); });
             });
             // 押す前の形に戻ったのを描いてから見張る（すぐ見張ると、戻らずに終わることがある）
             requestAnimationFrame(function () {
                 requestAnimationFrame(function () {
-                    document.querySelectorAll('.stamp-slot.is-stamped .stamp-mark').forEach(function (mark) {
-                        stampObserver.observe(mark);
+                    document.querySelectorAll('.stamp-slot.is-stamped .stamp-slot-frame').forEach(function (frame) {
+                        stampObserver.observe(frame);
                     });
                 });
             });
