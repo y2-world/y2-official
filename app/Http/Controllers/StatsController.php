@@ -108,7 +108,7 @@ class StatsController extends Controller
         $playedDbSongIdsByArtist = $this->playedDbSongIdsByArtist();
         $stampBookSongStats = collect($artistIdsWithDbSongs->keys())
             ->map(function ($artistId) use ($dbSongTotalsByArtist, $playedDbSongIdsByArtist) {
-                $artist = Artist::find($artistId);
+                $artist = $this->artistById($artistId);
                 if (!$artist) {
                     return null;
                 }
@@ -331,10 +331,12 @@ class StatsController extends Controller
         $topSongIds = array_slice(array_keys($songPlayCounts), 0, 25, true);
 
         $topSongs = [];
+        $topSlSongs = SlSong::whereIn('id', $topSongIds)->get()->keyBy('id');
         foreach ($topSongIds as $songId) {
-            $setlistSong = SlSong::find($songId);
+            $setlistSong = $topSlSongs->get($songId);
             if ($setlistSong) {
-                $artist = Artist::find($setlistSong->artist_id);
+                $artist = $this->artistById($setlistSong->artist_id);
+                $setlistSong->setRelation('artist', $artist);
                 $topSongs[] = [
                     'song_id' => $songId,
                     'title' => $setlistSong->title,
@@ -349,7 +351,25 @@ class StatsController extends Controller
         return $topSongs;
     }
 
+    // アーティストをまとめて1回で読んでおく（1件ずつ find するとページあたり数百回の問い合わせになるため）
+    private ?\Illuminate\Support\Collection $artistsById = null;
+
+    private function artistById($artistId): ?Artist
+    {
+        $this->artistsById ??= Artist::all()->keyBy('id');
+
+        return $this->artistsById->get((int) $artistId);
+    }
+
+    // 同じページの中で何度も呼ばれるので、1回だけ作る
+    private $personalArtistStatsCache = null;
+
     private function getPersonalArtistStats()
+    {
+        return $this->personalArtistStatsCache ??= $this->buildPersonalArtistStats();
+    }
+
+    private function buildPersonalArtistStats()
     {
         // アーティスト別の参加公演数（単独ライブ + フェス出演）
         $today = now()->toDateString();
@@ -397,7 +417,7 @@ class StatsController extends Controller
 
         $artistStats = [];
         foreach ($artistShowCounts as $artistId => $count) {
-            $artist = Artist::find($artistId);
+            $artist = $this->artistById($artistId);
             // 公開しているアーティストだけ（ランキング・タブの切り替えの両方）
             // マイページで作られた同じ名前のアーティストと結び付いていれば、非公開でも出す（そのデータで stats・スタンプ帳を見せる）
             if ($artist && ((int) $artist->visible === 1 || \App\Support\ArtistLink::userArtistFor($artist))) {
@@ -1146,8 +1166,9 @@ class StatsController extends Controller
 
         // 全楽曲リスト（聴いた回数順）- 通常
         $allSongs = [];
+        $allSlSongs = SlSong::whereIn('id', array_keys($songPlayCounts + $songPlayCountsUnique))->get()->keyBy('id');
         foreach ($songPlayCounts as $songId => $count) {
-            $setlistSong = SlSong::find($songId);
+            $setlistSong = $allSlSongs->get($songId);
             if ($setlistSong) {
                 $allSongs[] = [
                     'song_id' => $songId,
@@ -1160,7 +1181,7 @@ class StatsController extends Controller
         // 全楽曲リスト（同名ツアー1回カウント）
         $allSongsUnique = [];
         foreach ($songPlayCountsUnique as $songId => $count) {
-            $setlistSong = SlSong::find($songId);
+            $setlistSong = $allSlSongs->get($songId);
             if ($setlistSong) {
                 $allSongsUnique[] = [
                     'song_id' => $songId,
@@ -1489,13 +1510,14 @@ class StatsController extends Controller
     // スタンプ帳のタブの「アーティスト」：参加したアーティストのうち、スタンプ帳があるアーティスト（初めてライブに行った順）に切り替える
     private function stampTabArtists($artistId): array
     {
+        $artistIdsWithSongs = DbSong::select('artist_id')->distinct()->pluck('artist_id')->flip();
         $stampTabArtists = collect($this->getPersonalArtistStats())
             ->sortBy('first_date')
-            ->filter(function ($a) {
-                if (DbSong::where('artist_id', (int) $a['id'])->exists()) {
+            ->filter(function ($a) use ($artistIdsWithSongs) {
+                if (isset($artistIdsWithSongs[(int) $a['id']])) {
                     return true;
                 }
-                $artist = Artist::find($a['id']);
+                $artist = $this->artistById($a['id']);
                 $linked = $artist ? \App\Support\ArtistLink::userArtistFor($artist) : null;
 
                 return $linked && $linked->songs()->exists();
@@ -1533,7 +1555,7 @@ class StatsController extends Controller
         }
         $stats = [];
         foreach ($this->getPersonalArtistStats() as $artistStat) {
-            $artist = Artist::find($artistStat['id']);
+            $artist = $this->artistById($artistStat['id']);
             if (!$artist || isset($artistIdsWithDbSongs[$artist->id]) || !($userArtist = \App\Support\ArtistLink::userArtistFor($artist))) {
                 continue;
             }

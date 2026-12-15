@@ -6980,11 +6980,11 @@ tr.table-empty-row > td {
 .topic-group-song { line-height: 1.5; }
 .topic-group-song + .topic-group-song { margin-top: 8px; }
 /* 順位のあるトピックスの表（PC。Welcome Back・Long-Awaited Returns I Heard・Long Time No Play・Yet to Hear）は、列の幅をそろえる：
-   曲名の列は 17em（隣のツアー名の長さで細くなったり広くなったりしないように）、右端の列（年数・回数）は 10em。
+   曲名の列は 17em 以上（隣のツアー名の長さで細くなりすぎないように）、右端の列（年数・回数）はバッジの幅だけ（2026-12-15 ユーザー：10em は長すぎる）。
    順位の列（th.rank-col）の無い表（Recent First Listens）はそろえず、中身に合わせた幅のまま。
    全体の stats の同じ表にも効くが、そちらはまだ見ていない */
 .stats-table.topic-pc:has(th.rank-col) td.song-title { width: 17em; min-width: 17em; }
-.stats-table.topic-pc:has(th.rank-col) th.count-col, .stats-table.topic-pc:has(th.rank-col) td.count-col { width: 10em; }
+.stats-table.topic-pc:has(th.rank-col) th.count-col, .stats-table.topic-pc:has(th.rank-col) td.count-col { width: 1%; }
 @media (max-width: 768px) {
     .stats-table-stacked .topic-group-song + .topic-group-song {
         margin-top: 3px;
@@ -6993,3 +6993,50 @@ tr.table-empty-row > td {
 
 /* My Map・My Stamps（My Statistics の ?only=map / ?only=stamps）：全体の数字のカードは出さない（スマホの .stats-cards の display: flex !important より強く） */
 .stats-cards.is-only-tab-hidden { display: none !important; }
+
+/* PC：Most Listened Songs の表（Song Title の列がある表）は、回数の列をバッジの幅だけにする。
+   残りを Song Title の列に回す（列の幅が均等に割られ、曲名の列が回数の列と同じくらいになっていた） */
+@media (min-width: 769px) {
+    .stats-table:has(th.title-col) thead th.title-col {
+        width: 55%;
+    }
+    .stats-table:has(th.title-col) .count-col {
+        width: 1%;
+    }
+}
+/* PC：stats の表の曲名・アーティスト名は折り返さない（ツアー名などは折り返してよい。そちらの列が細くなる）。
+   1つのセルに曲名を並べる表（First Listens の年表）は、曲と曲の間では折り返し、1曲の中では折り返さない */
+@media (min-width: 769px) {
+    .stats-table td.song-title,
+    .stats-table td.artist-name,
+    .stats-table td.topic-artist {
+        white-space: nowrap;
+    }
+    .stats-table td.song-title:has(.first-listen) {
+        white-space: normal;
+    }
+    .stats-table td.song-title .first-listen {
+        white-space: nowrap;
+    }
+    /* スマホ用の折り返し位置（<wbr>）は PC では使わない（「Official髭男dism」が折り返していた） */
+    .stats-table td.song-title wbr,
+    .stats-table td.artist-name wbr,
+    .stats-table td.topic-artist wbr {
+        display: none;
+    }
+}
+/* 回数・年数・日付のバッジは、スマホでも折り返さない（「21.6年」の「年」だけが2行目に落ちないように） */
+.stats-table .count-badge wbr {
+    display: none;
+}
+/* PC：聴いた曲のトピックスの表（Recent First Listens・Welcome Back など）は、ツアー名の列を細くし（折り返してよい）、
+   アーティストの列は曲名の列の残りを使う（曲名が短い表ほどアーティストが広くなる）。
+   順位の無い表（Recent First Listens）は日付の列もバッジの幅だけにする */
+@media (min-width: 769px) {
+    .stats-table.topic-pc th.topic-tour-col {
+        width: 35%;
+    }
+    .stats-table.topic-pc:not(:has(th.rank-col)) .count-col {
+        width: 1%;
+    }
+}

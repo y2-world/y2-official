@@ -62,13 +62,13 @@
     </div>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Title</th><th class="count-col">Date</th></tr></thead>
+            <thead><tr><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th class="topic-tour-col">Title</th><th class="count-col">Date</th></tr></thead>
             @foreach (['exclude' => $topicRecentFirst, 'all' => $topicRecentFirstAll] as $kind => $rows)
             <tbody data-recent-kind="{{ $kind }}" @if ($kind !== $recentDefault) style="display: none;" data-kind-hidden="1" @endif>
                 @foreach ($rows as $index => $row)
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
                     <td class="song-title">{!! $topicSongLinkMarked($row) !!}</td>
-                    @if ($topicShowArtist)<td>{!! $topicArtistCell($row) !!}</td>@endif
+                    @if ($topicShowArtist)<td class="topic-artist">{!! $topicArtistCell($row) !!}</td>@endif
                     <td style="font-size: 0.85em;">@if (!empty($row['show_url']))<a href="{{ $row['show_url'] }}" class="stats-link">{{ $row['show'] }}</a>@else{{ $row['show'] }}@endif</td>
                     <td class="count-col"><span class="count-badge">{{ date('Y.m.d', strtotime($row['date'])) }}</span></td>
                 </tr>
@@ -116,13 +116,13 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
     <span class="section-title-desc">自分が聴いた中で、前に聴いてから久しぶりに聴いた曲</span></h2>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th class="topic-tour-col">Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($topicWelcomeBack as $index => $row)
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
                     <td class="rank-col">{!! $topicRank($topicWelcomeBack, $index, 'years') !!}</td>
                     <td class="song-title">{!! $topicSongLink($row) !!}</td>
-                    @if ($topicShowArtist)<td>{!! $topicArtistCell($row) !!}</td>@endif
+                    @if ($topicShowArtist)<td class="topic-artist">{!! $topicArtistCell($row) !!}</td>@endif
                     <td style="font-size: 0.85em;">{!! $topicShowLink($row['from']['date'], $row['from']['title'], $row['from']['url'] ?? null) !!}<br>→ {!! $topicShowLink($row['to']['date'], $row['to']['title'], $row['to']['url'] ?? null) !!}</td>
                     <td class="count-col"><span class="count-badge">{{ number_format($row['years'], 1) }}年</span></td>
                 </tr>
@@ -147,13 +147,13 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
     <span class="section-title-desc">参加したライブで聴いた曲が、前のツアーから何年ぶりの演奏だったか</span></h2>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th class="topic-tour-col">Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($topicHeardRevivals as $index => $row)
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
                     <td class="rank-col">{!! $topicRank($topicHeardRevivals, $index, 'years') !!}</td>
                     <td class="song-title">{!! $topicSongLink($row) !!}</td>
-                    @if ($topicShowArtist)<td>@if (isset($topicArtistUrl, $row['artist_id']))<a href="{{ $topicArtistUrl($row['artist_id']) }}" class="stats-link">{{ $row['artist'] }}</a>@else{{ $row['artist'] ?? '' }}@endif</td>@endif
+                    @if ($topicShowArtist)<td class="topic-artist">@if (isset($topicArtistUrl, $row['artist_id']))<a href="{{ $topicArtistUrl($row['artist_id']) }}" class="stats-link">{{ $row['artist'] }}</a>@else{{ $row['artist'] ?? '' }}@endif</td>@endif
                     <td style="font-size: 0.85em;">{{ substr($row['previous']['date'], 0, 4) }} / <a href="{{ $topicTourUrl($row['previous']['id']) }}" class="stats-link">{{ $row['previous']['title'] }}</a><br>
                         → {!! $topicShowLink($row['date'], $row['show'], $row['show_url'] ?? null) !!}</td>
                     <td class="count-col"><span class="count-badge">{{ number_format($row['years'], 1) }}年</span></td>
@@ -180,13 +180,13 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
     <span class="section-title-desc">自分が聴いた曲で、最後に聴いてからいちばん長い間聴いていない曲</span></h2>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th>Title</th><th class="count-col">Years</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th>@if ($topicShowArtist)<th>Artist</th>@endif<th class="topic-tour-col">Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
                 @foreach ($topicPersonalDormant as $index => $row)
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
                     <td class="rank-col">{!! $topicRank($topicPersonalDormant, $index, 'years') !!}</td>
                     <td class="song-title">{!! $topicSongLink($row) !!}</td>
-                    @if ($topicShowArtist)<td>{!! $topicArtistCell($row) !!}</td>@endif
+                    @if ($topicShowArtist)<td class="topic-artist">{!! $topicArtistCell($row) !!}</td>@endif
                     <td style="font-size: 0.85em;">{!! $topicShowLink($row['last']['date'], $row['last']['title'], $row['last']['url'] ?? null) !!}</td>
                     <td class="count-col"><span class="count-badge">{{ number_format($row['years'], 1) }}年</span></td>
                 </tr>
