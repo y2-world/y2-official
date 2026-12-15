@@ -986,6 +986,7 @@ class StatsController extends Controller
         // フェスでは、組になっているアーティスト（ソロプロジェクトとそのバンド。桜井和寿と Mr.Children など）のステージで演奏したそのアーティストの曲も、聴いた曲にする
         $pairArtistIds = collect(Artist::songArtistIds((int) $artist->id))->reject(fn ($id) => $id === (int) $artist->id)->map(fn ($id) => (string) $id)->flip();
         $ownSlSongIds = SlSong::sungBy($artist->id)->pluck('id')->flip();
+        $slTitleById = SlSong::pluck('title', 'id');
         $heard = [];
         foreach ($setlists as $setlist) {
             $items = [];
@@ -1000,14 +1001,18 @@ class StatsController extends Controller
                             && is_numeric($songData['song'] ?? null) && isset($ownSlSongIds[(int) $songData['song']])));
             }
             $songIds = [];
+            $slTitles = [];
             foreach ($items as $songData) {
                 if (is_numeric($songData['song'] ?? null) && isset($slToDbSong[(int) $songData['song']])) {
                     $songIds[] = (int) $slToDbSong[(int) $songData['song']];
+                    $slTitles[(int) $slToDbSong[(int) $songData['song']]] ??= $slTitleById[(int) $songData['song']] ?? null;
                 }
             }
             if ($songIds) {
                 $heard[] = ['date' => substr((string) $setlist->date, 0, 10), 'title' => $setlist->title, 'url' => route('setlists.show', $setlist->id), 'song_ids' => $songIds,
                     'titles' => \App\Support\ArtistTopics::versionTitles($items, fn ($id) => $slToDbSong[$id] ?? null),
+                    // First Listens で出すセットリストの曲名（Database の曲 ID => Yuki's Setlists の曲名）
+                    'sl_titles' => array_filter($slTitles),
                     // セットリストのページの「その公演の stats」で、自分の公演を見つけるため
                     'sl_setlist_id' => $setlist->id];
             }

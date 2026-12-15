@@ -304,11 +304,17 @@ class ArtistTopics
         ])->values()->all();
     }
 
+    // 聴いた曲の曲名：その公演の別表記、なければ Yuki's Setlists のセットリストの曲名（sl_titles）、なければ Database の曲名
     private function heardTitle(array $show, int $songId): array
+    {
+        return self::showSongTitle($show, $songId, $this->songs[$songId]);
+    }
+
+    private static function showSongTitle(array $show, int $songId, string $dbTitle): array
     {
         $version = $show['titles'][$songId] ?? null;
 
-        return ['title' => $version ?: $this->songs[$songId], 'version' => $version ?: null];
+        return ['title' => $version ?: ($show['sl_titles'][$songId] ?? $dbTitle), 'version' => $version ?: null];
     }
 
     // Database のライブのページの Analyze（アーティストの stats と同じ決まりで、そのライブについて）。
@@ -505,8 +511,7 @@ class ArtistTopics
             if (!isset($songTitles[$songId])) {
                 continue;
             }
-            $version = $show['titles'][$songId] ?? null;
-            $title = ['title' => $version ?: $songTitles[$songId], 'version' => $version ?: null];
+            $title = self::showSongTitle($show, $songId, $songTitles[$songId]);
             $lastHeard = null;
             foreach ($before as $other) {
                 if (in_array($songId, $other['song_ids'], true) && ($lastHeard === null || $other['date'] > $lastHeard['date'])) {
@@ -538,8 +543,7 @@ class ArtistTopics
                 continue;
             }
             $count = count(array_filter($heard, fn ($other) => $other['date'] <= $show['date'] && in_array($songId, $other['song_ids'], true)));
-            $version = $show['titles'][$songId] ?? null;
-            $mostListened[] = ['song_id' => $songId, 'title' => $version ?: $songTitles[$songId], 'version' => $version ?: null, 'count' => max(1, $count), 'position' => $position];
+            $mostListened[] = ['song_id' => $songId] + self::showSongTitle($show, $songId, $songTitles[$songId]) + ['count' => max(1, $count), 'position' => $position];
         }
         usort($mostListened, fn ($a, $b) => [$b['count'], $a['position']] <=> [$a['count'], $b['position']]);
 
@@ -553,8 +557,7 @@ class ArtistTopics
                 if (!isset($songTitles[$songId]) || array_filter($after, fn ($other) => in_array($songId, $other['song_ids'], true))) {
                     continue;
                 }
-                $version = $show['titles'][$songId] ?? null;
-                $notListenedSince[] = ['song_id' => $songId, 'title' => $version ?: $songTitles[$songId], 'version' => $version ?: null, 'years' => $sinceYears];
+                $notListenedSince[] = ['song_id' => $songId] + self::showSongTitle($show, $songId, $songTitles[$songId]) + ['years' => $sinceYears];
             }
         }
 
