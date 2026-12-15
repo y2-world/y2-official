@@ -236,7 +236,20 @@ document.addEventListener('DOMContentLoaded', function () {
             const titled = !!key && !!option;
             book.classList.toggle('is-filter-titled', titled);
             filterTitle.hidden = !titled;
-            filterTitle.textContent = titled ? option.textContent.trim() : '';
+            filterTitle.textContent = '';
+            if (titled) {
+                // アルバムで絞り込んだときは、見出しをタップするとアルバムのページへ
+                const label = option.textContent.trim();
+                if (option.dataset.url) {
+                    const link = document.createElement('a');
+                    link.href = option.dataset.url;
+                    link.className = 'stamp-book-filter-title-link';
+                    link.textContent = label;
+                    filterTitle.appendChild(link);
+                } else {
+                    filterTitle.textContent = label;
+                }
+            }
         }
         if (tint) {
             book.style.setProperty('--stamp-book-tint', tint);

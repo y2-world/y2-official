@@ -8,7 +8,7 @@
         @if (!empty($stampFilters) && count($stampFilters['albums']))
             <optgroup label="Albums">
                 @foreach ($stampFilters['albums'] as $album)
-                    <option value="{{ $album['key'] }}">{{ $album['title'] }}</option>
+                    <option value="{{ $album['key'] }}" @if (!empty($album['url'])) data-url="{{ $album['url'] }}" @endif>{{ $album['title'] }}</option>
                 @endforeach
             </optgroup>
         @endif

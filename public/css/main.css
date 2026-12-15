@@ -4429,6 +4429,16 @@ h5.setlist-subtitle-heading {
 .stamp-book-filter-title[hidden] {
     display: none;
 }
+/* アルバムで絞り込んだときの見出しは、アルバムのページへのリンク（見た目は見出しのまま。下線は出さず、乗せたら色を変える。マスの曲名と同じ色） */
+.stamp-book-filter-title-link {
+    color: inherit;
+    text-decoration: none;
+}
+.stamp-book-filter-title-link:hover,
+.stamp-book-filter-title-link:focus-visible {
+    color: #667eea;
+    text-decoration: none;
+}
 
 /* 長押しで枠の色を選ぶので、長押しの文字選択・メニューを出さない */
 .stamp-book.is-owner .stamp-slot-frame {

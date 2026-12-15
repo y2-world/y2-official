@@ -124,6 +124,6 @@
 @endsection
 
 @section('page-script')
-<script src="{{ asset('/js/stamp-book.js?v=20261209b') }}"></script>
+<script src="{{ asset('/js/stamp-book.js?v=20261215a') }}"></script>
 @include('stats._stamp_book_script')
 @endsection

@@ -192,6 +192,8 @@ trait ComputesDbSongStamps
             ->map(fn ($album) => [
                 'key' => 'album-' . $album->id,
                 'title' => $album->title,
+                // 絞り込んだときの台紙の見出しから、アルバムのページへ
+                'url' => $userArtist ? route('mypage.user_albums.show', $album->id) : route('albums.show', $album->id),
                 // 曲ID => 曲順（同じ曲が複数回入る場合は最初の位置）
                 'song_ids' => $songTracks($album->tracklist)
                     ->map(fn ($track) => (int) $track['id'])
