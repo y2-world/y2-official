@@ -253,12 +253,18 @@
 
     // × ：そのお知らせを消して、見た印を付ける（一覧を取り直しても効くよう、箱にまとめて付ける）
     var dismissUrl = @json(route('mypage.notices.dismiss'));
-    // お知らせを押してそのページを開いたら、そのお知らせを「読んだ」にする（一覧に薄く残る。ページを移っても送れるよう keepalive）
+    // お知らせを押してそのページを開いたら、そのお知らせを「読んだ」にする（一覧に残る。ページを移っても送れるよう keepalive）。
+    // 背景の色は押した瞬間には消さず、ページを離れるときに消す（次のページが出るまで色が残るように。戻るで戻ったときは消えている）
     var readUrl = @json(route('mypage.notices.read'));
+    var opened = [];
+    window.addEventListener('pagehide', function () {
+        opened.forEach(function (entry) { entry.classList.add('is-read'); });
+        opened = [];
+    });
     entries.addEventListener('click', function (e) {
         var link = e.target.closest('a.hub-notice-main');
         if (!link) return;
-        link.closest('.hub-notice-entry').classList.add('is-read');
+        opened.push(link.closest('.hub-notice-entry'));
         fetch(readUrl, {
             method: 'POST',
             keepalive: true,
