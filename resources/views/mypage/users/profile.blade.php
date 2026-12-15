@@ -24,7 +24,7 @@
                         <div class="profile-page-links">
                             <a href="{{ $statsUrl }}" class="profile-page-button"><i class="fa-solid fa-chart-simple"></i> Stats</a>
                             @if ($isOwner)
-                                <a href="{{ route('mypage.settings') }}" class="profile-page-button is-sub"><i class="fa-solid fa-pen"></i> プロフィールを編集</a>
+                                <a href="{{ route('mypage.settings.section', 'profile') }}" class="profile-page-button is-sub"><i class="fa-solid fa-pen"></i> プロフィールを編集</a>
                             @endif
                         </div>
                     </div>

@@ -219,7 +219,10 @@ Route::prefix('mypage')->name('mypage.')->group(function () {
         // ManageController・ManageDiscController と mypage/manage の画面は残してある
 
         Route::get('settings', [ExternalAuthController::class, 'showSettings'])->name('settings');
+        // 設定は項目ごとのページ（設定のページは項目の一覧）
+        Route::get('settings/{section}', [ExternalAuthController::class, 'showSettings'])->whereIn('section', ['profile', 'notifications', 'password'])->name('settings.section');
         Route::put('settings/profile', [ExternalAuthController::class, 'updateProfile'])->name('settings.profile');
         Route::put('settings/password', [ExternalAuthController::class, 'updatePassword'])->name('settings.password');
+        Route::put('settings/notifications', [ExternalAuthController::class, 'updateNotifications'])->name('settings.notifications');
     });
 });

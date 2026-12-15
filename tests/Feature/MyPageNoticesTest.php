@@ -340,4 +340,19 @@ class MyPageNoticesTest extends TestCase
         $make(5, '2099-01-02');
         $this->assertSame([$other->id], $mine->sameShowOthers()->pluck('id')->all());
     }
+
+    // 通知の設定：チェックした種類だけ受け取る（外した種類が push_off に入る）。知らない種類は受け付けない
+    public function test_notification_settings(): void
+    {
+        $user = ExternalUser::find(4);
+        $this->actingAs($user, 'external')->get('/mypage/settings')->assertOk()->assertSee('/mypage/settings/notifications')->assertDontSee('このブラウザで受け取る');
+        $this->actingAs($user, 'external')->get('/mypage/settings/notifications')->assertOk()->assertSee('このブラウザで受け取る')->assertDontSee('現在のパスワード');
+        $this->actingAs($user, 'external')->get('/mypage/settings/profile')->assertOk()->assertSee('自己紹介');
+        $this->actingAs($user, 'external')->get('/mypage/settings/password')->assertOk()->assertSee('現在のパスワード');
+        $this->actingAs($user, 'external')->put('/mypage/settings/notifications', ['on' => ['comment', 'today']])->assertRedirect('/mypage/settings/notifications');
+        $this->assertSame(array_values(array_diff(array_keys(ExternalUser::PUSH_TYPES), ['comment', 'today'])), $user->fresh()->push_off);
+        $this->actingAs($user, 'external')->put('/mypage/settings/notifications', [])->assertRedirect('/mypage/settings/notifications');
+        $this->assertCount(count(ExternalUser::PUSH_TYPES), $user->fresh()->push_off);
+        $this->actingAs($user, 'external')->put('/mypage/settings/notifications', ['on' => ['x']])->assertSessionHasErrors('on.0');
+    }
 }

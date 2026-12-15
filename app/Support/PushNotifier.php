@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\ExternalUser;
 use App\Models\PushSubscription;
 use Illuminate\Support\Facades\Log;
 use Minishlink\WebPush\Subscription;
@@ -11,9 +12,14 @@ use Minishlink\WebPush\WebPush;
 // 送れなかった送り先のうち、もう使えないもの（404・410）は消す。鍵が無ければ何もしない
 class PushNotifier
 {
-    // $userIds：送る人。$title・$body：通知の文、$url：押したときに開くページ、$image：通知に出す写真（無ければ null）
-    public static function send(array $userIds, string $title, string $body, string $url, ?string $image = null): int
+    // $userIds：送る人。$title・$body：通知の文、$url：押したときに開くページ、$image：通知に出す写真（無ければ null）、
+    // $type：通知の種類（ExternalUser::PUSH_TYPES。設定でその種類を OFF にした人には送らない）
+    public static function send(array $userIds, string $title, string $body, string $url, ?string $image = null, ?string $type = null): int
     {
+        if ($type && $userIds) {
+            $userIds = ExternalUser::whereIn('id', array_unique($userIds))->get(['id', 'push_off'])
+                ->reject(fn ($user) => in_array($type, $user->push_off ?? [], true))->pluck('id')->all();
+        }
         $config = config('services.webpush');
         if (!$userIds || empty($config['public_key']) || empty($config['private_key'])) {
             return 0;

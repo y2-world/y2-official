@@ -2,16 +2,35 @@
 @section('title', 'Yuki Official - My Page 設定')
 
 @section('content')
-    @php $settingsUser = auth('external')->user(); @endphp
+    @php
+        $settingsUser = auth('external')->user();
+        // 項目：キー => [名前, アイコン]
+        $settingsSections = ['profile' => ['プロフィール', 'fa-user'], 'notifications' => ['通知', 'fa-bell'], 'password' => ['パスワード変更', 'fa-lock']];
+        $section = $section ?? null;
+    @endphp
     <div class="database-hero database-hero--detail">
         <div class="container">
-            <h1 class="database-title" style="text-align: center;">My Page</h1>
-            <p class="database-subtitle" style="text-align: center; margin-top: 8px; margin-bottom: 0;">アカウント設定</p>
+            <h1 class="database-title" style="text-align: center;">Settings</h1>
+            <p class="database-subtitle" style="text-align: center; margin-top: 8px; margin-bottom: 0;">{{ $section ? $settingsSections[$section][0] : 'アカウント設定' }}</p>
         </div>
     </div>
 
     <div class="container database-content">
         <div class="settings-page">
+            @if (!$section)
+            {{-- 項目の一覧（押すとその項目のページ） --}}
+            <nav class="settings-card settings-menu">
+                @foreach ($settingsSections as $key => [$label, $icon])
+                    <a href="{{ route('mypage.settings.section', $key) }}" class="settings-menu-item">
+                        <i class="fa-solid {{ $icon }} settings-menu-icon"></i>
+                        <span>{{ $label }}</span>
+                        <i class="fa-solid fa-chevron-right settings-menu-arrow"></i>
+                    </a>
+                @endforeach
+            </nav>
+            @endif
+
+            @if ($section === 'profile')
             {{-- プロフィール --}}
             <section class="settings-card">
                 <h2 class="settings-card-title"><i class="fa-solid fa-user"></i> プロフィール</h2>
@@ -54,7 +73,36 @@
                     <button type="submit" class="settings-submit">保存する</button>
                 </form>
             </section>
+            @endif
 
+            @if ($section === 'notifications')
+            {{-- 通知：このブラウザで受け取るか（My Page のベルの横のボタンと同じ）と、種類ごとの ON / OFF --}}
+            <section class="settings-card">
+                <h2 class="settings-card-title"><i class="fa-solid fa-bell"></i> 通知</h2>
+
+                <div class="settings-push-row">
+                    <span class="settings-push-label">このブラウザで受け取る</span>
+                    <button type="button" class="settings-switch" id="settingsPush" role="switch" aria-checked="false" disabled><span></span></button>
+                </div>
+                <div class="settings-push-note" id="settingsPushNote" hidden></div>
+
+                <form method="POST" action="{{ route('mypage.settings.notifications') }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="settings-types">
+                        @foreach (\App\Models\ExternalUser::PUSH_TYPES as $type => $label)
+                            <label class="settings-type">
+                                <span>{{ $label }}</span>
+                                <input type="checkbox" name="on[]" value="{{ $type }}" class="settings-switch-input" @checked(!in_array($type, $settingsUser->push_off ?? [], true))>
+                            </label>
+                        @endforeach
+                    </div>
+                    <button type="submit" class="settings-submit">保存する</button>
+                </form>
+            </section>
+            @endif
+
+            @if ($section === 'password')
             {{-- パスワード変更 --}}
             <section class="settings-card">
                 <h2 class="settings-card-title"><i class="fa-solid fa-lock"></i> パスワード変更</h2>
@@ -83,11 +131,18 @@
                     <button type="submit" class="settings-submit">パスワードを変更</button>
                 </form>
             </section>
+            @endif
 
             <div style="text-align: center; margin-top: 8px;">
-                <a href="{{ route('mypage.index') }}" class="back-link" style="color: #888; font-size: 0.9rem;">
-                    <i class="fa-solid fa-arrow-left"></i> Back to My Page
-                </a>
+                @if ($section)
+                    <a href="{{ route('mypage.settings') }}" class="back-link" style="color: #888; font-size: 0.9rem;">
+                        <i class="fa-solid fa-arrow-left"></i> Back
+                    </a>
+                @else
+                    <a href="{{ route('mypage.index') }}" class="back-link" style="color: #888; font-size: 0.9rem;">
+                        <i class="fa-solid fa-arrow-left"></i> Back
+                    </a>
+                @endif
             </div>
         </div>
     </div>
@@ -122,16 +177,105 @@
         .settings-submit { width: 100%; border: none; border-radius: 999px; padding: 12px; margin-top: 4px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; font-weight: 500; box-shadow: 0 6px 16px rgba(102, 126, 234, 0.3); transition: transform 0.2s ease, box-shadow 0.2s ease; }
         .settings-submit:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(102, 126, 234, 0.35); }
 
+        /* 項目の一覧 */
+        .settings-menu { padding: 6px 0; }
+        .settings-menu-item { display: flex; align-items: center; gap: 14px; padding: 16px 24px; color: #333; text-decoration: none; font-size: 0.95rem; }
+        .settings-menu-item + .settings-menu-item { border-top: 1px solid #f0f1f8; }
+        .settings-menu-item:hover { background: #f8f9fe; color: #333; }
+        .settings-menu-icon { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; flex: none; }
+        .settings-menu-arrow { margin-left: auto; color: #bbb; font-size: 0.8rem; }
+
+        /* 通知：スイッチ（ボタン・チェックボックスとも同じ見た目） */
+        .settings-push-row, .settings-type { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .settings-push-row { padding-bottom: 16px; margin-bottom: 8px; border-bottom: 1px solid #eef0fa; }
+        .settings-push-label { font-size: 0.95rem; color: #333; }
+        .settings-push-note { font-size: 0.75rem; color: #999; margin: -2px 0 10px; }
+        .settings-types { margin-bottom: 16px; }
+        .settings-type { padding: 10px 0; margin: 0; font-size: 0.9rem; color: #444; cursor: pointer; }
+        .settings-type + .settings-type { border-top: 1px solid #f3f4fb; }
+        .settings-switch, .settings-switch-input { flex: none; position: relative; width: 46px; height: 28px; border-radius: 999px; border: none; background: #dcdfee; transition: background 0.2s ease; cursor: pointer; padding: 0; margin: 0; }
+        .settings-switch-input { appearance: none; -webkit-appearance: none; }
+        .settings-switch span, .settings-switch-input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: white; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); transition: transform 0.2s ease; }
+        .settings-switch[aria-checked="true"], .settings-switch-input:checked { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .settings-switch[aria-checked="true"] span, .settings-switch-input:checked::after { transform: translateX(18px); }
+        .settings-switch:disabled { opacity: 0.5; cursor: default; }
+
         @media (max-width: 768px) {
             .settings-card { padding: 22px 18px; border-radius: 16px; }
         }
     </style>
 
     <script>
+    // このブラウザで通知を受け取る ON / OFF（My Page のベルの横のボタンと同じ動き）
+    (function () {
+        var button = document.getElementById('settingsPush');
+        if (!button) return;
+        var note = document.getElementById('settingsPushNote');
+        var publicKey = @json(config('services.webpush.public_key'));
+        var token = document.querySelector('meta[name="csrf-token"]').content;
+        var isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+        var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        if (!publicKey || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+            note.textContent = isIos && !standalone ? 'iPhone では、ホーム画面に追加したアイコンから開くと受け取れます。' : 'このブラウザは通知に対応していません。';
+            note.hidden = false;
+            return;
+        }
+        function keyBytes(base64) {
+            var padded = (base64 + '='.repeat((4 - base64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+            var raw = atob(padded), out = new Uint8Array(raw.length);
+            for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+            return out;
+        }
+        function post(url, body) {
+            return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token }, body: JSON.stringify(body) })
+                .then(function (res) { if (!res.ok) throw new Error(res.status); });
+        }
+        function show(on) {
+            button.setAttribute('aria-checked', on ? 'true' : 'false');
+            button.disabled = false;
+        }
+        navigator.serviceWorker.register('/sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+            reg.pushManager.getSubscription().then(function (sub) { show(!!sub && Notification.permission === 'granted'); });
+            button.addEventListener('click', function () {
+                button.disabled = true;
+                reg.pushManager.getSubscription().then(function (sub) {
+                    if (sub && Notification.permission === 'granted') {
+                        return post(@json(route('mypage.push.unsubscribe')), { endpoint: sub.endpoint }).then(function () { return sub.unsubscribe(); }).then(function () { show(false); });
+                    }
+                    return Notification.requestPermission().then(function (permission) {
+                        if (permission !== 'granted') {
+                            alert('通知が許可されていません。ブラウザの設定で、このサイトの通知を許可してください。');
+                            show(false);
+                            return;
+                        }
+                        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) })
+                            .then(function (newSub) { return post(@json(route('mypage.push.subscribe')), newSub.toJSON()); })
+                            .then(function () { show(true); });
+                    });
+                }).catch(function () {
+                    alert('通知を切り替えられませんでした。もう一度お試しください。');
+                    reg.pushManager.getSubscription().then(function (sub) { show(!!sub && Notification.permission === 'granted'); });
+                });
+            });
+        });
+    })();
+
     (function () {
         // 選んだ画像を丸の中に出す。送る前にブラウザで縮めて圧縮し（カバー写真と同じ：長い辺 2000px・JPEG）、
         // 丸の中にも縮めたあとの画像を出す（元の大きな写真を持ったままだと、iPhone で保存後に戻ったときなどにページが落ちることがある）
+        // パスワードを見る・隠す
+        document.querySelectorAll('.settings-password-toggle').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var field = document.getElementById(btn.dataset.target);
+                var show = field.type === 'password';
+                field.type = show ? 'text' : 'password';
+                btn.querySelector('i').className = show ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+                btn.setAttribute('aria-label', show ? 'パスワードを隠す' : 'パスワードを表示');
+            });
+        });
+        // ここから下はプロフィールのページだけ
         var input = document.getElementById('avatar');
+        if (!input) return;
         var preview = document.getElementById('settingsAvatarPreview');
         var initial = document.getElementById('settingsAvatarInitial');
         var submitButton = input.form.querySelector('button[type="submit"]');
@@ -195,16 +339,6 @@
         var bio = document.getElementById('bio');
         var count = document.getElementById('settingsBioCount');
         bio.addEventListener('input', function () { count.textContent = bio.value.length; });
-        // パスワードを見る・隠す
-        document.querySelectorAll('.settings-password-toggle').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                var field = document.getElementById(btn.dataset.target);
-                var show = field.type === 'password';
-                field.type = show ? 'text' : 'password';
-                btn.querySelector('i').className = show ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
-                btn.setAttribute('aria-label', show ? 'パスワードを隠す' : 'パスワードを表示');
-            });
-        });
     })();
     </script>
 @endsection

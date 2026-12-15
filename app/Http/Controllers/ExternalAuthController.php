@@ -71,9 +71,10 @@ class ExternalAuthController extends Controller
         return redirect()->route('mypage.login');
     }
 
-    public function showSettings()
+    // 設定：$section が無ければ項目の一覧、あればその項目のページ（profile・notifications・password）
+    public function showSettings(?string $section = null)
     {
-        return view('mypage.settings');
+        return view('mypage.settings', ['section' => $section]);
     }
 
     public function updateProfile(Request $request)
@@ -100,7 +101,20 @@ class ExternalAuthController extends Controller
 
         $user->update($data);
 
-        return redirect()->route('mypage.settings')->with('success', 'プロフィールを更新しました。');
+        return redirect()->route('mypage.settings.section', 'profile')->with('success', 'プロフィールを更新しました。');
+    }
+
+    // 通知の設定：チェックした種類だけ受け取る（チェックを外した種類を push_off に入れる）
+    public function updateNotifications(Request $request)
+    {
+        $types = array_keys(\App\Models\ExternalUser::PUSH_TYPES);
+        $data = $request->validate([
+            'on' => ['nullable', 'array'],
+            'on.*' => ['string', 'in:' . implode(',', $types)],
+        ]);
+        Auth::guard('external')->user()->update(['push_off' => array_values(array_diff($types, $data['on'] ?? []))]);
+
+        return redirect()->route('mypage.settings.section', 'notifications')->with('success', '通知の設定を保存しました。');
     }
 
     public function updatePassword(Request $request)
@@ -122,6 +136,6 @@ class ExternalAuthController extends Controller
             'password' => Hash::make($request->input('password')),
         ]);
 
-        return redirect()->route('mypage.settings')->with('success', 'パスワードを更新しました。');
+        return redirect()->route('mypage.settings.section', 'password')->with('success', 'パスワードを更新しました。');
     }
 }
