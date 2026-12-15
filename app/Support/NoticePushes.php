@@ -30,7 +30,7 @@ class NoticePushes
                     // 本文：コメントだけ（全文。押すとその投稿が開くので、ライブ名は付けない）
                     (string) $comment->body,
                     // 押したら、その投稿のコメントのタブを開く
-                    route('mypage.attendances.show', ['attendance' => $attendance, 'tab' => 'comment']), type: 'comment');
+                    route('mypage.attendances.show', ['attendance' => $attendance, 'tab' => 'comment']), type: 'comment', noticeKey: 'comment:' . $comment->id);
             });
         });
 
@@ -53,8 +53,8 @@ class NoticePushes
                     $others = PushSubscription::where('external_user_id', '!=', $attendance->external_user_id)
                         ->whereNotIn('external_user_id', $sameShow)->distinct()->pluck('external_user_id')->all();
                     // 写真があれば通知にも出す
-                    PushNotifier::send($sameShow, $name . 'さんが同じ公演に参加しました', $body, $url, $attendance->cover_image_url ?: null, 'same_show');
-                    PushNotifier::send($others, $name . 'さんが投稿しました', $body, $url, $attendance->cover_image_url ?: null, 'post');
+                    PushNotifier::send($sameShow, $name . 'さんが同じ公演に参加しました', $body, $url, $attendance->cover_image_url ?: null, 'same_show', 'post:' . $attendance->id);
+                    PushNotifier::send($others, $name . 'さんが投稿しました', $body, $url, $attendance->cover_image_url ?: null, 'post', 'post:' . $attendance->id);
                 }
                 // セトリを登録した：First Listens・Complete（Yuki は Yuki's Setlists の方で送る）
                 if (($created || $setlistAdded) && !$attendance->is_planned && !$attendance->is_sl_post && !$attendance->externalUser?->is_yuki) {
@@ -120,7 +120,7 @@ class NoticePushes
         $resolved = \App\Models\VenueAlias::resolve($venue);
         $match = collect(MyPageNotices::unassignedVenues($user))->first(fn ($v) => \App\Models\VenueAlias::resolve($v['venue']) === $resolved);
         if ($match && Cache::add('push_sent:' . $user->id . ':' . MyPageNotices::venueKey($match['venue']), true, now()->addDays(MyPageNotices::LIVE_DAYS))) {
-            PushNotifier::send([$user->id], '都道府県が未設定の会場があります', $match['venue'], route('mypage.index'), type: 'venue');
+            PushNotifier::send([$user->id], '都道府県が未設定の会場があります', $match['venue'], route('mypage.index'), type: 'venue', noticeKey: MyPageNotices::venueKey($match['venue']));
         }
     }
 
@@ -130,7 +130,7 @@ class NoticePushes
             if (Cache::add('push_sent:' . $key, true, now()->addDays(MyPageNotices::LIVE_DAYS))) {
                 // 種類：キーの頭（live → First Listens）
                 $kind = explode(':', $key)[0];
-                PushNotifier::send([$userId], $title, $body, $url, type: $kind === 'live' ? 'first' : $kind);
+                PushNotifier::send([$userId], $title, $body, $url, type: $kind === 'live' ? 'first' : $kind, noticeKey: $key);
             }
         }
     }

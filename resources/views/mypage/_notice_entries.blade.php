@@ -1,5 +1,5 @@
 {{-- ベルの一覧の中身（「お知らせはありません」とお知らせ1件ずつ）。My Page を開いたときと、開いたままで取り直すとき（mypage.notices）に使う --}}
-    <p class="hub-notice-empty"{{ \App\Support\MyPageNotices::count($notices) ? ' hidden' : '' }}>お知らせはありません</p>
+    <p class="hub-notice-empty"{{ \App\Support\MyPageNotices::keys($notices) ? ' hidden' : '' }}>お知らせはありません</p>
     @php
         // 並び：コメント・投稿・ライブ・都道府県が未設定の会場
         $order = ['comments' => 0, 'posts' => 1, 'live' => 2, 'venue_prefecture' => 3];
@@ -10,7 +10,7 @@
             @case('comments')
                 @foreach ($notice['comments'] as $comment)
                     @php $t = $comment->attendance->attendedTour; @endphp
-                    <div class="hub-notice-entry" data-key="comment:{{ $comment->id }}">
+                    <div class="hub-notice-entry{{ \App\Support\MyPageNotices::isRead('comment:' . $comment->id) ? ' is-read' : '' }}" data-key="comment:{{ $comment->id }}">
                         <span class="hub-notice-icon is-comment"><i class="fa-solid fa-comment"></i></span>
                         <a class="hub-notice-main" href="{{ route('mypage.attendances.show', ['attendance' => $comment->attendance, 'tab' => 'comment']) }}">
                             <span class="hub-notice-msg"><b>{{ $comment->externalUser?->name ?: 'ゲスト' }}</b>さんがコメントしました</span>
@@ -24,7 +24,7 @@
             @case('posts')
                 @foreach ($notice['posts'] as $post)
                     @php $t = $post->attendedTour; @endphp
-                    <div class="hub-notice-entry" data-key="post:{{ $post->id }}">
+                    <div class="hub-notice-entry{{ \App\Support\MyPageNotices::isRead('post:' . $post->id) ? ' is-read' : '' }}" data-key="post:{{ $post->id }}">
                         <span class="hub-notice-icon is-post"><i class="fa-solid fa-pen"></i></span>
                         <a class="hub-notice-main" href="{{ route('mypage.attendances.show', ['attendance' => $post, 'from' => 'timeline']) }}">
                             <span class="hub-notice-msg"><b>{{ $post->externalUser?->name ?: 'ゲスト' }}</b>さんが投稿しました</span>
@@ -38,7 +38,7 @@
             @case('live')
                 @foreach ($notice['lives'] as $row)
                     @if ($row['first'])
-                        <div class="hub-notice-entry" data-key="{{ $row['key'] }}">
+                        <div class="hub-notice-entry{{ \App\Support\MyPageNotices::isRead($row['key']) ? ' is-read' : '' }}" data-key="{{ $row['key'] }}">
                             <span class="hub-notice-icon is-first"><i class="fa-solid fa-seedling"></i></span>
                             <a class="hub-notice-main" href="{{ $row['url'] }}">
                                 <span class="hub-notice-msg">初めて生で聴いた曲が <b>{{ $row['first'] }}曲</b> ありました</span>
@@ -50,7 +50,7 @@
                     @endif
                     @if (!empty($row['welcome']))
                         {{-- Welcome Back（10年以上振りに聴いた曲）も別のお知らせ --}}
-                        <div class="hub-notice-entry" data-key="{{ \App\Support\MyPageNotices::welcomeKey($row['key']) }}">
+                        <div class="hub-notice-entry{{ \App\Support\MyPageNotices::isRead(\App\Support\MyPageNotices::welcomeKey($row['key'])) ? ' is-read' : '' }}" data-key="{{ \App\Support\MyPageNotices::welcomeKey($row['key']) }}">
                             <span class="hub-notice-icon is-welcome"><i class="fa-solid fa-rotate-left"></i></span>
                             <a class="hub-notice-main" href="{{ $row['url'] }}">
                                 <span class="hub-notice-msg">{{ \App\Support\MyPageNotices::WELCOME_YEARS }}年以上振りに聴いた曲が <b>{{ count($row['welcome']) }}曲</b> ありました</span>
@@ -62,7 +62,7 @@
                     @endif
                     @if ($row['completes'])
                         {{-- Complete は First Listens とは別のお知らせ --}}
-                        <div class="hub-notice-entry" data-key="{{ \App\Support\MyPageNotices::completeKey($row['key']) }}">
+                        <div class="hub-notice-entry{{ \App\Support\MyPageNotices::isRead(\App\Support\MyPageNotices::completeKey($row['key'])) ? ' is-read' : '' }}" data-key="{{ \App\Support\MyPageNotices::completeKey($row['key']) }}">
                             <span class="hub-notice-icon is-complete"><i class="fa-solid fa-trophy"></i></span>
                             {{-- 押したらそのアーティストのスタンプ帳へ --}}
                             <a class="hub-notice-main" href="{{ $row['completeUrl'] ?? $row['url'] }}">

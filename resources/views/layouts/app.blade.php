@@ -59,7 +59,21 @@
         <nav class="navbar navbar-expand-lg navbar-light bg-light fixed-top">
             <a class="navbar-brand" href="{{ url('/') }}">Yuki Official
                 <span class="logo">Yuki Yoshida Official Website</span></a>
-            @php $hasMypageNotice = auth('external')->check() && \App\Support\MyPageNotices::for(auth('external')->user()); @endphp
+            @if (auth('external')->check() && request()->query('notice'))
+                {{-- ブラウザの通知を押して開いた（?notice=お知らせの key）：そのお知らせを「読んだ」にして、アドレスから ?notice= を外す --}}
+                <script>
+                (function () {
+                    var url = new URL(location.href), key = url.searchParams.get('notice');
+                    fetch(@json(route('mypage.notices.read')), { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify({ key: key }) }).catch(function () {});
+                    url.searchParams.delete('notice');
+                    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+                })();
+                </script>
+            @endif
+            @php
+                $mypageNoticeCount = auth('external')->check() ? \App\Support\MyPageNotices::count(\App\Support\MyPageNotices::for(auth('external')->user())) : 0;
+                $hasMypageNotice = $mypageNoticeCount > 0;
+            @endphp
             <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent"
                 aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
                 <div class="navbar-toggler-icon"></div>
@@ -115,9 +129,9 @@
                     </li> --}}
                     <li class="nav-item">
                         @auth('external')
-                            {{-- お知らせ（MyPageNotices）があれば、右上に点を付ける（スマホはメニューのボタンにも） --}}
+                            {{-- お知らせ（MyPageNotices）があれば、右上に件数を付ける（スマホはメニューのボタンに点も） --}}
                             <a class="btn btn-outline-dark mypage-nav-button" href="{{ route('mypage.index') }}">My Page
-                                @if ($hasMypageNotice)<span class="mypage-notice-dot" aria-label="お知らせがあります"></span>@endif
+                                @if ($hasMypageNotice)<span class="mypage-notice-badge" aria-label="お知らせ {{ $mypageNoticeCount }}件">{{ $mypageNoticeCount }}</span>@endif
                             </a>
                         @else
                             <a class="btn btn-outline-dark mypage-nav-button" href="{{ route('mypage.login') }}">Login</a>

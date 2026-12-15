@@ -367,7 +367,8 @@
                             </style>
                             @if ($stampBookArtists->isEmpty())
                                 <table class="stats-table"><tbody><tr class="table-empty-row"><td>まだ参加したライブが記録されていません。</td></tr></tbody></table>
-                            @endif
+                            @else
+                            {{-- スタンプ帳のボタン（無いときは出さない。下の余白 30px が残って、文が上に寄って見えるため） --}}
                             <div class="stamp-book-link-wrapper" style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;">
                                 @foreach ($stampBookArtists as $artistStat)
                                     <a href="{{ $stampsUrl($artistStat['id']) }}" class="stamp-book-link">
@@ -375,6 +376,7 @@
                                     </a>
                                 @endforeach
                             </div>
+                            @endif
                         </div>
 
                         <!-- Unique Songs by Artist Section -->

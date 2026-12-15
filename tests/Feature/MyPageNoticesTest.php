@@ -119,7 +119,7 @@ class MyPageNoticesTest extends TestCase
         $this->assertStringContainsString('初めて生で聴いた曲が <b>' . $row['first'] . '曲</b>', $hub);
         $this->assertSame($row['first'], count($row['songs']));
         $this->assertStringContainsString(e($row['songs'][0]), $hub);
-        $this->assertStringContainsString('class="mypage-notice-dot"', $hub);
+        $this->assertStringContainsString('class="mypage-notice-badge"', $hub);
 
         // ページを開いても消えない。× で消える
         $this->actingAs($yuki, 'external')->get('/setlists/' . $setlist->id)->assertOk();
@@ -354,5 +354,34 @@ class MyPageNoticesTest extends TestCase
         $this->actingAs($user, 'external')->put('/mypage/settings/notifications', [])->assertRedirect('/mypage/settings/notifications');
         $this->assertCount(count(ExternalUser::PUSH_TYPES), $user->fresh()->push_off);
         $this->actingAs($user, 'external')->put('/mypage/settings/notifications', ['on' => ['x']])->assertSessionHasErrors('on.0');
+    }
+
+    // ベルを開くと件数が消えて一覧には残る。押して開いたものは薄く（is-read）。× で消したものは出ない
+    public function test_seen_read_and_dismiss(): void
+    {
+        $user = ExternalUser::find(4);
+        $reset = fn () => (new \ReflectionProperty(MyPageNotices::class, 'cache'))->setValue(null, []);
+        $post = ExternalUserAttendance::create(['external_user_id' => 3, 'db_concert_id' => \App\Models\DbConcert::value('id'), 'attended_date' => '2099-01-01']);
+        $key = 'post:' . $post->id;
+        $reset();
+        $this->assertContains($key, MyPageNotices::keys(MyPageNotices::for($user)));
+        $this->assertGreaterThan(0, MyPageNotices::count(MyPageNotices::for($user)));
+
+        $this->actingAs($user, 'external')->postJson('/mypage/notices/seen')->assertOk();
+        $reset();
+        $this->assertSame(0, MyPageNotices::count(MyPageNotices::for($user)));
+        $this->assertContains($key, MyPageNotices::keys(MyPageNotices::for($user)));
+        $this->assertFalse(MyPageNotices::isRead($key));
+
+        $this->actingAs($user, 'external')->postJson('/mypage/notices/read', ['key' => $key])->assertOk();
+        $reset();
+        $json = $this->actingAs($user, 'external')->getJson('/mypage/notices')->assertOk()->json();
+        $this->assertSame(0, $json['count']);
+        $this->assertStringContainsString('is-read" data-key="' . $key . '"', $json['html']);
+
+        $this->actingAs($user, 'external')->postJson('/mypage/notices/dismiss', ['key' => $key])->assertOk();
+        $reset();
+        $this->assertNotContains($key, MyPageNotices::keys(MyPageNotices::for($user)));
+        $this->actingAs($user, 'external')->postJson('/mypage/notices/read', ['key' => 'x'])->assertStatus(422);
     }
 }

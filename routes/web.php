@@ -145,6 +145,8 @@ Route::prefix('mypage')->name('mypage.')->group(function () {
         Route::post('venue-prefecture', [MyPageHubController::class, 'setVenuePrefecture'])->name('venue_prefecture');
         Route::get('notices', [MyPageHubController::class, 'notices'])->name('notices');
         Route::post('notices/dismiss', [MyPageHubController::class, 'dismissNotice'])->name('notices.dismiss');
+        Route::post('notices/read', [MyPageHubController::class, 'readNotice'])->name('notices.read');
+        Route::post('notices/seen', [MyPageHubController::class, 'seeNotices'])->name('notices.seen');
         Route::post('push/subscribe', [MyPageHubController::class, 'pushSubscribe'])->name('push.subscribe');
         Route::post('push/unsubscribe', [MyPageHubController::class, 'pushUnsubscribe'])->name('push.unsubscribe');
         Route::get('stats', [MyPageController::class, 'index'])->name('stats');

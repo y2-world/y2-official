@@ -18,6 +18,10 @@ class MyPageNotices
 {
     private static array $cache = [];
 
+    // 今のユーザーの「読んだ」（押して開いた。薄く出す）・「見た」（ベルを開いた。件数に数えない）印。[key => true]
+    private static array $readKeys = [];
+    private static array $seenKeys = [];
+
     // ライブ・コメントのお知らせを出す期間（セトリの登録・コメントから）。全ユーザー、この期間のものは出す
     const LIVE_DAYS = 30;
 
@@ -28,6 +32,9 @@ class MyPageNotices
             return static::$cache[$user->id];
         }
         $notices = [];
+        $marks = MyPageNoticeRead::where('external_user_id', $user->id)->where(fn ($q) => $q->where('key', 'like', 'read:%')->orWhere('key', 'like', 'seen:%'))->pluck('key');
+        static::$readKeys = $marks->filter(fn ($k) => str_starts_with($k, 'read:'))->mapWithKeys(fn ($k) => [substr($k, 5) => true])->all();
+        static::$seenKeys = $marks->filter(fn ($k) => str_starts_with($k, 'seen:'))->mapWithKeys(fn ($k) => [substr($k, 5) => true])->all();
         // 都道府県が未設定の会場（その場で都道府県を選べる）
         if ($venues = static::unassignedVenues($user)) {
             // × で消したものは出さない（'venue:会場名の sha1'）
@@ -54,16 +61,50 @@ class MyPageNotices
         return static::$cache[$user->id] = $notices;
     }
 
-    // ベルの件数：お知らせ1件ずつ（ライブは First Listens と Complete を別に数える）
-    public static function count(array $notices): int
+    // 一覧に出すお知らせの key（一覧の data-key と同じ。ライブは First Listens・Welcome Back・Complete を別に）
+    public static function keys(array $notices): array
     {
-        return (int) collect($notices)->sum(fn ($n) => $n['type'] === 'live'
-            ? collect($n['lives'])->sum(fn ($row) => ($row['first'] ? 1 : 0) + ($row['completes'] ? 1 : 0) + (empty($row['welcome']) ? 0 : 1))
-            : count($n['venues'] ?? $n['posts'] ?? $n['comments'] ?? [1]));
+        $keys = [];
+        foreach ($notices as $n) {
+            foreach ($n['comments'] ?? [] as $comment) {
+                $keys[] = 'comment:' . $comment->id;
+            }
+            foreach ($n['posts'] ?? [] as $post) {
+                $keys[] = 'post:' . $post->id;
+            }
+            foreach ($n['lives'] ?? [] as $row) {
+                if ($row['first']) {
+                    $keys[] = $row['key'];
+                }
+                if (!empty($row['welcome'])) {
+                    $keys[] = static::welcomeKey($row['key']);
+                }
+                if ($row['completes']) {
+                    $keys[] = static::completeKey($row['key']);
+                }
+            }
+            foreach ($n['venues'] ?? [] as $v) {
+                $keys[] = static::venueKey($v['venue']);
+            }
+        }
+
+        return $keys;
     }
 
-    // ほかの人の投稿を出す期間
-    const POSTS_DAYS = 7;
+    // ベルの件数：まだ見ていない（ベルを開いていない）お知らせの数。読んだもの・見たものは一覧に残すが数えない
+    public static function count(array $notices): int
+    {
+        return count(array_filter(static::keys($notices), fn ($k) => !static::isRead($k) && !isset(static::$seenKeys[$k])));
+    }
+
+    // 押して開いたお知らせか（一覧では薄く出す）
+    public static function isRead(string $key): bool
+    {
+        return isset(static::$readKeys[$key]);
+    }
+
+    // ほかの人の投稿を出す期間（ほかのお知らせと同じ30日）
+    const POSTS_DAYS = 30;
 
     // ほかの人が最近投稿した参加記録（参加予定も。Timeline と同じ）のうち、× で消していないもの（'post:ID'）。新しい順
     public static function posts(ExternalUser $user): array

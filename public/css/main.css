@@ -482,7 +482,7 @@ footer {
     font-size: 0.75rem;
 }
 
-/* お知らせがあるときの点（ヘッダーの My Page と、スマホのメニューのボタンの右上） */
+/* お知らせがあるときの点（スマホのメニューのボタンの右上） */
 .mypage-nav-button, .navbar-toggler { position: relative; }
 .mypage-notice-dot {
     position: absolute;
@@ -495,13 +495,32 @@ footer {
     border: 2px solid #fff;
     pointer-events: none;
 }
+/* My Page のボタンには件数（ベルの件数と同じ形） */
+.mypage-notice-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    box-sizing: border-box;
+    height: 20px;
+    min-width: 20px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: #e53e3e;
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    border: 2px solid #fff;
+    pointer-events: none;
+}
 /* メニューのボタン：画面の右端にくっつかないよう離す（右上の点も画面の端で切れない） */
 @media (max-width: 991px) {
     .navbar > .navbar-toggler { margin-right: 14px; }
 }
-/* スマホのメニューの中の My Page は横いっぱいのボタンなので、点は文字のすぐ右に */
+/* スマホのメニューの中の My Page は横いっぱいのボタンなので、件数は文字のすぐ右に */
 @media (max-width: 991px) {
-    .mypage-nav-button .mypage-notice-dot { position: relative; top: -6px; right: auto; display: inline-block; margin-left: 4px; }
+    .mypage-nav-button .mypage-notice-badge { position: relative; top: -1px; right: auto; display: inline-block; margin-left: 6px; vertical-align: middle; }
 }
 
 @media (max-width: 991px) {
@@ -6950,8 +6969,9 @@ tr.table-empty-row > td {
     text-align: center !important;
     padding: 12px 0 !important;
 }
-/* Statistics のカードの中：見出しの線の下は 25px 空き、カードの下は 15px なので、上を詰めて下を空け、線とカードの下の真ん中に置く */
-.stats-section tr.table-empty-row > td {
+/* Statistics のカードの中：見出しを囲み（section-title-wrapper）に入れたカードは、見出しの線の下が 25px 空き、カードの下は 15px なので、
+   上を詰めて下を空け、線とカードの下の真ん中に置く（囲みの無い見出しは下が 15px なので、そのままで真ん中） */
+.stats-section:has(> .section-title-wrapper) tr.table-empty-row > td {
     padding: 7px 0 17px !important;
 }
 

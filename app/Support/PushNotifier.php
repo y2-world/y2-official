@@ -13,9 +13,13 @@ use Minishlink\WebPush\WebPush;
 class PushNotifier
 {
     // $userIds：送る人。$title・$body：通知の文、$url：押したときに開くページ、$image：通知に出す写真（無ければ null）、
-    // $type：通知の種類（ExternalUser::PUSH_TYPES。設定でその種類を OFF にした人には送らない）
-    public static function send(array $userIds, string $title, string $body, string $url, ?string $image = null, ?string $type = null): int
+    // $type：通知の種類（ExternalUser::PUSH_TYPES。設定でその種類を OFF にした人には送らない）、
+    // $noticeKey：ベルのお知らせの key（押して開いたら、そのお知らせを「読んだ」にする。開くページに ?notice= を付ける）
+    public static function send(array $userIds, string $title, string $body, string $url, ?string $image = null, ?string $type = null, ?string $noticeKey = null): int
     {
+        if ($noticeKey) {
+            $url .= (str_contains($url, '?') ? '&' : '?') . 'notice=' . rawurlencode($noticeKey);
+        }
         if ($type && $userIds) {
             $userIds = ExternalUser::whereIn('id', array_unique($userIds))->get(['id', 'push_off'])
                 ->reject(fn ($user) => in_array($type, $user->push_off ?? [], true))->pluck('id')->all();

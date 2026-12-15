@@ -6,7 +6,8 @@
      comments：自分の投稿への、ほかの人のコメント。
      posts：ほかの人の新しい投稿。
      live：最近登録したライブでできたこと（First Listens・Complete。MyPageNotices::liveEvents）。押すとその公演のページへ。
-     お知らせは、× を押すか、そのお知らせを押して開いたときに消える（ほかの道筋でページを開いても消えない） --}}
+     ふつうのアプリと同じ：ベルを開くと件数が消える（一覧には残る）。まだ押して開いていないお知らせは背景に色を付け、押したら色を消して残す（ブラウザの通知を押して開いたときも）。
+     × を押したものは一覧から消える。30日（期間はお知らせの種類ごと）を過ぎたものは出なくなる --}}
 @php $noticeCount = \App\Support\MyPageNotices::count($notices); @endphp
 <div class="hub-notice" id="hubNotice">
     <button type="button" class="hub-notice-bell" id="hubNoticeToggle" aria-label="Notifications" aria-expanded="false" aria-controls="hubNoticeList">
@@ -107,6 +108,8 @@
     .hub-notice-count.is-new { animation: hub-notice-pop 0.5s ease, hub-notice-halo 0.8s ease-out 0.3s 3; }
     .hub-notice-entry.is-new { background: #f3f0ff; margin: 0 -16px; padding-left: 16px; padding-right: 16px; transition: background 1.5s ease, opacity 0.3s ease; }
     .hub-notice-entry.is-new.is-seen { background: transparent; }
+    /* まだ押して開いていないお知らせは、背景に色（押したら消える。都道府県の会場は押して開くものではないので付けない） */
+    .hub-notice-entry:not(.is-read):not([data-venue]) { background: #eef2ff; margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
     @keyframes hub-notice-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(22deg); } 30% { transform: rotate(-20deg); } 45% { transform: rotate(14deg); } 60% { transform: rotate(-10deg); } 75% { transform: rotate(5deg); } }
     @keyframes hub-notice-glow { 0%, 100% { background: rgba(255, 255, 255, 0.15); box-shadow: none; } 15%, 75% { background: rgba(255, 255, 255, 0.4); box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.25); } }
     @keyframes hub-notice-pop { 0% { transform: scale(0.3); } 55% { transform: scale(1.5); } 100% { transform: scale(1); } }
@@ -145,15 +148,22 @@
         list.hidden = !open;
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
+    // ベルを開いたら、今のお知らせを全部「見た」にして件数を消す（一覧には残る）
+    var seenUrl = @json(route('mypage.notices.seen'));
     toggle.addEventListener('click', function () {
         setOpen(list.hidden);
-        if (!list.hidden) setTimeout(function () { entries.querySelectorAll('.hub-notice-entry.is-new').forEach(function (e) { e.classList.add('is-seen'); }); }, 1200);
+        if (list.hidden) return;
+        setTimeout(function () { entries.querySelectorAll('.hub-notice-entry.is-new').forEach(function (e) { e.classList.add('is-seen'); }); }, 1200);
+        if (countEl()) {
+            setCount(0);
+            fetch(seenUrl, { method: 'POST', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': token } }).catch(function () {});
+        }
     });
     // 一覧の外を押す・Esc で閉じる
     document.addEventListener('click', function (e) { if (!list.hidden && !box.contains(e.target)) setOpen(false); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !list.hidden) { setOpen(false); toggle.focus(); } });
 
-    // ベルの件数と、ヘッダーの My Page の点（スマホはメニューのボタンにも）を合わせる。増えたときはベルを揺らす
+    // ベルの件数と、ヘッダーの My Page の件数・スマホのメニューのボタンの点を合わせる。増えたときはベルを揺らす
     function setCount(n) {
         var el = countEl(), before = el ? Number(el.textContent) : 0;
         if (n > 0) {
@@ -170,15 +180,29 @@
         if (n > before) ring();
         var dots = document.querySelectorAll('.mypage-notice-dot');
         if (n > 0 && !dots.length) {
-            document.querySelectorAll('.navbar-toggler, .mypage-nav-button').forEach(function (holder) {
+            document.querySelectorAll('.navbar-toggler').forEach(function (holder) {
                 var dot = document.createElement('span');
                 dot.className = 'mypage-notice-dot';
-                if (holder.classList.contains('mypage-nav-button')) dot.setAttribute('aria-label', 'お知らせがあります');
                 holder.appendChild(dot);
             });
         } else if (!n) {
             dots.forEach(function (dot) { dot.remove(); });
         }
+        // My Page のボタンは件数
+        document.querySelectorAll('.mypage-nav-button').forEach(function (holder) {
+            var badge = holder.querySelector('.mypage-notice-badge');
+            if (n > 0) {
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.className = 'mypage-notice-badge';
+                    holder.appendChild(badge);
+                }
+                badge.textContent = n;
+                badge.setAttribute('aria-label', 'お知らせ ' + n + '件');
+            } else if (badge) {
+                badge.remove();
+            }
+        });
     }
     // ベルを揺らし、件数をぽんと大きくする（増えたとき・お知らせがある状態で My Page を開いたとき）
     function ring() {
@@ -191,14 +215,13 @@
     }
     if (countEl()) setTimeout(ring, 400);
 
-    // お知らせを1件消す。全部無くなったら「お知らせはありません」を出す
+    // お知らせを1件消す。全部無くなったら「お知らせはありません」を出す（件数は取り直す。見たものは数えていないので）
     function done(entry) {
         entry.style.opacity = '0';
-        var el = countEl();
-        setCount(Math.max(0, (el ? Number(el.textContent) : 1) - 1));
         setTimeout(function () {
             entry.remove();
             if (!entries.querySelector('.hub-notice-entry')) entries.querySelector('.hub-notice-empty').hidden = false;
+            refresh();
         }, 300);
     }
 
@@ -232,11 +255,13 @@
 
     // × ：そのお知らせを消して、見た印を付ける（一覧を取り直しても効くよう、箱にまとめて付ける）
     var dismissUrl = @json(route('mypage.notices.dismiss'));
-    // 通知を押してそのページを開いたら、その通知も消す（ページを移っても送れるよう keepalive）
+    // お知らせを押してそのページを開いたら、そのお知らせを「読んだ」にする（一覧に薄く残る。ページを移っても送れるよう keepalive）
+    var readUrl = @json(route('mypage.notices.read'));
     entries.addEventListener('click', function (e) {
         var link = e.target.closest('a.hub-notice-main');
         if (!link) return;
-        fetch(dismissUrl, {
+        link.closest('.hub-notice-entry').classList.add('is-read');
+        fetch(readUrl, {
             method: 'POST',
             keepalive: true,
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token },

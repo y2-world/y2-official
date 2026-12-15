@@ -28,11 +28,34 @@ class MyPageHubController extends Controller
     }
 
     // お知らせの箱（都道府県が未設定の会場）：会場の都道府県を決める（自分の記録の会場で、まだ都道府県が決まっていないものだけ。決まっているものは変えない）
-    // お知らせの × ：そのお知らせを消す（見た印を付ける）。key はお知らせの一覧に書いてあるもの
+    // お知らせの key（お知らせの一覧に書いてあるもの）
+    private const NOTICE_KEY = '/^((live|complete|welcome):(sl:)?\d+|post:\d+|comment:\d+|venue:[0-9a-f]{40})$/';
+
+    // お知らせの × ：そのお知らせを一覧から消す
     public function dismissNotice(Request $request)
     {
-        $data = $request->validate(['key' => ['required', 'string', 'max:80', 'regex:/^((live|complete|welcome):(sl:)?\d+|post:\d+|comment:\d+|venue:[0-9a-f]{40})$/']]);
+        $data = $request->validate(['key' => ['required', 'string', 'max:80', 'regex:' . self::NOTICE_KEY]]);
         \App\Models\MyPageNoticeRead::mark(Auth::guard('external')->id(), $data['key']);
+
+        return response()->json(['ok' => true]);
+    }
+
+    // お知らせを押して開いた（一覧・ブラウザの通知）：一覧には残して薄くし、件数にも数えない
+    public function readNotice(Request $request)
+    {
+        $data = $request->validate(['key' => ['required', 'string', 'max:80', 'regex:' . self::NOTICE_KEY]]);
+        \App\Models\MyPageNoticeRead::mark(Auth::guard('external')->id(), 'read:' . $data['key']);
+
+        return response()->json(['ok' => true]);
+    }
+
+    // ベルを開いた：今出ているお知らせを全部「見た」にして、件数を消す（一覧には残る）
+    public function seeNotices()
+    {
+        $user = Auth::guard('external')->user();
+        foreach (\App\Support\MyPageNotices::keys(\App\Support\MyPageNotices::for($user)) as $key) {
+            \App\Models\MyPageNoticeRead::mark($user->id, 'seen:' . $key);
+        }
 
         return response()->json(['ok' => true]);
     }
