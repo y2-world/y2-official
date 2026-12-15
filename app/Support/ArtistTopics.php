@@ -20,6 +20,7 @@ class ArtistTopics
     // そのアーティスト自身のライブ（組になっているアーティストのライブを除く）
     private array $ownTourIds;
     private array $setlistsByTour = [];
+    private ?bool $setlistsComplete = null;
     // [曲ID => [ツアーID => true]]
     private array $toursBySong = [];
     // シングルの表題曲（singleSongIds の結果。Timeline で何度も使うので取っておく）
@@ -82,6 +83,14 @@ class ArtistTopics
     }
 
     // 曲ごとの演奏ツアー（開始日の古い順）
+    // 「全セットリスト登録済」（アーティストの setlists_complete）。演奏記録の抜けで間違える欄（初演・久しぶりの演奏など）は、これが付いたアーティストだけ出す
+    private function setlistsComplete(): bool
+    {
+        return $this->setlistsComplete ??= (bool) ($this->userArtist
+            ? \App\Models\UserArtist::whereKey($this->artistId)->value('setlists_complete')
+            : \App\Models\Artist::whereKey($this->artistId)->value('setlists_complete'));
+    }
+
     private function sortedTours(int $songId): array
     {
         $ids = array_keys($this->toursBySong[$songId] ?? []);
@@ -330,6 +339,8 @@ class ArtistTopics
         if (!isset($this->tours[$tourId])) {
             return $empty;
         }
+        // 全セットリスト登録済でないアーティストは、演奏記録を使う欄は出さない（発売年の年表だけ）
+        $complete = $this->setlistsComplete();
         $patterns = $this->setlistsByTour[$tourId] ?? [];
         usort($patterns, fn ($a, $b) => [(int) ($a->row ?? 1), (int) $a->order_no] <=> [(int) ($b->row ?? 1), (int) $b->order_no]);
         $songIds = [];
@@ -369,6 +380,9 @@ class ArtistTopics
             }
         }
         usort($lateDebuts, fn ($a, $b) => $b['years'] <=> $a['years']);
+        if (!$complete) {
+            $lateDebuts = $onlyHere = $notPlayedSince = [];
+        }
 
         return ['returns' => $summary['returns'], 'debuts' => $summary['debuts'], 'lateDebuts' => $lateDebuts, 'onlyHere' => $onlyHere,
             'notPlayedSince' => $notPlayedSince, 'releaseYears' => $summary['releaseYears']];
@@ -568,6 +582,7 @@ class ArtistTopics
     // firstHeard・welcomeBack・notListenedSince：personalListens
     // returns：アーティストが前に演奏したツアー（この公演より前に終わったもの）から1年以上あいて演奏した曲（revivals と同じ決まり）。あいた年数の長い順
     // debuts：このツアーで初めて演奏された曲（このツアーより前のツアーで演奏していない曲）。セトリの順
+    // returns・debuts は全セットリスト登録済のアーティストで、その公演のツアーのセトリが Database にあるときだけ（tourStats の lateDebuts などは登録済のときだけ）
     public function attendanceSummary(array $show, array $heard): array
     {
         ['firstHeard' => $firstHeard, 'welcomeBack' => $welcomeBack, 'mostListened' => $mostListened, 'notListenedSince' => $notListenedSince] = static::personalListens($show, $heard, $this->songs, fn ($songId, $date) => $this->isNewSong($songId, $date));
@@ -598,6 +613,11 @@ class ArtistTopics
             }
         }
         usort($returns, fn ($a, $b) => $b['years'] <=> $a['years']);
+        // 久しぶりに演奏された曲・初演は、全セットリスト登録済のアーティストで、その公演のツアーのセトリが Database にあるときだけ
+        // （演奏記録が抜けていると、初演でない曲が初演になる。ツアーが無いと、どのセトリにも無い曲が全部初演になる）
+        if (!$this->setlistsComplete() || empty($this->setlistsByTour[$show['tour_id'] ?? 0])) {
+            $returns = $debuts = [];
+        }
         $releaseYears = $this->releaseYears($show);
 
         return compact('mostListened', 'firstHeard', 'welcomeBack', 'notListenedSince', 'returns', 'debuts', 'releaseYears');

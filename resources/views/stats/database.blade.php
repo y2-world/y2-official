@@ -500,7 +500,7 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach($yearStats as $yearData)
+                                    @forelse($yearStats as $yearData)
                                     <tr>
                                         <td class="year-col"><a href="{{ url('/database/years/' . $yearData->year) }}" class="stats-link">{{ $yearData->year }}</a></td>
                                         <td class="count-col">
@@ -512,7 +512,9 @@
                                             </div>
                                         </td>
                                     </tr>
-                                    @endforeach
+                                    @empty
+                                    <tr class="table-empty-row"><td colspan="2">データがありません。</td></tr>
+                                    @endforelse
                                 </tbody>
                             </table>
                         </div>
