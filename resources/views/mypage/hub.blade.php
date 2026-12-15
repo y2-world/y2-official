@@ -94,7 +94,7 @@
                     <div style="text-align: center; margin-top: 40px;">
                         <form method="POST" action="{{ route('mypage.logout') }}">
                             @csrf
-                            <button type="submit" class="stamp-book-link" style="border: none; cursor: pointer;">ログアウト</button>
+                            <button type="submit" class="stamp-book-link" style="border: none; cursor: pointer;">Logout</button>
                         </form>
                     </div>
                 </div>
