@@ -303,7 +303,13 @@ class MyPageNoticesTest extends TestCase
         $this->assertSame(['live:9', 'complete:9'], array_column($texts, 0));
         // コンプリート：見出しは短く、何をコンプリートしたかは本文に（ライブ名なし）
         $this->assertSame(['コンプリートしました', 'A：スタンプ帳'], [$texts[1][1], $texts[1][2]]);
+        // Welcome Back：First Listens と同じ形（見出しに曲数、本文に先頭5曲とライブ）。別のお知らせ
+        $songs = array_map(fn ($i) => ['title' => '曲' . $i, 'years' => 20 - $i], range(1, 6));
+        $texts = MyPageNotices::livePushTexts(['key' => 'live:sl:9', 'artist' => 'A', 'title' => 'T', 'first' => 0, 'songs' => [], 'completes' => [],
+            'welcome' => $songs, 'url' => '/live']);
+        $this->assertSame([['welcome:sl:9', '10年以上ぶりに聴いた曲が6曲ありました', "曲1（19年ぶり） / 曲2（18年ぶり） / 曲3（17年ぶり） / 曲4（16年ぶり） / 曲5（15年ぶり） ほか\nA T", '/live']], $texts);
         $yuki = $this->yuki();
+        $this->actingAs($yuki, 'external')->postJson('/mypage/notices/dismiss', ['key' => 'welcome:sl:5'])->assertOk();
         $this->actingAs($yuki, 'external')->postJson('/mypage/notices/dismiss', ['key' => 'complete:sl:5'])->assertOk();
     }
 

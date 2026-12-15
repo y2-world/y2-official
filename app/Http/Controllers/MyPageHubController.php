@@ -31,7 +31,7 @@ class MyPageHubController extends Controller
     // お知らせの × ：そのお知らせを消す（見た印を付ける）。key はお知らせの一覧に書いてあるもの
     public function dismissNotice(Request $request)
     {
-        $data = $request->validate(['key' => ['required', 'string', 'max:80', 'regex:/^((live|complete):(sl:)?\d+|post:\d+|comment:\d+|venue:[0-9a-f]{40})$/']]);
+        $data = $request->validate(['key' => ['required', 'string', 'max:80', 'regex:/^((live|complete|welcome):(sl:)?\d+|post:\d+|comment:\d+|venue:[0-9a-f]{40})$/']]);
         \App\Models\MyPageNoticeRead::mark(Auth::guard('external')->id(), $data['key']);
 
         return response()->json(['ok' => true]);
