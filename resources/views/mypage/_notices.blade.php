@@ -103,7 +103,6 @@
     /* 新しいお知らせが来たとき：ベルを揺らし、件数をぽんと大きくし、一覧の新しい行をふわっと出す */
     /* 新しいお知らせが来たとき（気づくように長め）：ベルを3回揺らし、ベルを光らせ、件数をぽんと大きくして光の輪を3回広げる。
        一覧の新しい行は、一覧を開くまで色を付けておく（開くとゆっくり消える） */
-    .hub-notice-bell.is-new { animation: hub-notice-glow 2.4s ease; }
     .hub-notice-bell.is-new i { animation: hub-notice-ring 0.8s ease 3; transform-origin: 50% 10%; }
     .hub-notice-count.is-new { animation: hub-notice-pop 0.5s ease, hub-notice-halo 0.8s ease-out 0.3s 3; }
     .hub-notice-entry.is-new { background: #f3f0ff; margin: 0 -16px; padding-left: 16px; padding-right: 16px; transition: background 1.5s ease, opacity 0.3s ease; }
@@ -111,7 +110,6 @@
     /* まだ押して開いていないお知らせは、背景に色（押したら消える。都道府県の会場は押して開くものではないので付けない） */
     .hub-notice-entry:not(.is-read):not([data-venue]) { background: #eef2ff; margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
     @keyframes hub-notice-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(22deg); } 30% { transform: rotate(-20deg); } 45% { transform: rotate(14deg); } 60% { transform: rotate(-10deg); } 75% { transform: rotate(5deg); } }
-    @keyframes hub-notice-glow { 0%, 100% { background: rgba(255, 255, 255, 0.15); box-shadow: none; } 15%, 75% { background: rgba(255, 255, 255, 0.4); box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.25); } }
     @keyframes hub-notice-pop { 0% { transform: scale(0.3); } 55% { transform: scale(1.5); } 100% { transform: scale(1); } }
     @keyframes hub-notice-halo { 0% { box-shadow: 0 0 0 0 rgba(229, 62, 62, 0.7); } 100% { box-shadow: 0 0 0 12px rgba(229, 62, 62, 0); } }
     /* お誘い（画面の下に出す） */
