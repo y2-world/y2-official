@@ -7076,4 +7076,8 @@ tr.table-empty-row > td {
     .stats-table.yet-to-hear-table td.song-title wbr {
         display: none;
     }
+    /* ツアー名は Long-Awaited Returns などのスマホの段（.topic-tour）と同じ大きさ */
+    .stats-table.yet-to-hear-table td:not(.song-title) {
+        font-size: 0.6rem !important;
+    }
 }
