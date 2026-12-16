@@ -6766,6 +6766,8 @@ td.posted-cell {
     .database-hero .live-list-page .setlists-header-row .header-selects { order: 2; flex: 1 0 100%; }
     /* 検索欄を出すので、スマホ用の虫眼鏡は出さない */
     .database-hero .live-list-page .header-selects > .sp { display: none !important; }
+    /* 検索欄はふだん 1200px 以上でだけ出すが、この見出しはタイトルの右に置けるので 769px から出す（虫眼鏡も検索欄も無い幅をなくす） */
+    .database-hero .live-list-page .setlists-header-row > .setlists-search-pc { display: block !important; }
 }
 @media (min-width: 992px) {
     .live-list-page { max-width: 800px; }

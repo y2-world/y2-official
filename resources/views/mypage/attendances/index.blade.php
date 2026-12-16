@@ -161,6 +161,26 @@
                         @if ($isSelf && !$filterArtist && !$year && !$venue)
                             <a class="year-select year-select-link year-select-icon" href="{{ route('mypage.attendances.create') }}" title="参加記録を追加" aria-label="参加記録を追加"><i class="fa-solid fa-plus"></i></a>
                         @endif
+                        {{-- Stats・スタンプ帳・地図（Yuki's Setlists の一覧と同じアイコン）。アーティストで絞り込んだときはそのアーティストの統計・スタンプ帳で、地図は出さない。
+                             ほかの人の一覧はその人のもの --}}
+                        @php
+                            $statsBase = $isSelf ? route('mypage.stats') : route('mypage.users.stats', ['user' => $targetUser->id]);
+                            $withQuery = fn ($url, $query) => $url . (str_contains($url, '?') ? '&' : '?') . http_build_query($query);
+                            $userQuery = $isSelf ? [] : ['user' => $targetUser->id];
+                        @endphp
+                        @if ($artistId)
+                            @include('sl_setlists._stats_icons', [
+                                'statsUrl' => route('mypage.stats.artist', ['artistId' => $artistId] + $userQuery),
+                                'stampsUrl' => route('mypage.stats.stamps', ['artistId' => $artistId] + $userQuery),
+                                'showMap' => false,
+                            ])
+                        @else
+                            @include('sl_setlists._stats_icons', [
+                                'statsUrl' => $statsBase,
+                                'stampsUrl' => $withQuery($statsBase, ['stats_tab' => 'stamps', 'only' => 'stamps']),
+                                'mapUrl' => $isSelf ? $withQuery($statsBase, ['stats_tab' => 'map', 'only' => 'map']) : route('mypage.users.stats.map', ['user' => $targetUser->id]),
+                            ])
+                        @endif
                         {{-- カード ⇔ 一覧（細いカード）の切り替え。Yuki's Setlists の一覧と同じボタンで、選んだ表示も共通 --}}
                         @include('sl_setlists._view_toggle', ['order' => null, 'defaultOrder' => null])
                         {{-- ツアーごとにまとめる切り替え（アーティストで絞り込んだ一覧で、同じツアーに2公演以上あるときだけ。Posted の絞り込みのときは出さない）。
