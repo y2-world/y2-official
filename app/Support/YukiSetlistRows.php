@@ -99,10 +99,16 @@ class YukiSetlistRows
             : '';
     }
 
-    // Yuki's Setlists の一覧の「投稿あり」（ログインしていて ?posted=1 のとき）：Yuki が参加記録を投稿した日の公演だけにする
+    // Yuki's Setlists の一覧の「投稿あり」（Yuki 本人がログインしていて ?posted=1 のとき）：Yuki が参加記録を投稿した日の公演だけにする
     public static function postedOnly(): bool
     {
-        return \Illuminate\Support\Facades\Auth::guard('external')->check() && request()->boolean('posted');
+        return static::viewerIsYuki() && request()->boolean('posted');
+    }
+
+    // 見ている人が Yuki 本人か（Posted の絞り込みは Yuki 本人だけ。ほかの人には Yuki が投稿したかどうかで絞り込む意味が無い）
+    public static function viewerIsYuki(): bool
+    {
+        return (bool) \Illuminate\Support\Facades\Auth::guard('external')->user()?->is_yuki;
     }
 
     public static function filterPosted($query)

@@ -28,10 +28,10 @@
                         <option value="{{ url('/setlists/years', $year->year) }}" data-no-posted {{ $filterType || $postedSelected ? '' : 'selected' }}>All</option>
                         <option value="{{ url('/setlists/years', $year->year) }}?type=1" data-no-posted {{ $filterType === '1' && !$postedSelected ? 'selected' : '' }}>Live</option>
                         <option value="{{ url('/setlists/years', $year->year) }}?type=2" data-no-posted {{ $filterType === '2' && !$postedSelected ? 'selected' : '' }}>Fes</option>
-                        {{-- Posted：マイページに投稿した公演だけ（ログインしているときだけ） --}}
-                        @auth('external')
+                        {{-- Posted：マイページに投稿した公演だけ（Yuki 本人のときだけ） --}}
+                        @if (\App\Support\YukiSetlistRows::viewerIsYuki())
                             <option value="{{ url('/setlists/years', $year->year) }}?posted=1" {{ $postedSelected ? 'selected' : '' }}>Posted</option>
-                        @endauth
+                        @endif
                     </select>
                     {{-- アーティストを選ぶと、そのアーティストのこの年のセットリストに絞り込む（候補はこの年にセットリストがあるアーティスト） --}}
                     <select class="year-select" name="select" onChange="location.href=value;">

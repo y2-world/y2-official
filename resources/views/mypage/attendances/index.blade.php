@@ -5,7 +5,8 @@
     $isSelf = $targetUser->id === \Illuminate\Support\Facades\Auth::guard('external')->id();
     $userIdParam = $isSelf ? [] : ['user_id' => $targetUser->id];
     // Yuki の一覧の「投稿あり」の絞り込み（?posted=1。絞り込みはページの JS で行を隠す）。アーティスト・年・会場などへ移っても続くよう、リンクに引き継ぐ
-    $postedOnly = $targetUser->is_yuki && request()->boolean('posted');
+    // Posted（Yuki が投稿した公演だけ）は、Yuki 本人が自分の一覧を見ているときだけ
+    $postedOnly = $targetUser->is_yuki && $isSelf && request()->boolean('posted');
     $userIdParam += $postedOnly ? ['posted' => 1] : [];
 
     // ブラウザのタブのタイトルは、本家（曲・アーティスト・年・会場のページ）と同じく絞り込みに合わせる
@@ -239,8 +240,8 @@
                             @foreach (['' => 'All', '1' => 'Live', '2' => 'Fes'] as $typeValue => $typeLabel)
                                 <option value="{{ route('mypage.attendances.index', $userIdParamNoPosted + array_filter(['artist_id' => $artistId, 'year' => $year, 'type' => $typeValue])) }}" {{ !$postedOnly && (string) $liveType === (string) $typeValue ? 'selected' : '' }}>{{ $typeLabel }}</option>
                             @endforeach
-                            {{-- Posted（Yuki の一覧だけ）：マイページに投稿した公演だけ --}}
-                            @if ($targetUser->is_yuki)
+                            {{-- Posted（Yuki 本人が自分の一覧を見ているときだけ）：マイページに投稿した公演だけ --}}
+                            @if ($targetUser->is_yuki && $isSelf)
                                 <option value="{{ route('mypage.attendances.index', $userIdParamNoPosted + array_filter(['artist_id' => $artistId, 'year' => $year, 'posted' => 1])) }}" {{ $postedOnly ? 'selected' : '' }}>Posted</option>
                             @endif
                         </select>
