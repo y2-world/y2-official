@@ -133,9 +133,8 @@
                             </div>
                                 {{-- 右下：足あと（ライブ以外で行った所）を地図と数に入れるかの切り替え ＋ 世界地図と日本地図の切り替え --}}
                                 <div class="venue-map-buttons">
-                                    @if ($canEditVisited || $visitedPlaces)
-                                        <button type="button" class="venue-map-mode" id="venueMapMode" aria-pressed="true" aria-label="足あとも表示"><i class="fa-solid fa-shoe-prints"></i></button>
-                                    @endif
+                                    {{-- 足あとが無い人の地図でも、ボタンの並びをそろえるためいつも出す --}}
+                                    <button type="button" class="venue-map-mode" id="venueMapMode" aria-pressed="true" aria-label="足あとも表示"><i class="fa-solid fa-shoe-prints"></i></button>
                                     <button type="button" class="venue-map-switch" id="venueMapSwitch">
                                         <span class="venue-map-japan-only" aria-label="世界地図"><i class="fa-solid fa-earth-asia"></i></span>
                                         <span class="venue-map-world-only">日本</span>
