@@ -6897,6 +6897,16 @@ a[rel="next"][style*="linear-gradient"]:hover {
     .database-hero.has-cover-image > .container {
         width: 100%;
     }
+    /* 虫眼鏡のボタンは、文字のかたまりではなく見出しの右下に置く（文字を真ん中に寄せると一緒に上がっていた。写真が無いときと同じ、下から 11px） */
+    .database-hero.has-cover-image {
+        position: relative;
+    }
+    .database-hero.has-cover-image > .container:has(> .hero-sp-search-btn) {
+        position: static !important;
+    }
+    .database-hero.has-cover-image .hero-sp-search-btn {
+        bottom: 11px !important;
+    }
 }
 /* 編集画面：カバー写真のプレビューの右上の ×（押すと写真を外す） */
 .attendance-cover-preview { position: relative; }

@@ -48,7 +48,7 @@
             @endif
 
             {{-- 曲の検索（セットリストの一覧・曲のページと同じ）。虫眼鏡アイコン（SP表示のみ、見出しブロックの右下）：押すとフォームが開き、ボタン自体は隠れる --}}
-            <button type="button" id="spSearchButtonSetlist" class="sp" onclick="document.getElementById('spSearchButtonSetlist').style.display='none'; document.getElementById('spSearchFormSetlist').style.display='block';" style="position: absolute; bottom: -14px; right: 8px; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
+            <button type="button" id="spSearchButtonSetlist" class="sp hero-sp-search-btn" onclick="document.getElementById('spSearchButtonSetlist').style.display='none'; document.getElementById('spSearchFormSetlist').style.display='block';" style="position: absolute; bottom: -14px; right: 8px; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
                 <i class="fa-solid fa-magnifying-glass" style="font-size: 14px;"></i>
             </button>
 
