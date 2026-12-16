@@ -504,14 +504,16 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
 // ブラウザの単語の区切り（Intl.Segmenter）で単語と単語の間にだけ改行してよい印（<wbr>）を入れる。
 // 単語の前に付いた記号（「～」「-」「→」「'」「「」など）は単語とつなげ（改行しない span）、改行するときは記号の前で改行する。
 // 閉じる記号（「!」「」」「”」など）と、間をつなぐ記号（「☆」「・」など）は今までどおり（閉じる記号だけが次の行に行かないように）。
-// カギカッコ（「…」『…』）は中をひとかたまりにし、1行に入るならカッコの前後だけで改行する（入らないときは中でも改行する）
+// カギカッコ（「…」『…』）は中をひとかたまりにし、1行に入るならカッコの前後だけで改行する（入らないときは中でも改行する）。
+// 一覧の表示の会場名は、空白で区切られたまとまりをひとかたまりにする
 (function () {
     if (!window.Intl || !Intl.Segmenter) return;
     var segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
     var closing = /^[)）\]］}｝」』】〕〉》”’!！?？、。，,.．:：;；…‥]+$/;
     var joining = /^[☆★・♪♥]+$/;
     var brackets = /「[^「」]*」|『[^『』]*』/g;
-    document.querySelectorAll('.database-title, .stats-table td').forEach(function (title) {
+    // 一覧の表示の会場名（PC は2行まで折り返す。.live-list-card-venue・ツアーの中のカードの .live-list-tour-venue）も
+    document.querySelectorAll('.database-title, .stats-table td, .live-list-card-venue, .live-list-tour-venue').forEach(function (title) {
         var walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
         var nodes = [];
         while (walker.nextNode()) nodes.push(walker.currentNode);
@@ -562,6 +564,23 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
                     hold = null;
                 });
             };
+            // 会場名：空白で区切られたまとまり（「メインアリーナ」「大ホール」）をひとかたまりにして、空白のところで改行する（1行に入らないときは中でも単語の切れ目で改行する）
+            if (title.matches('.live-list-card-venue, .live-list-tour-venue')) {
+                if (!/\S\s+\S/.test(text) && Array.from(segmenter.segment(text)).length < 2) return;
+                var venueFragment = document.createDocumentFragment();
+                text.split(/(\s+)/).forEach(function (chunk) {
+                    if (chunk === '') return;
+                    if (/^\s+$/.test(chunk)) { venueFragment.appendChild(document.createTextNode(chunk)); return; }
+                    // 長いまとまり（1行の半分を超えるくらい。13文字から）は、かたまりにすると前後で改行されて3行になるので、今までどおり単語の切れ目で改行する
+                    if (Array.from(chunk).length > 12) { addWords(venueFragment, chunk); return; }
+                    var chunkBox = document.createElement('span');
+                    chunkBox.className = 'title-bracket';
+                    addWords(chunkBox, chunk);
+                    venueFragment.appendChild(chunkBox);
+                });
+                node.parentNode.replaceChild(venueFragment, node);
+                return;
+            }
             brackets.lastIndex = 0;
             if (!brackets.test(text) && Array.from(segmenter.segment(text)).length < 2) return;
             var fragment = document.createDocumentFragment();

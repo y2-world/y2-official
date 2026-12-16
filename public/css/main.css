@@ -1754,7 +1754,9 @@ body:has(.popup.open) .navbar.fixed-top {
 }
 /* タイトルのカギカッコ（「…」『…』）：中をひとかたまりにする（1行に入らないときは中でも折り返す） */
 .database-title .title-bracket,
-.stats-table td .title-bracket {
+.stats-table td .title-bracket,
+.live-list-card-venue .title-bracket,
+.live-list-tour-venue .title-bracket {
     display: inline-block;
     max-width: 100%;
 }
@@ -7141,7 +7143,7 @@ tr.table-empty-row > td {
     color: #2d3748;
     text-decoration: none;
 }
-.live-list-tour-venue { overflow-wrap: anywhere; color: inherit; }
+.live-list-tour-venue { word-break: keep-all; overflow-wrap: break-word; color: inherit; }
 .live-list-tour-venue:hover { color: inherit; text-decoration: none; }
 /* 開いたとき、中のカードを上から順に浮き出させる（参加記録のセトリのカードと同じ動き）。
    閉じた中身は描き直されず、CSS だけでは2回目から動かないので、開くたびに JS（sl_setlists._tour_groups）で class を付け直す */
@@ -7174,9 +7176,10 @@ tr.table-empty-row > td {
         justify-self: end;
         max-width: 260px;
         font-size: inherit;
-        /* 長い会場名は折り返す（2行まで。それ以上は「…」） */
+        /* 長い会場名は折り返す（2行まで。それ以上は「…」）。見出しと同じく単語の途中では折り返さない（単語の切れ目は layouts/app の <wbr>） */
         text-align: right;
-        overflow-wrap: anywhere;
+        word-break: keep-all;
+        overflow-wrap: break-word;
         display: -webkit-box;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
