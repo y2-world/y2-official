@@ -26,6 +26,10 @@
                     @php $hasStampBook = \App\Models\DbSong::where('artist_id', $artist->id)->exists() || \App\Support\ArtistLink::userArtistFor($artist)?->songs()->exists(); @endphp
                     @include('sl_setlists._stats_icons', ['statsUrl' => route('stats.artist', $artist->id), 'stampsUrl' => $hasStampBook ? route('stats.stamps', $artist->id) : null])
                     @include('sl_setlists._view_toggle', ['order' => $order, 'defaultOrder' => 'old'])
+                    {{-- ツアーごとにまとめる切り替え（同じツアーに2公演以上あるときだけ） --}}
+                    @if ($tourGroups->contains(fn ($group) => count($group) > 1))
+                        @include('sl_setlists._group_toggle')
+                    @endif
                     <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
                         <option value="" disabled>Live Type</option>
                         @php $postedSelected = \App\Support\YukiSetlistRows::postedOnly(); @endphp
@@ -79,9 +83,29 @@
             <p style="text-align: center; color: #999; margin-top: 40px;">セットリストがありません。</p>
         @endif
         @if(!$setlists->isEmpty())
-            <div class="live-list-cards">
+            {{-- ツアーごとにまとめる表示（一覧の表示でまとめるを選んだときだけ CSS で出す。それ以外は下の公演ごとのカード） --}}
+            @if ($tourGroups->contains(fn ($group) => count($group) > 1))
+            @include('sl_setlists._tour_groups', ['tourItems' => $tourGroups->map(fn ($group, $groupIndex) => [
+                'number' => $order === 'old' ? $groupIndex + 1 : count($tourGroups) - $groupIndex,
+                'ids' => $group->pluck('id')->all(),
+                'title' => $group->first()->dbConcert->title ?? $group->first()->title,
+                // 1公演だけのときは公演ごとのカードと同じもの
+                'card' => count($group) === 1 ? [
+                    'setlistId' => $group->first()->id, 'date' => $group->first()->date,
+                    'title' => $group->first()->title, 'url' => route('setlists.show', $group->first()->id) . '?from=artist-' . $artist->id,
+                    'venue' => $group->first()->venue,
+                ] : null,
+                'shows' => $group->map(fn ($setlist) => [
+                    'date' => $setlist->date, 'venue' => $setlist->venue,
+                    'url' => route('setlists.show', $setlist->id) . '?from=artist-' . $artist->id,
+                    'extra' => \App\Support\YukiSetlistRows::postedIcon($setlist->date),
+                ])->all(),
+            ])->all()])
+            @endif
+            <div class="live-list-cards live-list-by-show live-list-venue-pc">
                 @foreach ($setlists as $setlist)
                     @include('sl_setlists._card', [
+                        'cardAttrs' => ' data-setlist-ids="' . $setlist->id . '"',
                         'setlistId' => $setlist->id, 'date' => $setlist->date, 'number' => $order === 'old' ? ($setlists->currentPage() - 1) * $setlists->perPage() + $loop->iteration : $setlists->total() - ($setlists->currentPage() - 1) * $setlists->perPage() - $loop->index,
                         'title' => $setlist->title, 'url' => route('setlists.show', $setlist->id) . '?from=artist-' . $artist->id,
                         'venue' => $setlist->venue,

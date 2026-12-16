@@ -78,8 +78,14 @@
                     ? row.scrollLeft + wrapRect.left - rowRect.left - margin
                     : row.scrollLeft + wrapRect.left - rowRect.left - (rowRect.width - wrapRect.width) / 2;
             }
-            // 縦：その段の頭まで
-            window.scrollTo({ top: rowTop(first), behavior: 'smooth' });
+            // 縦：その段の頭まで。ただ、長いセットリストで段の頭からだと曲が画面の下に出てしまうときは、曲が画面の真ん中に来るところまで
+            var top = rowTop(first);
+            var songRect = first.getBoundingClientRect();
+            var songTop = window.scrollY + songRect.top;
+            if (songTop + songRect.height - top > window.innerHeight - 40) {
+                top = Math.max(0, songTop - (window.innerHeight - songRect.height) / 2);
+            }
+            window.scrollTo({ top: top, behavior: 'smooth' });
         }
 
         // 画像・フォントが読み込まれて位置が決まってから（パターンへのジャンプと同じく load とフォントのあと2フレーム待つ）

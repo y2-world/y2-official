@@ -161,6 +161,56 @@
                         @if ($isSelf && !$filterArtist && !$year && !$venue)
                             <a class="year-select year-select-link year-select-icon" href="{{ route('mypage.attendances.create') }}" title="参加記録を追加" aria-label="参加記録を追加"><i class="fa-solid fa-plus"></i></a>
                         @endif
+                        {{-- カード ⇔ 一覧（細いカード）の切り替え。Yuki's Setlists の一覧と同じボタンで、選んだ表示も共通 --}}
+                        @include('sl_setlists._view_toggle', ['order' => null, 'defaultOrder' => null])
+                        {{-- ツアーごとにまとめる切り替え（アーティストで絞り込んだ一覧で、同じツアーに2公演以上あるときだけ。Posted の絞り込みのときは出さない）。
+                             まとめる一覧（$tourItems）もここで作る（Yuki's Setlists のアーティストのページと同じく古い順で、番号はツアーごと。同じツアー（Database・マイページのツアー、
+                             Yuki's Setlists の公演はつながっている Database のツアー）をまとめる。ツアーの無いフェスは同じタイトルで、それ以外は1公演ずつ） --}}
+                        @php $tourItems = []; @endphp
+                        @if ($artistId && !$postedOnly && !$song)
+                        @php
+                            $tourKeyOf = function ($attendance) {
+                                // Yuki の一覧の行（Yuki's Setlists の公演から作った行。YukiSetlistRows）
+                                if (is_string($attendance->id) && str_starts_with($attendance->id, 'sl-')) {
+                                    return $attendance->sl_db_concert_id ? 'official-' . $attendance->sl_db_concert_id : ($attendance->sl_fes_title ? 'fes-' . $attendance->sl_fes_title : 'one-' . $attendance->id);
+                                }
+                                if ($attendance->is_sl_post) {
+                                    $slSetlist = $attendance->slSetlist;
+                                    return $slSetlist?->db_concert_id ? 'official-' . $slSetlist->db_concert_id : ($slSetlist?->fes ? 'fes-' . $slSetlist->title : 'one-' . $attendance->id);
+                                }
+                                $tour = $attendance->attendedTour;
+                                return $tour?->id ? ($tour instanceof \App\Models\DbConcert ? 'official-' : 'user-') . $tour->id : 'one-' . $attendance->id;
+                            };
+                            $tourGroupsOfAttendances = $attendances->sortBy(fn ($a) => [$a->attended_date?->toDateString(), $a->id])->groupBy($tourKeyOf)->values();
+                            $tourItems = $tourGroupsOfAttendances->map(function ($rows, $groupIndex) use ($attendanceUrl, $postedAttr, $showPostedCol, $postedInner, $venue, $userIdParam) {
+                                $first = $rows->first();
+                                $tour = $first->attendedTour;
+                                return [
+                                    'number' => $groupIndex + 1,
+                                    'ids' => $rows->pluck('id')->all(),
+                                    'title' => ($first->sl_tour_title ?? null) ?: ($tour->title ?? '-'),
+                                    'card' => $rows->count() === 1 ? [
+                                        'date' => $first->attended_date?->toDateString(),
+                                        'title' => $tour->title ?? '-', 'url' => $attendanceUrl($first),
+                                        'venue' => !$venue ? $first->venue : null,
+                                        'venueUrl' => $first->venue ? route('mypage.attendances.index', $userIdParam + ['venue' => $first->venue]) : null,
+                                        'cardAttrs' => $postedAttr($first),
+                                        'cardExtra' => $showPostedCol ? $postedInner($first) : '',
+                                        'coverUrl' => $first->cover_image_url ?? null,
+                                    ] : null,
+                                    'shows' => $rows->map(fn ($attendance) => [
+                                        'date' => $attendance->attended_date?->toDateString(), 'venue' => $attendance->venue,
+                                        'url' => $attendanceUrl($attendance),
+                                        'extra' => $showPostedCol ? $postedInner($attendance) : '',
+                                    ])->all(),
+                                ];
+                            })->all();
+                        @endphp
+                        @endif
+                        @php $canGroupTours = collect($tourItems)->contains(fn ($item) => count($item['ids']) > 1); @endphp
+                        @if ($canGroupTours)
+                            @include('sl_setlists._group_toggle')
+                        @endif
                         {{-- ライブの種別（Yuki's Setlists と同じ）：Live（ツアー・単発ライブ）/ Fes（フェス・イベント） --}}
                         <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
                             <option value="" disabled>Live Type</option>
@@ -298,14 +348,15 @@
         @endif
         @if (!$attendances->isEmpty() && !$song)
             {{-- 一覧のカード（Yuki's Setlists の一覧と同じ sl_setlists._card）。全件はこれからのライブと今までのライブ（新しい順）に分ける。
-                 アーティスト・会場で絞り込んだ一覧も新しい順、年で絞り込んだ一覧は今までどおり古い順。# は全件の Past Shows とアーティストの一覧は大きい数から、会場の一覧は上から数える。
+                 会場で絞り込んだ一覧も新しい順、アーティスト・年で絞り込んだ一覧は古い順。# は全件の Past Shows は大きい数から、アーティスト・会場の一覧は上から数える。
                  アーティストはフェスと、アーティストで絞り込んだ一覧では出さない。会場は会場で絞り込んだ一覧では出さない --}}
             @php
                 $today = now()->toDateString();
                 $isUpcoming = fn ($a) => $a->attended_date && $a->attended_date->toDateString() > $today;
                 $cardGroups = ($artistId || $year || $venue)
                     ? [$artistId
-                        ? ['label' => null, 'rows' => $attendances->reverse()->values(), 'countDown' => true]
+                        // アーティストの一覧は古い順（Yuki's Setlists のアーティストのページ・ツアーごとのまとめ表示と同じ）
+                        ? ['label' => null, 'rows' => $attendances->values(), 'countDown' => false]
                         // 会場は新しい順で、# は上から（Yuki's Setlists の会場のページと同じ）
                         : ($venue && !$year
                             ? ['label' => null, 'rows' => $attendances->reverse()->values(), 'countDown' => false]
@@ -315,6 +366,10 @@
                         ['label' => 'Past Shows', 'rows' => $attendances->reject($isUpcoming)->reverse()->values(), 'countDown' => true],
                     ]));
             @endphp
+            {{-- ツアーごとにまとめる表示（まとめるの切り替えがあるときだけ。一覧の表示でまとめるを選んだときだけ CSS で出す。$tourItems は上の見出しで作る） --}}
+            @if ($canGroupTours)
+                @include('sl_setlists._tour_groups', ['tourItems' => $tourItems])
+            @endif
             @foreach ($cardGroups as $group)
                 {{-- Upcoming Shows / Past Shows は見出しを押すと折りたたむ（Yuki's Setlists の一覧と同じ） --}}
                 @php $isAccordion = (bool) $group['label']; @endphp
@@ -324,7 +379,7 @@
                 @elseif ($group['label'])
                     <h3 style="margin-top: {{ $loop->first ? '0' : '30px' }}; margin-bottom: 15px;">{{ $group['label'] }}</h3>
                 @endif
-                <div class="live-list-cards" data-count-down="{{ $group['countDown'] ? '1' : '0' }}">
+                <div class="live-list-cards live-list-venue-pc{{ $canGroupTours ? ' live-list-by-show' : '' }}" data-count-down="{{ $group['countDown'] ? '1' : '0' }}">
                     @foreach ($group['rows'] as $attendance)
                         @php
                             $tour = $attendance->attendedTour;
@@ -340,7 +395,7 @@
                             'artistUrl' => $artistRef ? route('mypage.attendances.index', $userIdParam + ['artist_id' => $artistRef]) : null,
                             'venue' => !$venue ? $attendance->venue : null,
                             'venueUrl' => $attendance->venue ? route('mypage.attendances.index', $userIdParam + ['venue' => $attendance->venue]) : null,
-                            'cardAttrs' => $postedAttr($attendance),
+                            'cardAttrs' => ' data-setlist-ids="' . $attendance->id . '"' . $postedAttr($attendance),
                             'cardExtra' => $showPostedCol ? $postedInner($attendance) : '',
                             'coverUrl' => $attendance->cover_image_url ?? null,
                         ])

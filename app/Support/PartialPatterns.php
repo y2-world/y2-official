@@ -58,6 +58,9 @@ class PartialPatterns
             $label = fn ($p) => \App\Support\PatternTitle::textLines($p, $withVenue) ?: ['パターン' . ($all->search(fn ($x) => $x->id === $p->id) + 1)];
             $titles = ($groupTitlesByTour[$tourId] ?? collect())->groupBy('row')->map(fn ($rows) => $rows->pluck('title', 'order_no'));
             $names = [];
+            // 公演日だけが並ぶとき（段のタイトル・パターンのタイトルが無い）は、パターンをまたいで日付の順に並べ直す（公演日 => 1行）
+            $datedLines = [];
+            $onlyDates = true;
             foreach ($all->groupBy(fn ($p) => $p->row ?? 1) as $row => $rowPatterns) {
                 $rowTitles = $titles[$row] ?? collect();
                 $groups = [];
@@ -74,12 +77,24 @@ class PartialPatterns
                     }
                     if ($g['title'] && count($playedInGroup) === count($g['items'])) {
                         $names[] = $g['title'];
+                        $onlyDates = false;
                     } else {
                         foreach ($playedInGroup as $p) {
                             array_push($names, ...$label($p));
+                            $byKey = \App\Support\PatternTitle::dateLabelsByKey($p, $withVenue);
+                            if ($byKey === [] || trim(strip_tags((string) $p->subtitle)) !== '') {
+                                $onlyDates = false;
+                            }
+                            $datedLines += $byKey;
                         }
                     }
                 }
+            }
+            if ($onlyDates && $datedLines) {
+                // 同じ日は 1部・2部…、昼公演 → 夜公演の順（文字の順だと夜が先になる）
+                $sortKey = fn ($key) => str_replace(['昼公演', '夜公演'], ['0', '1'], $key);
+                uksort($datedLines, fn ($a, $b) => strcmp($sortKey($a), $sortKey($b)));
+                $names = array_values($datedLines);
             }
             $result[$tourId] = $names;
         }

@@ -6743,6 +6743,8 @@ td.posted-cell {
 .live-list-compact .live-list-card.has-cover .live-list-card-artist { color: #718096; }
 .live-list-compact .live-list-card.has-cover .live-list-card-extra a.posted-link { color: #764ba2; }
 .live-list-compact .live-list-card.has-cover .live-list-card-extra a.posted-add { color: #764ba2; border-color: #764ba2; }
+/* マウスを乗せたときは、ほかの「+」と同じく紫の地に白（上の色の指定が強く、白にならず全部紫になっていた） */
+.live-list-compact .live-list-card.has-cover .live-list-card-extra a.posted-add:hover { color: white; }
 @media (min-width: 768px) {
     .live-list-compact .live-list-card { font-size: 13px; }
     .live-list-compact .live-list-card-artist { max-width: 220px; }
@@ -7086,4 +7088,114 @@ tr.table-empty-row > td {
 .attendance-setlist-cards {
     max-width: 770px;
     margin: 0 auto;
+}
+
+/* Yuki's Setlists のアーティストのページ：ツアーごとにまとめる表示（一覧の表示＝細いカードのときだけ）。
+   切り替えのボタンも一覧の表示のときだけ出す。カードの表示では公演ごとのカード（.live-list-by-show）を出す */
+.live-list-group-toggle { display: none !important; }
+.live-list-compact .live-list-group-toggle { display: inline-flex !important; }
+.live-list-group-tour .year-select.year-select-icon.live-list-group-toggle { background: white; color: #667eea; }
+.live-list-by-tour { display: none; }
+.live-list-compact.live-list-group-tour .live-list-by-tour { display: grid; }
+.live-list-compact.live-list-group-tour .live-list-by-show { display: none; }
+.live-list-compact .live-list-card.live-list-tour { display: block; }
+.live-list-tour-summary {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 12px;
+    list-style: none;
+    cursor: pointer;
+}
+.live-list-tour-summary::-webkit-details-marker { display: none; }
+.live-list-tour-summary .live-list-card-no { min-width: 2.2em; color: #888; }
+.live-list-tour-summary .live-list-card-title { overflow-wrap: anywhere; }
+.live-list-tour-icon { color: #a0aec0; font-size: 0.85em; transition: transform 0.2s ease; }
+.live-list-tour:not([open]) .live-list-tour-icon { transform: rotate(-90deg); }
+/* 開いたときの公演の行：一覧の細いカードと同じような小さいカード。左はツアーの行の日付の位置にそろえる */
+.live-list-tour-shows {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+    margin-left: calc(2.2em + 12px - 14px);
+}
+.live-list-tour-show {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: baseline;
+    padding: 6px 14px;
+    background: white;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    color: #2d3748;
+    text-decoration: none;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.live-list-tour-show:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(102, 126, 234, 0.18);
+    border-color: rgba(102, 126, 234, 0.3);
+    color: #2d3748;
+    text-decoration: none;
+}
+.live-list-tour-venue { overflow-wrap: anywhere; color: inherit; }
+.live-list-tour-venue:hover { color: inherit; text-decoration: none; }
+/* 開いたとき、中のカードを上から順に浮き出させる（参加記録のセトリのカードと同じ動き）。
+   閉じた中身は描き直されず、CSS だけでは2回目から動かないので、開くたびに JS（sl_setlists._tour_groups）で class を付け直す */
+.live-list-tour-show.is-rise-in {
+    animation: stampFilterIn 0.5s ease-out backwards; /* both だと終わったあとも transform が残り、マウスを乗せても浮かない */
+    animation-delay: calc(var(--i, 0) * 60ms);
+}
+/* 会場のリンクをカード全体に広げる（投稿の印はその上に重ねる） */
+.live-list-tour-venue::after { content: ''; position: absolute; inset: 0; border-radius: 8px; }
+.live-list-compact .live-list-tour-show .live-list-card-extra { grid-column: 3; grid-row: 1; align-self: center; }
+/* 一覧の表示の行の列の指定（.live-list-compact .live-list-card-…）がツアーの行・公演の行にも効くので、列を指定し直す */
+.live-list-compact .live-list-tour-summary .live-list-card-no { grid-column: 1; grid-row: 1; }
+.live-list-compact .live-list-tour-summary .live-list-card-date { grid-column: 2; grid-row: 1; }
+.live-list-compact .live-list-tour-summary .live-list-card-title { grid-column: 3; grid-row: 1; }
+.live-list-tour-date-space { visibility: hidden; }
+.live-list-compact .live-list-tour-summary .live-list-tour-icon { grid-column: 4; grid-row: 1; }
+.live-list-compact .live-list-tour-show .live-list-card-date { grid-column: 1; grid-row: 1; }
+.live-list-compact .live-list-tour-show .live-list-tour-venue { grid-column: 2; grid-row: 1; }
+/* アーティストのページとマイページの参加記録の一覧の、一覧の表示（公演ごと・まとめ表示の1公演の行。.live-list-venue-pc）：PC は空きがあるので、タイトルの右に会場を薄い色で（右寄せ。長いときは2行。スマホは出さない） */
+@media (min-width: 768px) {
+    .live-list-compact .live-list-by-tour > .live-list-card:not(.live-list-tour),
+    .live-list-compact .live-list-venue-pc > .live-list-card { grid-template-columns: auto auto minmax(0, 1fr) auto auto; }
+    .live-list-compact .live-list-by-tour > .live-list-card:not(.live-list-tour) .live-list-card-title,
+    .live-list-compact .live-list-venue-pc > .live-list-card .live-list-card-title { grid-column: 3; }
+    .live-list-compact .live-list-by-tour .live-list-card-venue,
+    .live-list-compact .live-list-venue-pc .live-list-card-venue {
+        grid-column: 4;
+        grid-row: 1;
+        align-self: baseline;
+        justify-self: end;
+        max-width: 260px;
+        font-size: inherit;
+        /* 長い会場名は折り返す（2行まで。それ以上は「…」） */
+        text-align: right;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+    }
+    .live-list-compact .live-list-by-tour .live-list-card-venue i,
+    .live-list-compact .live-list-venue-pc .live-list-card-venue i { display: none; }
+    /* 写真のあるカードの白い文字を、ふつうの色に戻す（一覧の表示では写真を出さない） */
+    .live-list-compact .live-list-by-tour .live-list-card.has-cover .live-list-card-venue,
+    .live-list-compact .live-list-venue-pc .live-list-card.has-cover .live-list-card-venue { color: #718096; }
+    .live-list-compact .live-list-by-tour .live-list-card.has-cover .live-list-card-venue:hover,
+    .live-list-compact .live-list-venue-pc .live-list-card.has-cover .live-list-card-venue:hover { color: #667eea; }
+    /* アーティスト名のある行（マイページの絞り込みなし）：番号・日付・アーティスト・タイトル・会場・投稿の印 */
+    .live-list-compact .live-list-venue-pc > .live-list-card:has(> .live-list-card-artist) { grid-template-columns: auto auto auto minmax(0, 1fr) auto auto; }
+    .live-list-compact .live-list-venue-pc > .live-list-card:has(> .live-list-card-artist) .live-list-card-title { grid-column: 4; }
+    .live-list-compact .live-list-venue-pc > .live-list-card:has(> .live-list-card-artist) .live-list-card-venue { grid-column: 5; }
+    .live-list-compact .live-list-venue-pc > .live-list-card:has(> .live-list-card-artist) .live-list-card-extra { grid-column: 6; }
+    /* 投稿の印（幅 22px）がある一覧では、印のない行にも同じ幅をあけて、会場の右端をそろえる */
+    .live-list-compact .live-list-venue-pc:has(.live-list-card-extra) > .live-list-card,
+    .live-list-compact .live-list-by-tour:has(.live-list-card-extra) > .live-list-card:not(.live-list-tour) { grid-template-columns: auto auto minmax(0, 1fr) auto 22px; }
+    .live-list-compact .live-list-venue-pc:has(.live-list-card-extra) > .live-list-card:has(> .live-list-card-artist) { grid-template-columns: auto auto auto minmax(0, 1fr) auto 22px; }
 }

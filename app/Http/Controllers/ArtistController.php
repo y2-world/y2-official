@@ -106,9 +106,16 @@ class ArtistController extends Controller
         ->when($filterType === '1', fn ($query) => $query->where('fes', 0))
         ->when($filterType === '2', fn ($query) => $query->whereIn('fes', [1, 2]))
         ->tap(fn ($query) => \App\Support\YukiSetlistRows::filterPosted($query))
-        ->chronological($order === 'old' ? 'asc' : 'desc')
-        ->paginate(100)
-        ->withQueryString();
+        ->chronological($order === 'old' ? 'asc' : 'desc');
+
+        // ツアーごとにまとめる表示（一覧の表示＝細いカードのときだけ。カードの表示では公演ごとのまま）：Database のツアー（db_concert_id）が同じ公演を1つにまとめる。
+        // ツアーにつながっていない公演は1公演ずつ（フェスは同じタイトルでまとめる）。並びはページの並び順で、ツアーが最初に出てくるところ。番号はツアーごと。
+        // 公演ごととツアーごとの切り替えはページの中で（アニメを付けるため）。どちらを選んだかはブラウザに覚えておくので、両方を出しておき CSS で出し分ける
+        $tourGroups = (clone $setlists)->with('dbConcert')->get()
+            // フェスは Database のツアーにつながっていないので、同じタイトル（ap bank fes '23 の2日など）でまとめる
+            ->groupBy(fn ($setlist) => $setlist->db_concert_id ? 'c' . $setlist->db_concert_id : ($setlist->fes ? 'f' . $setlist->title : 's' . $setlist->id))
+            ->values();
+        $setlists = $setlists->paginate(100)->withQueryString();
 
         // 年のセレクトは、このアーティストのセットリスト（フェスの出演も含む）がある年だけ
         $years = SlSetlist::where(function ($query) use ($artist, $artistId) {
@@ -154,6 +161,7 @@ class ArtistController extends Controller
             'order' => $order,
             'hasDatabase' => $hasDatabase,
             'setlists' => $setlists,
+            'tourGroups' => $tourGroups,
             'artist' => $artist,
             'artists' => $artists,
             'artistGroups' => $artistGroups,

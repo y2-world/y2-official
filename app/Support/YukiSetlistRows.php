@@ -40,7 +40,7 @@ class YukiSetlistRows
             $normalized = $sameVenues->map(fn ($name) => ArtistLink::normalize((string) $name))->flip();
             $query->whereIn('venue', $slVenues->filter(fn ($name) => isset($normalized[ArtistLink::normalize($name)]))->values()->all());
         }
-        $setlists = $query->chronological()->get();
+        $setlists = $query->with('dbConcert')->chronological()->get();
         if ($song) {
             $slSongIds = static::slSongIdsFor($song);
             $setlists = $setlists->filter(fn ($setlist) => (bool) array_intersect(static::songIdsIn($setlist), $slSongIds))->values();
@@ -60,6 +60,10 @@ class YukiSetlistRows
 
             return (object) [
                 'id' => 'sl-' . $setlist->id,
+                // ツアーごとのまとめ表示用：つながっている Database のツアーと、そのツアー名（無ければ null。フェスは同じタイトルでまとめる）
+                'sl_db_concert_id' => $setlist->db_concert_id,
+                'sl_tour_title' => $setlist->dbConcert?->title,
+                'sl_fes_title' => $isFes ? $setlist->title : null,
                 'attended_date' => Carbon::parse($date),
                 'venue' => $setlist->venue,
                 'is_official' => true,
