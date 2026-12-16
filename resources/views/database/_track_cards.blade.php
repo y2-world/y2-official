@@ -17,6 +17,8 @@
         }
     }
 @endphp
+{{-- 幅は参加記録の曲リストと同じ（.attendance-setlist-cards） --}}
+<div class="attendance-setlist-cards">
 @foreach ($sections as $section)
     @if ($section['label'])
         <div class="setlist-card-section-label">{{ $section['label'] }}</div>
@@ -39,6 +41,7 @@
         @endforeach
     </div>
 @endforeach
+</div>
 
 {{-- 参加記録の詳細と同じく、カードを上から順に浮き出させる --}}
 @once

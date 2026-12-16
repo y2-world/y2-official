@@ -7081,3 +7081,9 @@ tr.table-empty-row > td {
         font-size: 0.6rem !important;
     }
 }
+
+/* 参加記録・アルバムの曲のカード：幅は Yuki's Setlists の一覧のカード（.live-list-page の中の .live-list-card、PC は 770px）と同じ。中央に置く */
+.attendance-setlist-cards {
+    max-width: 770px;
+    margin: 0 auto;
+}

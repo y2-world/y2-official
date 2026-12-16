@@ -153,7 +153,10 @@
                             {{-- Yuki's Setlists の公演が消えて、つながりが外れた投稿 --}}
                             <p style="text-align: center; color: #999; padding: 20px 0;">セットリストが見つかりません。</p>
                         @else
+                        {{-- 幅は Yuki's Setlists のセットリストと同じ（最低 350px で曲名に合わせて広がり、中央に置く） --}}
+                        <div class="attendance-setlist-cards">
                         @include('mypage.attendances._setlist_cards', ['setlistModel' => $isSlPost ? $slSetlistModel : ($isOfficial ? $attendance->dbSetlist : $attendance->userSetlist), 'songs' => $songs, 'kind' => $isOfficial ? 'official' : 'user', 'isFromTimeline' => $isFromTimeline, 'posterParam' => $posterParam, 'selectedDailySongs' => $attendance->selected_daily_songs ?? []])
+                        </div>
                         @endif
                     </div>
                     @if ($hasLiveStats)
