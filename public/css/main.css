@@ -5743,6 +5743,9 @@ a.setlist-card:hover {
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
         scrollbar-width: none;
+        /* 横スクロールの段ははみ出しを切り取るので、ボタンの上下の枠線が切れないよう上下に 2px あける（そのぶん外の余白を減らし、位置は同じ） */
+        padding: 2px 0;
+        margin: 8px 0 23px;
     }
 
     .stats-tab-bar::-webkit-scrollbar {
