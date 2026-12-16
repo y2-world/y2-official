@@ -215,7 +215,7 @@ document.addEventListener('change', function (e) {
     <h2 class="section-title"><i class="fas fa-seedling"></i> Yet to Hear
     <span class="section-title-desc">このライブで演奏された曲のうち、まだ生で聴いていない曲</span></h2>
     <div class="stats-table-container">
-        <table class="stats-table">
+        <table class="stats-table yet-to-hear-table">
             <thead><tr><th>Song Title</th><th>Last Performed</th></tr></thead>
             <tbody>
                 @foreach ($liveStats['yetToHear'] as $index => $row)

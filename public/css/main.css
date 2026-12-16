@@ -7060,3 +7060,20 @@ tr.table-empty-row > td {
         width: 1%;
     }
 }
+
+/* ライブのページの Analyze の Yet to Hear（スマホ）：曲名の列は曲名の長さに合わせ、残りを Last Performed の列にする
+   （Last Performed の列に幅を取られ、「アーセンの憂鬱」が2行になっていた）。
+   曲名の列は画面の幅の 55% まで。それより長い曲名だけ折り返す（1行に固定すると、長い曲名で表が横にはみ出す） */
+@media (max-width: 768px) {
+    .stats-table.yet-to-hear-table td.song-title {
+        width: 1%;
+    }
+    .stats-table.yet-to-hear-table td.song-title > a {
+        display: inline-block;
+        width: max-content;
+        max-width: 55vw;
+    }
+    .stats-table.yet-to-hear-table td.song-title wbr {
+        display: none;
+    }
+}
