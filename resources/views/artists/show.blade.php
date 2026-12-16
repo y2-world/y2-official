@@ -24,7 +24,7 @@
                     @php $typeUrl = fn ($type) => url('/setlists/artists', $artist->id) . (($q = http_build_query(array_filter(['year' => $filterYear, 'type' => $type]))) ? '?' . $q : ''); @endphp
                     {{-- スタンプ帳は曲が登録されているアーティストだけ（公式の Database に曲が無ければ、結び付いたマイページのアーティストの曲で） --}}
                     @php $hasStampBook = \App\Models\DbSong::where('artist_id', $artist->id)->exists() || \App\Support\ArtistLink::userArtistFor($artist)?->songs()->exists(); @endphp
-                    @include('sl_setlists._stats_icons', ['statsUrl' => route('stats.artist', $artist->id), 'stampsUrl' => $hasStampBook ? route('stats.stamps', $artist->id) : null])
+                    @include('sl_setlists._stats_icons', ['statsUrl' => route('stats.artist', $artist->id), 'stampsUrl' => $hasStampBook ? route('stats.stamps', $artist->id) : null, 'showMap' => false])
                     @include('sl_setlists._view_toggle', ['order' => $order, 'defaultOrder' => 'old'])
                     {{-- ツアーごとにまとめる切り替え（同じツアーに2公演以上あるときだけ） --}}
                     @if ($tourGroups->contains(fn ($group) => count($group) > 1))
