@@ -122,6 +122,7 @@
                     .same-fes-artists--hero .same-fes-artist, .same-fes-artists--hero .same-fes-add { border-color: rgba(255, 255, 255, 0.7); background: transparent; color: white; }
                     .same-fes-artists--hero .same-fes-artist:hover, .same-fes-artists--hero .same-fes-add:hover,
                     .same-fes-artists--hero .same-fes-artist--current { background: white; border-color: white; color: #764ba2; }
+                    .same-fes-artists--hero .same-fes-artist--current:hover { background: transparent; border-color: rgba(255, 255, 255, 0.7); color: white; }
                 </style>
             @endif
         </div>

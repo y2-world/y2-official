@@ -338,7 +338,7 @@ class AttendanceController extends Controller
             }
             // Database にライブが無い公演（Yuki's Setlists の公演のまま投稿する）
             foreach (array_merge($yukiCandidates['slOnly'], $yukiCandidates['slPlanned']) as $candidate) {
-                $choices[] = route('mypage.attendances.sl_form', ['slSetlistId' => $candidate['setlist']->id, 'artistId' => $candidate['artist_id']]);
+                $choices[] = route('mypage.attendances.sl_form', ['slSetlistId' => $candidate['setlist']->id, 'artistId' => $candidate['artist_id']] + (filled($candidate['label'] ?? null) ? ['label' => $candidate['label']] : []));
             }
             // 選べるものが1つならそのまま進む。
             // フェスの日（と、参加記録のページの参加アーティストの「+」から来たとき（?choose=1））は、1つでもアーティストを選ぶ画面を出す
@@ -367,13 +367,11 @@ class AttendanceController extends Controller
             }
             $artistNames = Artist::pluck('name', 'id');
             foreach (\App\Models\SlSetlist::whereDate('date', $filterDate)->where('fes', '!=', 0)->orderBy('id')->get() as $setlist) {
-                foreach (array_merge((array) $setlist->fes_setlist, (array) $setlist->fes_encore) as $block) {
-                    // 2人以上で歌ったステージは、歌った人それぞれ
-                    foreach (\App\Support\Performers::ids($block) as $performerId) {
-                        $name = $artistNames[$performerId] ?? null;
-                        if ($name !== null && !isset($stageOrder[\App\Support\ArtistLink::normalize($name)])) {
-                            $stageOrder[\App\Support\ArtistLink::normalize($name)] = count($stageOrder);
-                        }
+                // 投稿の単位（アーティスト、コーナー名のブロックはコーナー名）の出演順。カードと同じ名前で並べる
+                foreach (\App\Support\YukiSetlistCandidates::stageEntries($setlist) as $stageEntry) {
+                    $name = $stageEntry['label'] ?? $artistNames[$stageEntry['artist_id']] ?? null;
+                    if ($name !== null && !isset($stageOrder[\App\Support\ArtistLink::normalize($name)])) {
+                        $stageOrder[\App\Support\ArtistLink::normalize($name)] = count($stageOrder);
                     }
                 }
             }
@@ -383,7 +381,7 @@ class AttendanceController extends Controller
                 ->map(function ($attendance) {
                     $tour = $attendance->attendedTour;
 
-                    return ['artist' => $tour->artist->name, 'registered' => true,
+                    return ['artist' => $tour instanceof DbConcert ? $tour->stageName() : $tour->artist->name, 'registered' => true,
                         'url' => route('mypage.attendances.show', ['attendance' => $attendance])];
                 })
                 ->unique('artist')->values()->all();
@@ -1131,24 +1129,27 @@ class AttendanceController extends Controller
     }
 
     // Database にライブが無い公演（Yuki 本人）：Yuki's Setlists の公演のまま投稿する画面。フェスは出演者ごと（$artistId のステージ）
-    public function slForm($slSetlistId, $artistId)
+    public function slForm(Request $request, $slSetlistId, $artistId)
     {
-        [$setlist, $artist] = $this->slTarget((int) $slSetlistId, (int) $artistId);
+        // コーナー名のブロック（?label=）は、同じ人のほかのブロックとは別の投稿
+        $label = filled($request->query('label')) ? (string) $request->query('label') : null;
+        [$setlist, $artist] = $this->slTarget((int) $slSetlistId, (int) $artistId, $label);
         $date = substr((string) $setlist->date, 0, 10);
-        if ($posted = $this->slPosted($setlist, (int) $artist->id)) {
+        if ($posted = $this->slPosted($setlist, (int) $artist->id, $label)) {
             return redirect()->route('mypage.attendances.show', $posted)->with('success', 'この公演はすでに登録されています。');
         }
 
         // この公演にもう付いているカバー写真を最初から選んでおく（form と同じ）
         $coverUrl = \App\Support\YukiSetlistRows::coverFor($setlist->id);
 
-        return view('mypage.attendances.sl_form', compact('setlist', 'artist', 'date', 'coverUrl'));
+        return view('mypage.attendances.sl_form', compact('setlist', 'artist', 'date', 'coverUrl', 'label'));
     }
 
     public function slStore(Request $request)
     {
-        [$setlist, $artist] = $this->slTarget((int) $request->input('sl_setlist_id'), (int) $request->input('sl_artist_id'));
-        if ($posted = $this->slPosted($setlist, (int) $artist->id)) {
+        $label = filled($request->input('sl_label')) ? (string) $request->input('sl_label') : null;
+        [$setlist, $artist] = $this->slTarget((int) $request->input('sl_setlist_id'), (int) $request->input('sl_artist_id'), $label);
+        if ($posted = $this->slPosted($setlist, (int) $artist->id, $label)) {
             return redirect()->route('mypage.attendances.show', $posted)->with('success', 'この公演はすでに登録されています。');
         }
         $validator = Validator::make($request->all(), [
@@ -1162,6 +1163,7 @@ class AttendanceController extends Controller
         $data = $this->withCoverImage($request, [
             'sl_setlist_id' => $setlist->id,
             'sl_artist_id' => $artist->id,
+            'sl_label' => $label,
             'attended_date' => substr((string) $setlist->date, 0, 10),
             'venue' => trim((string) $setlist->venue),
         ]);
@@ -1174,10 +1176,11 @@ class AttendanceController extends Controller
     // Yuki's Setlists の公演の曲目を、Database のパターンの形（保存しない DbSetlist）にする。単独のライブは本編とアンコール、
     // フェスはその出演者のステージの曲。曲は Database の曲につながっていればその曲、つながっていなければ曲名の文字にして、
     // Yuki's Setlists のその曲のページへのリンク（_link）を付ける
-    private function slSetlistModel(\App\Models\SlSetlist $slSetlist, int $artistId, DbConcert $tour): DbSetlist
+    private function slSetlistModel(\App\Models\SlSetlist $slSetlist, int $artistId, DbConcert $tour, ?string $label = null): DbSetlist
     {
+        // フェスはその投稿の単位（アーティスト、コーナー名のブロックはそのブロック）の曲
         [$main, $encore] = $slSetlist->fes
-            ? [\App\Support\YukiSetlistCandidates::stages($slSetlist)[$artistId] ?? [], []]
+            ? [\App\Support\YukiSetlistCandidates::stageItems($slSetlist, $artistId, $label) ?? [], []]
             : [(array) ($slSetlist->setlist ?? []), (array) ($slSetlist->encore ?? [])];
         $slSongs = \App\Models\SlSong::whereIn('id', collect([$main, $encore])->flatten(1)->pluck('song')->filter(fn ($song) => is_numeric($song))->all())->get()->keyBy('id');
         $convert = fn (array $items) => array_map(function ($item) use ($slSongs) {
@@ -1209,25 +1212,26 @@ class AttendanceController extends Controller
     }
 
     // Yuki's Setlists の公演と出演者。Yuki 本人だけ・その公演に出た人だけ（フェスはステージのある人、単独のライブは公演のアーティスト）
-    private function slTarget(int $slSetlistId, int $artistId): array
+    private function slTarget(int $slSetlistId, int $artistId, ?string $label = null): array
     {
         abort_unless(Auth::guard('external')->user()?->is_yuki, 403);
         $setlist = \App\Models\SlSetlist::findOrFail($slSetlistId);
-        // これからの公演は、まだステージ（曲目）が無いことがあるので、公演のアーティストでもよい
-        abort_unless(array_key_exists($artistId, \App\Support\YukiSetlistCandidates::stages($setlist)) || (int) $setlist->artist_id === $artistId, 404);
+        // これからの公演は、まだステージ（曲目）が無いことがあるので、公演のアーティストでもよい（コーナー名のブロックは、そのブロックがあるときだけ）
+        abort_unless(\App\Support\YukiSetlistCandidates::stageItems($setlist, $artistId, $label) !== null || ($label === null && (int) $setlist->artist_id === $artistId), 404);
 
         return [$setlist, Artist::findOrFail($artistId)];
     }
 
     // もう投稿したその公演の記録（投稿の候補と同じ決め方：単独のライブはその日の投稿、フェスはその日のその出演者の投稿）
-    private function slPosted(\App\Models\SlSetlist $setlist, int $artistId): ?ExternalUserAttendance
+    private function slPosted(\App\Models\SlSetlist $setlist, int $artistId, ?string $label = null): ?ExternalUserAttendance
     {
         $sameDay = Auth::guard('external')->user()->attendances()
             ->with(['dbSetlist.tour', 'dbConcert', 'userSetlist.concert.artist', 'userConcert.artist'])
             ->whereDate('attended_date', substr((string) $setlist->date, 0, 10))->orderBy('id')->get();
 
         return $setlist->fes
-            ? $sameDay->first(fn ($attendance) => (int) \App\Support\YukiSetlistCandidates::artistIdOf($attendance) === $artistId)
+            ? $sameDay->first(fn ($attendance) => (int) \App\Support\YukiSetlistCandidates::artistIdOf($attendance) === $artistId
+                && (string) ($attendance->is_sl_post ? $attendance->sl_label : '') === (string) $label)
             : $sameDay->first();
     }
 
@@ -1321,7 +1325,7 @@ class AttendanceController extends Controller
         $artist = $tour->artist;
         $songs = $isOfficial ? DbSong::orderBy('sort_order', 'asc')->get() : UserSong::where('user_artist_id', $artist->id)->orderBy('sort_order', 'asc')->get();
         // Yuki's Setlists の公演の投稿：曲目を Database のパターンの形（保存しない DbSetlist）にして、ほかの投稿と同じカードで出す
-        $slSetlistModel = $isSlPost && $attendance->slSetlist ? $this->slSetlistModel($attendance->slSetlist, (int) $attendance->sl_artist_id, $tour) : null;
+        $slSetlistModel = $isSlPost && $attendance->slSetlist ? $this->slSetlistModel($attendance->slSetlist, (int) $attendance->sl_artist_id, $tour, $attendance->sl_label) : null;
 
         $previous = null;
         $next = null;
@@ -1482,6 +1486,7 @@ class AttendanceController extends Controller
                         // Yuki's Setlists の公演の投稿は、同じ公演の同じ出演者とだけ比べる（フェスのほかの出演者の投稿とは重ならない）
                         ->where('sl_setlist_id', $attendance->sl_setlist_id)
                         ->where('sl_artist_id', $attendance->sl_artist_id)
+                        ->where('sl_label', $attendance->sl_label)
                 )->ignore($attendance->id),
             ],
             'venue' => ['required', 'string', 'max:255'],

@@ -168,6 +168,8 @@
             .fes-lineup--hero .fes-lineup-artist { border-color: rgba(255, 255, 255, 0.7); background: transparent; color: white; }
             .fes-lineup--hero .fes-lineup-artist:hover,
             .fes-lineup--hero .fes-lineup-artist--current { background: white; border-color: white; color: #764ba2; }
+            /* 開いているアーティストも、重ねたら色を反転（白抜き） */
+            .fes-lineup--hero .fes-lineup-artist--current:hover { background: transparent; border-color: rgba(255, 255, 255, 0.7); color: white; }
             .fes-lineup--hero .fes-lineup-artist--other-day { border-color: rgba(255, 255, 255, 0.35); color: rgba(255, 255, 255, 0.6); }
             .fes-lineup--hero .fes-lineup-artist--other-day:hover { background: rgba(255, 255, 255, 0.85); border-color: transparent; color: #764ba2; }
         </style>

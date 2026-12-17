@@ -21,7 +21,7 @@
                 'tour' => $candidate['title'],
                 'venue' => $candidate['venue'],
                 'date' => \Illuminate\Support\Carbon::parse($candidate['date'])->format('Y.m.d'),
-                'url' => route('mypage.attendances.sl_form', ['slSetlistId' => $candidate['setlist']->id, 'artistId' => $candidate['artist_id']]),
+                'url' => route('mypage.attendances.sl_form', ['slSetlistId' => $candidate['setlist']->id, 'artistId' => $candidate['artist_id']] + (filled($candidate['label'] ?? null) ? ['label' => $candidate['label']] : [])),
             ]))
             // 新しい公演が上（Database のある公演と無い公演が混ざっても日付の順）
             ->sortByDesc('rawDate')->values();
@@ -86,7 +86,7 @@
                                 {{-- これからの公演（Yuki's Setlists に日付・会場があるもの）は、「参加予定」の見出しを付けていちばん上に。押すと、その日付・会場の参加予定の登録へ --}}
                                 {{-- Database にライブが無い公演は、Yuki's Setlists の公演のまま参加予定に（日付の近い順に混ぜる） --}}
                                 @foreach (collect($yukiCandidates['planned'] ?? [])->map(fn ($candidate) => $candidate + ['url' => route('mypage.attendances.planned', ['tourId' => 'official-' . $candidate['tour']->id, 'date' => $candidate['date'], 'venue' => $candidate['venue']]), 'tourTitle' => $candidate['tour']->title])
-                                    ->concat(collect($yukiCandidates['slPlanned'] ?? [])->map(fn ($candidate) => $candidate + ['url' => route('mypage.attendances.sl_form', ['slSetlistId' => $candidate['setlist']->id, 'artistId' => $candidate['artist_id']]), 'tourTitle' => $candidate['title']]))
+                                    ->concat(collect($yukiCandidates['slPlanned'] ?? [])->map(fn ($candidate) => $candidate + ['url' => route('mypage.attendances.sl_form', ['slSetlistId' => $candidate['setlist']->id, 'artistId' => $candidate['artist_id']] + (filled($candidate['label'] ?? null) ? ['label' => $candidate['label']] : [])), 'tourTitle' => $candidate['title']]))
                                     ->sortBy('date')->values() as $candidate)
                                     <a href="{{ $candidate['url'] }}" class="select-card">
                                         <span class="select-card-body">

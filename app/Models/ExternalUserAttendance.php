@@ -14,6 +14,7 @@ class ExternalUserAttendance extends Model
         'user_concert_id',
         'sl_setlist_id',
         'sl_artist_id',
+        'sl_label',
         'attended_date',
         'venue',
         'selected_daily_songs',
@@ -171,6 +172,8 @@ class ExternalUserAttendance extends Model
             'type' => $setlist?->fes ? 2 : 1,
             'fes' => (bool) $setlist?->fes,
             'artist_id' => $this->sl_artist_id,
+            // コーナー名のブロックの投稿は、出演者の名前（stageName）をコーナー名にする
+            'guest_of' => $this->sl_label,
             'date1' => $setlist?->date ?? $this->attended_date,
             'venue' => $setlist?->venue ?? $this->venue,
         ]);

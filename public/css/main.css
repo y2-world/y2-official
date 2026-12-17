@@ -1012,6 +1012,11 @@ select {
     letter-spacing: 0;
     text-decoration: none;
 }
+/* コーナー名（押しても飛ばない）もボタンにして指のマークを出す */
+button.performer-pill {
+    cursor: pointer;
+    font-family: inherit;
+}
 .performer-pill:hover {
     background: #764ba2;
     color: white;

@@ -30,23 +30,25 @@ class YukiSetlistCandidates
         // 単独のライブはその日に投稿があれば出さず、フェスはまだ投稿していない出演者だけ出す
         $registeredDates = [];
         foreach ($yuki->attendances()->whereNotNull('attended_date')->with(['dbSetlist.tour', 'dbConcert', 'userSetlist.concert.artist', 'userConcert.artist'])->get() as $attendance) {
-            $registeredDates[$attendance->attended_date->format('Y-m-d')][(int) static::artistIdOf($attendance)] = true;
+            // コーナー名のブロックの投稿は、同じ人のほかのブロックとは別
+            $registeredDates[$attendance->attended_date->format('Y-m-d')][(int) static::artistIdOf($attendance) . '|' . ($attendance->is_sl_post ? (string) $attendance->sl_label : '')] = true;
         }
-        $isRegistered = fn (SlSetlist $setlist, string $date, int $artistId) => $setlist->fes
-            ? isset($registeredDates[$date][$artistId])
+        $isRegistered = fn (SlSetlist $setlist, string $date, int $artistId, ?string $label = null) => $setlist->fes
+            ? isset($registeredDates[$date][$artistId . '|' . (string) $label])
             : isset($registeredDates[$date]);
         $slToDbSong = SlSong::whereNotNull('db_song_id')->pluck('db_song_id', 'id');
         $artists = Artist::pluck('name', 'id');
         $matched = $unmatched = $slOnly = [];
         foreach (SlSetlist::where('date', '<=', now()->toDateString())->chronological('desc')->get() as $setlist) {
             $date = substr((string) $setlist->date, 0, 10);
-            foreach (static::stages($setlist) as $artistId => $items) {
-                if ($isRegistered($setlist, $date, (int) $artistId)) {
+            foreach (static::stageEntries($setlist) as ['artist_id' => $artistId, 'label' => $label, 'items' => $items]) {
+                if ($isRegistered($setlist, $date, (int) $artistId, $label)) {
                     continue;
                 }
-                $entry = ['date' => $date, 'title' => $setlist->title, 'artist' => $artists[$artistId] ?? '', 'fes' => (bool) $setlist->fes];
-                $tour = ($setlist->db_concert_id && !$setlist->fes ? DbConcert::find($setlist->db_concert_id) : null)
-                    ?? static::tourOn((int) $artistId, $date);
+                $entry = ['date' => $date, 'title' => $setlist->title, 'artist' => $label ?? $artists[$artistId] ?? '', 'label' => $label, 'fes' => (bool) $setlist->fes];
+                // コーナー名のブロックは Database のライブにつながないで、Yuki's Setlists の公演のまま投稿する
+                $tour = $label !== null ? null : (($setlist->db_concert_id && !$setlist->fes ? DbConcert::find($setlist->db_concert_id) : null)
+                    ?? static::tourOn((int) $artistId, $date));
                 $patterns = $tour ? static::patternsOn($tour, $date) : collect();
                 if ($patterns->isEmpty()) {
                     $unmatched[] = $entry + ['tour' => $tour];
@@ -72,16 +74,17 @@ class YukiSetlistCandidates
         $planned = $slPlanned = [];
         foreach (SlSetlist::where('date', '>', now()->toDateString())->chronological()->get() as $setlist) {
             $date = substr((string) $setlist->date, 0, 10);
-            foreach (array_keys(static::stages($setlist)) ?: array_filter([(int) $setlist->artist_id]) as $artistId) {
-                if ($isRegistered($setlist, $date, (int) $artistId)) {
+            $plannedEntries = static::stageEntries($setlist) ?: array_map(fn ($id) => ['artist_id' => $id, 'label' => null], array_filter([(int) $setlist->artist_id]));
+            foreach ($plannedEntries as ['artist_id' => $artistId, 'label' => $label]) {
+                if ($isRegistered($setlist, $date, (int) $artistId, $label)) {
                     continue;
                 }
-                $tour = ($setlist->db_concert_id && !$setlist->fes ? DbConcert::find($setlist->db_concert_id) : null)
-                    ?? static::tourOn((int) $artistId, $date);
+                $tour = $label !== null ? null : (($setlist->db_concert_id && !$setlist->fes ? DbConcert::find($setlist->db_concert_id) : null)
+                    ?? static::tourOn((int) $artistId, $date));
                 if (!$tour) {
                     // Database にライブが無い公演は、Yuki's Setlists の公演のまま参加予定にする
                     if (isset($artists[$artistId])) {
-                        $slPlanned[] = ['date' => $date, 'title' => $setlist->title, 'artist' => $artists[$artistId], 'artist_id' => (int) $artistId, 'fes' => (bool) $setlist->fes,
+                        $slPlanned[] = ['date' => $date, 'title' => $setlist->title, 'artist' => $label ?? $artists[$artistId], 'label' => $label, 'artist_id' => (int) $artistId, 'fes' => (bool) $setlist->fes,
                             'venue' => trim((string) $setlist->venue), 'setlist' => $setlist];
                     }
                     continue;
@@ -182,6 +185,47 @@ class YukiSetlistCandidates
         }
 
         return $stages;
+    }
+
+    // その公演の投稿の単位（[['artist_id', 'label', 'items'], ...]。出演順）。ふつうはアーティストごとにそのステージの曲をまとめる（stages と同じ）。
+    // コーナー名のブロック（「櫻井和寿 × 小林武史」など）はブロックが別なので、別の単位にする（アーティストはそのブロックの1人目、label はコーナー名）
+    public static function stageEntries(SlSetlist $setlist): array
+    {
+        if (!$setlist->fes) {
+            return array_map(fn ($items) => ['artist_id' => (int) $setlist->artist_id, 'label' => null, 'items' => $items], static::stages($setlist));
+        }
+        $entries = [];
+        foreach (array_merge((array) ($setlist->fes_setlist ?? []), (array) ($setlist->fes_encore ?? [])) as $block) {
+            $isBlock = ($block['type'] ?? 'song') === 'block';
+            if ($isBlock && filled($block['label'] ?? null)) {
+                $first = \App\Support\Performers::ids($block)[0] ?? null;
+                if ($first === null) continue;
+                $key = $first . '|' . $block['label'];
+                $entries[$key] ??= ['artist_id' => (int) $first, 'label' => (string) $block['label'], 'items' => []];
+                $entries[$key]['items'] = array_merge($entries[$key]['items'], (array) ($block['songs'] ?? []));
+                continue;
+            }
+            // 2人以上で歌ったステージ（co_artists）は、歌った人それぞれのステージにも入れる
+            foreach (\App\Support\Performers::ids($block) as $performerId) {
+                $key = $performerId . '|';
+                $entries[$key] ??= ['artist_id' => (int) $performerId, 'label' => null, 'items' => []];
+                if ($isBlock) {
+                    $entries[$key]['items'] = array_merge($entries[$key]['items'], (array) ($block['songs'] ?? []));
+                } else {
+                    $entries[$key]['items'][] = $block;
+                }
+            }
+        }
+
+        return array_values($entries);
+    }
+
+    // その投稿の単位（アーティストとコーナー名）の曲目。無ければ null
+    public static function stageItems(SlSetlist $setlist, int $artistId, ?string $label): ?array
+    {
+        $entry = collect(static::stageEntries($setlist))->first(fn ($entry) => $entry['artist_id'] === $artistId && $entry['label'] === (filled($label) ? $label : null));
+
+        return $entry['items'] ?? null;
     }
 
     // その日のパターン。公演日（schedule_dates）にその日があるパターン。公演日のあるパターンが1つも当たらなければ、公演日の無いパターン
