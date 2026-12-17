@@ -98,7 +98,7 @@
                     {{-- 並びは出演順（Yuki's Setlists のステージの順）。分からないものは投稿した順で後ろに --}}
                     @foreach ($sameFesAttendances->push($attendance)->sortBy(fn ($other) => [($fesStageOrder ?? [])[\App\Support\ArtistLink::normalize((string) $other->attendedTour?->artist?->name)] ?? 9999, $other->id]) as $other)
                         @if ($other->id === $attendance->id)
-                            <span class="same-fes-artist same-fes-artist--current">{{ $tour instanceof \App\Models\DbConcert ? $tour->stageName() : $artist->name }}</span>
+                            <button type="button" class="same-fes-artist same-fes-artist--current">{{ $tour instanceof \App\Models\DbConcert ? $tour->stageName() : $artist->name }}</button>
                         @else
                             <a href="{{ route('mypage.attendances.show', $other) }}" class="same-fes-artist">{{ $other->attendedTour instanceof \App\Models\DbConcert ? $other->attendedTour->stageName() : $other->attendedTour->artist->name }}</a>
                         @endif
@@ -116,6 +116,7 @@
                         border: 1px solid #764ba2; color: #764ba2; font-size: 0.75rem; text-decoration: none; }
                     .same-fes-artist:hover, .same-fes-add:hover { background: #764ba2; color: white; text-decoration: none; }
                     .same-fes-artist--current { background: #764ba2; color: white; }
+                    button.same-fes-artist { cursor: pointer; font-family: inherit; }
                     /* 見出しの中（紫の上）：白抜き。開いているのは白地に紫 */
                     .same-fes-artists--hero { margin: 16px 0 4px; }
                     .same-fes-artists--hero .same-fes-artist, .same-fes-artists--hero .same-fes-add { border-color: rgba(255, 255, 255, 0.7); background: transparent; color: white; }

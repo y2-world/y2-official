@@ -141,7 +141,7 @@
                                 <button type="button" class="fes-lineup-artist" data-setlist-tab="{{ $setlistTab['key'] }}">{{ $setlistTab['name'] }}</button>
                             @endforeach
                         @elseif ($row['current'])
-                            <span class="fes-lineup-artist fes-lineup-artist--current">{{ $row['name'] }}</span>
+                            <button type="button" class="fes-lineup-artist fes-lineup-artist--current">{{ $row['name'] }}</button>
                         @else
                             <a href="{{ $row['url'] }}" class="fes-lineup-artist{{ $row['sameDay'] ? '' : ' fes-lineup-artist--other-day' }}"
                                title="{{ $row['sameDay'] ? '同じ日に出演' : '別の日に出演' }}">{{ $row['name'] }}</a>
