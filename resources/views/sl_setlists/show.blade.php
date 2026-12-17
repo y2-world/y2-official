@@ -14,12 +14,17 @@
         $heroCover = \App\Support\YukiSetlistRows::coverFor($setlists->id);
         // Yuki 本人は、見出しの写真のアイコンからカバー写真を足せる（投稿していない公演にも。投稿の写真と共用）
         $canEditCover = (bool) \Illuminate\Support\Facades\Auth::guard('external')->user()?->is_yuki;
+        // 編集ボタン（管理画面のこの公演の編集へ、別タブ）：Yuki でログインしているとき（マイページの Yuki か、管理画面の管理者 yuki。Database のライブのページと同じ）
+        $canEditSetlist = $canEditCover || (auth('web')->check() && !auth('web')->user()->external_user_id);
     @endphp
-    <div class="database-hero database-hero--detail{{ $heroCover ? ' has-cover-image cover-zoomable' : '' }}{{ $canEditCover ? ' has-hero-edit hero-edit-top' : '' }}" @if ($heroCover) style="--cover-image: url('{{ $heroCover }}');" @endif>
-        @if ($canEditCover)
+    <div class="database-hero database-hero--detail{{ $heroCover ? ' has-cover-image cover-zoomable' : '' }}{{ $canEditSetlist ? ' has-hero-edit hero-edit-top' : '' }}" @if ($heroCover) style="--cover-image: url('{{ $heroCover }}');" @endif>
+        @if ($canEditSetlist)
             {{-- 写真のアイコンで、カバー写真の欄（投稿の編集と同じ。右上の × で外す）を出す。見出しの角に置く（投稿のページの編集ボタンと同じ。スマホは右上、PC は右下） --}}
             <div class="hero-edit-actions">
-                <button type="button" class="hero-edit-btn hero-edit-btn--icon" id="coverDialogOpen" title="カバー写真" aria-label="カバー写真"><i class="fa-solid fa-image"></i></button>
+                @if ($canEditCover)
+                    <button type="button" class="hero-edit-btn hero-edit-btn--icon" id="coverDialogOpen" title="カバー写真" aria-label="カバー写真"><i class="fa-solid fa-image"></i></button>
+                @endif
+                <a href="{{ route('filament.admin.resources.sl-setlists.edit', ['record' => $setlists->id]) }}" class="hero-edit-btn hero-edit-btn--icon" target="_blank" rel="noopener" title="管理画面で編集" aria-label="管理画面で編集"><i class="fa-solid fa-pen"></i></a>
             </div>
         @endif
         <div class="container" style="position: relative;">
