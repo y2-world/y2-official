@@ -19,6 +19,8 @@ class FesLineup
         $key = static::key($concert->title);
         $concerts = DbConcert::with('artist')->get()
             ->filter(fn ($other) => $other->artist && static::key($other->title) === $key)
+            // 同じアーティストに同じ名前のライブが複数あるとき（毎年の同じ名前のイベントなど）は開いているライブを残す
+            ->sortBy(fn ($other) => $other->id === $concert->id ? 0 : 1)
             ->unique('artist_id');
 
         $entries = $concerts->mapWithKeys(fn ($other) => [$other->id => collect($other->parseScheduleEntries())
