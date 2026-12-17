@@ -780,6 +780,10 @@ class SlSetlistResource extends Resource
     // まとまりの見出しの名前。2人以上で歌ったところは「鈴木亜美・後藤真希」のように歌った人を並べる（「アーティスト」の欄 artists、無ければ artist と co_artists）
     public static function blockPerformerName(array $state): ?string
     {
+        // コーナー名があればそれ
+        if (filled($state['label'] ?? null)) {
+            return (string) $state['label'];
+        }
         $values = array_key_exists('artists', $state) ? (array) $state['artists'] : static::performerState($state['artist'] ?? null, $state['co_artists'] ?? null);
         $name = collect($values)->map(fn ($value) => static::blockArtistName($value))->filter()->implode('・');
 
@@ -917,6 +921,16 @@ class SlSetlistResource extends Resource
 
     // フェスの一括入力で、まだ登録されていないアーティスト（登録するときに作る）
     public const NEW_ARTIST_PREFIX = 'new:';
+
+    // フェスのブロックのコーナー名（「アーティスト」の欄の中だけで使う値。保存するときは label に入る）
+    public const CORNER_PREFIX = 'corner:';
+
+    public static function cornerName($value): ?string
+    {
+        return is_string($value) && str_starts_with($value, static::CORNER_PREFIX)
+            ? trim(substr($value, strlen(static::CORNER_PREFIX)))
+            : null;
+    }
 
     private static function parseBulkFestivalInput(string $text): array
     {
@@ -1494,29 +1508,43 @@ class SlSetlistResource extends Resource
                                 // 歌った人（1人目）。画面では下の「アーティスト」（artists）で選び、その1人目をここに入れる。
                                 // 2人以上で歌ったところ（ふたりのステージなど）の2人目からは、保存するときに co_artists に入る（SlSetlist・App\Support\Performers）
                                 Forms\Components\Hidden::make('artist'),
+                                // コーナー名（表示だけ。「櫻井和寿 × 小林武史」など）。「アーティスト」の欄の「＋」で入れる
+                                Forms\Components\Hidden::make('label'),
                                 Forms\Components\Select::make('artists')
                                     ->label('アーティスト')
                                     ->multiple()
                                     ->options(fn($state) => \App\Models\Artist::orderBy('id')->pluck('name', 'id')->all()
                                         // 一括入力で入れた、まだ登録されていないアーティスト（登録するときに作る）
                                         + collect((array) $state)->filter(fn ($value) => static::newArtistName($value) !== null)
-                                            ->mapWithKeys(fn ($value) => [$value => static::newArtistName($value) . '（新規）'])->all())
+                                            ->mapWithKeys(fn ($value) => [$value => static::newArtistName($value) . '（新規）'])->all()
+                                        + collect((array) $state)->filter(fn ($value) => static::cornerName($value) !== null)
+                                            ->mapWithKeys(fn ($value) => [$value => static::cornerName($value) . '（コーナー名）'])->all())
                                     ->searchable()
                                     ->native(false)
                                     // 開いたときは artist と co_artists から
-                                    ->afterStateHydrated(fn(Forms\Components\Select $component, Forms\Get $get) => $component->state(static::performerState($get('artist'), $get('co_artists'))))
+                                    ->afterStateHydrated(fn(Forms\Components\Select $component, Forms\Get $get) => $component->state(array_merge(
+                                        static::performerState($get('artist'), $get('co_artists')),
+                                        filled($get('label')) ? [static::CORNER_PREFIX . $get('label')] : [])))
                                     ->live()
-                                    ->afterStateUpdated(fn($state, Forms\Set $set) => $set('artist', ($first = collect((array) $state)->first()) !== null ? (string) $first : null))
+                                    // 歌った人（コーナー名でないもの）の1人目を artist に、コーナー名を label に（コーナー名は1つだけ。あとから入れた方を残す）
+                                    ->afterStateUpdated(function ($state, Forms\Set $set) {
+                                        $values = collect((array) $state);
+                                        $corners = $values->filter(fn ($value) => static::cornerName($value) !== null);
+                                        $performers = $values->reject(fn ($value) => static::cornerName($value) !== null)->values();
+                                        if ($corners->count() > 1) {
+                                            $set('artists', $performers->push($corners->last())->all());
+                                        }
+                                        $set('artist', ($first = $performers->first()) !== null ? (string) $first : null);
+                                        $set('label', $corners->isNotEmpty() ? static::cornerName($corners->last()) : null);
+                                    })
+                                    // 「＋」はコーナー名（表示だけ。アーティストは登録しない）
                                     ->createOptionForm([
                                         Forms\Components\TextInput::make('name')
-                                            ->label('アーティスト名')
+                                            ->label('コーナー名')
                                             ->required()
                                             ->maxLength(255),
                                     ])
-                                    ->createOptionUsing(function (array $data) {
-                                        $artist = \App\Models\Artist::create(['name' => $data['name'], 'hidden' => 0]);
-                                        return $artist->id;
-                                    })
+                                    ->createOptionUsing(fn (array $data) => static::CORNER_PREFIX . trim($data['name']))
                                     ->columnSpan(fn(Forms\Get $get) => $get('type') === 'block' ? 'full' : 1),
 
                                 // type:'song' のみ表示
@@ -1722,29 +1750,43 @@ class SlSetlistResource extends Resource
                                 // 歌った人（1人目）。画面では下の「アーティスト」（artists）で選び、その1人目をここに入れる。
                                 // 2人以上で歌ったところ（ふたりのステージなど）の2人目からは、保存するときに co_artists に入る（SlSetlist・App\Support\Performers）
                                 Forms\Components\Hidden::make('artist'),
+                                // コーナー名（表示だけ。「櫻井和寿 × 小林武史」など）。「アーティスト」の欄の「＋」で入れる
+                                Forms\Components\Hidden::make('label'),
                                 Forms\Components\Select::make('artists')
                                     ->label('アーティスト')
                                     ->multiple()
                                     ->options(fn($state) => \App\Models\Artist::orderBy('id')->pluck('name', 'id')->all()
                                         // 一括入力で入れた、まだ登録されていないアーティスト（登録するときに作る）
                                         + collect((array) $state)->filter(fn ($value) => static::newArtistName($value) !== null)
-                                            ->mapWithKeys(fn ($value) => [$value => static::newArtistName($value) . '（新規）'])->all())
+                                            ->mapWithKeys(fn ($value) => [$value => static::newArtistName($value) . '（新規）'])->all()
+                                        + collect((array) $state)->filter(fn ($value) => static::cornerName($value) !== null)
+                                            ->mapWithKeys(fn ($value) => [$value => static::cornerName($value) . '（コーナー名）'])->all())
                                     ->searchable()
                                     ->native(false)
                                     // 開いたときは artist と co_artists から
-                                    ->afterStateHydrated(fn(Forms\Components\Select $component, Forms\Get $get) => $component->state(static::performerState($get('artist'), $get('co_artists'))))
+                                    ->afterStateHydrated(fn(Forms\Components\Select $component, Forms\Get $get) => $component->state(array_merge(
+                                        static::performerState($get('artist'), $get('co_artists')),
+                                        filled($get('label')) ? [static::CORNER_PREFIX . $get('label')] : [])))
                                     ->live()
-                                    ->afterStateUpdated(fn($state, Forms\Set $set) => $set('artist', ($first = collect((array) $state)->first()) !== null ? (string) $first : null))
+                                    // 歌った人（コーナー名でないもの）の1人目を artist に、コーナー名を label に（コーナー名は1つだけ。あとから入れた方を残す）
+                                    ->afterStateUpdated(function ($state, Forms\Set $set) {
+                                        $values = collect((array) $state);
+                                        $corners = $values->filter(fn ($value) => static::cornerName($value) !== null);
+                                        $performers = $values->reject(fn ($value) => static::cornerName($value) !== null)->values();
+                                        if ($corners->count() > 1) {
+                                            $set('artists', $performers->push($corners->last())->all());
+                                        }
+                                        $set('artist', ($first = $performers->first()) !== null ? (string) $first : null);
+                                        $set('label', $corners->isNotEmpty() ? static::cornerName($corners->last()) : null);
+                                    })
+                                    // 「＋」はコーナー名（表示だけ。アーティストは登録しない）
                                     ->createOptionForm([
                                         Forms\Components\TextInput::make('name')
-                                            ->label('アーティスト名')
+                                            ->label('コーナー名')
                                             ->required()
                                             ->maxLength(255),
                                     ])
-                                    ->createOptionUsing(function (array $data) {
-                                        $artist = \App\Models\Artist::create(['name' => $data['name'], 'hidden' => 0]);
-                                        return $artist->id;
-                                    })
+                                    ->createOptionUsing(fn (array $data) => static::CORNER_PREFIX . trim($data['name']))
                                     ->columnSpan(fn(Forms\Get $get) => $get('type') === 'block' ? 'full' : 1),
 
                                 Forms\Components\Select::make('song')

@@ -361,7 +361,10 @@
                                     echo '<div class="fes-block">';
                                     // 歌った人をボタンで並べて、それぞれのページへ（Database のフェスの参加アーティストのボタンと同じ形）。2人以上で歌ったところ（co_artists）は全員
                                     $blockCoArtistIds = array_slice(\App\Support\Performers::ids($data), 1);
-                                    if ($blockArtistName && $blockArtistId) {
+                                    if (filled($data['label'] ?? null)) {
+                                        // コーナー名（「櫻井和寿 × 小林武史」など。表示だけ）
+                                        echo '<p class="fes-block-artist">' . htmlspecialchars((string) $data['label'], ENT_COMPAT, 'UTF-8') . '</p>';
+                                    } elseif ($blockArtistName && $blockArtistId) {
                                         $performerLinks = collect(array_merge([$blockArtistId], $blockCoArtistIds))
                                             // 1人目は上で決めた名前（ap bank の「櫻井」など）
                                             ->map(fn ($id) => ($name = $id === $blockArtistId ? $blockArtistName : ($artistIdToName[$id] ?? null)) !== null ? '<a href="' . url('/setlists/artists', $id) . '" class="performer-pill">' . htmlspecialchars($name, ENT_COMPAT, 'UTF-8') . '</a>' : null)
