@@ -121,38 +121,38 @@
                     </select>
                 </div>
             @endif
+            {{-- フェス・イベント：参加アーティスト（同じ名前のライブを持っているアーティスト。タブの上。押すとそのアーティストのライブへ）。
+             開いているライブと同じ日・同じ会場に出たアーティスト（スケジュールで決める）は濃く、別の日だけのアーティストは薄く --}}
+        @php
+            // タブのパターン（共演コーナーなど、同じ公演の一部）：アーティストのタブ（参加アーティストの並び）で、このライブのアーティストの右隣に出す。
+            // 押すとページの中でそのセトリに切り替わる。タブを設定していないパターンは、このライブのアーティストのタブ
+            $setlistTabs = $setlistTabs ?? collect();
+            $hasSetlistTabs = $setlistTabs->isNotEmpty();
+            $lineupRows = (!empty($fesLineup) && $fesLineup->isNotEmpty())
+                ? $fesLineup
+                : ($hasSetlistTabs ? collect([['name' => $tours instanceof \App\Models\DbConcert ? $tours->stageName() : $artist->name, 'current' => true]]) : collect());
+        @endphp
+        @if ($lineupRows->isNotEmpty())
+                <div class="fes-lineup fes-lineup--hero">
+                    @foreach ($lineupRows as $row)
+                        @if ($row['current'] && $hasSetlistTabs)
+                            <button type="button" class="fes-lineup-artist fes-lineup-artist--current" data-setlist-tab="main">{{ $row['name'] }}</button>
+                            @foreach ($setlistTabs as $setlistTab)
+                                <button type="button" class="fes-lineup-artist" data-setlist-tab="{{ $setlistTab['key'] }}">{{ $setlistTab['name'] }}</button>
+                            @endforeach
+                        @elseif ($row['current'])
+                            <span class="fes-lineup-artist fes-lineup-artist--current">{{ $row['name'] }}</span>
+                        @else
+                            <a href="{{ $row['url'] }}" class="fes-lineup-artist{{ $row['sameDay'] ? '' : ' fes-lineup-artist--other-day' }}"
+                               title="{{ $row['sameDay'] ? '同じ日に出演' : '別の日に出演' }}">{{ $row['name'] }}</a>
+                        @endif
+                    @endforeach
+                </div>
+            @endif
         </div>
     </div>
 
-    {{-- フェス・イベント：参加アーティスト（同じ名前のライブを持っているアーティスト。タブの上。押すとそのアーティストのライブへ）。
-         開いているライブと同じ日・同じ会場に出たアーティスト（スケジュールで決める）は濃く、別の日だけのアーティストは薄く --}}
-    @php
-        // タブのパターン（共演コーナーなど、同じ公演の一部）：アーティストのタブ（参加アーティストの並び）で、このライブのアーティストの右隣に出す。
-        // 押すとページの中でそのセトリに切り替わる。タブを設定していないパターンは、このライブのアーティストのタブ
-        $setlistTabs = $setlistTabs ?? collect();
-        $hasSetlistTabs = $setlistTabs->isNotEmpty();
-        $lineupRows = (!empty($fesLineup) && $fesLineup->isNotEmpty())
-            ? $fesLineup
-            : ($hasSetlistTabs ? collect([['name' => $tours instanceof \App\Models\DbConcert ? $tours->stageName() : $artist->name, 'current' => true]]) : collect());
-    @endphp
     @if ($lineupRows->isNotEmpty())
-        <div class="container">
-            <div class="fes-lineup">
-                @foreach ($lineupRows as $row)
-                    @if ($row['current'] && $hasSetlistTabs)
-                        <button type="button" class="fes-lineup-artist fes-lineup-artist--current" data-setlist-tab="main">{{ $row['name'] }}</button>
-                        @foreach ($setlistTabs as $setlistTab)
-                            <button type="button" class="fes-lineup-artist" data-setlist-tab="{{ $setlistTab['key'] }}">{{ $setlistTab['name'] }}</button>
-                        @endforeach
-                    @elseif ($row['current'])
-                        <span class="fes-lineup-artist fes-lineup-artist--current">{{ $row['name'] }}</span>
-                    @else
-                        <a href="{{ $row['url'] }}" class="fes-lineup-artist{{ $row['sameDay'] ? '' : ' fes-lineup-artist--other-day' }}"
-                           title="{{ $row['sameDay'] ? '同じ日に出演' : '別の日に出演' }}">{{ $row['name'] }}</a>
-                    @endif
-                @endforeach
-            </div>
-        </div>
         <style>
             .fes-lineup { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 27px 0 0; }
             .fes-lineup-label { color: #718096; font-size: 0.85rem; margin-right: 2px; }
@@ -162,7 +162,15 @@
             .fes-lineup-artist--current { background: #764ba2; color: white; }
             .fes-lineup-artist--other-day { border-color: #cbd5e0; color: #718096; }
             .fes-lineup-artist--other-day:hover { background: #718096; border-color: #718096; color: white; }
-            button.fes-lineup-artist { cursor: pointer; font-family: inherit; }        </style>
+            button.fes-lineup-artist { cursor: pointer; font-family: inherit; }
+            /* 見出しの中（紫の上）：白抜き。開いているのは白地に紫 */
+            .fes-lineup--hero { margin: 16px 0 4px; }
+            .fes-lineup--hero .fes-lineup-artist { border-color: rgba(255, 255, 255, 0.7); background: transparent; color: white; }
+            .fes-lineup--hero .fes-lineup-artist:hover,
+            .fes-lineup--hero .fes-lineup-artist--current { background: white; border-color: white; color: #764ba2; }
+            .fes-lineup--hero .fes-lineup-artist--other-day { border-color: rgba(255, 255, 255, 0.35); color: rgba(255, 255, 255, 0.6); }
+            .fes-lineup--hero .fes-lineup-artist--other-day:hover { background: rgba(255, 255, 255, 0.85); border-color: transparent; color: #764ba2; }
+        </style>
         @if ($hasSetlistTabs)
             <script>
             // アーティストのタブ：押したタブのセトリだけを出す（Setlists 以外のタブを開いていたら Setlists に戻す）。
@@ -225,7 +233,7 @@
         @endphp
         @if ($hasSummaryTab || $hasLiveStats || $hasTimeline)
             {{-- 見出し（ライブ名・日付）とタブの間をあける --}}
-            <div class="container" style="padding-top: {{ $lineupRows->isNotEmpty() ? 12 : 27 }}px;">
+            <div class="container" style="padding-top: 27px;">
                 @include('mypage.attendances._live_tabs', ['liveTabs' => array_filter(['setlist' => 'Setlists', 'summary' => $hasSummaryTab ? 'Summary' : null, 'analyze' => $hasLiveStats ? 'Analyze' : null, 'timeline' => $hasTimeline ? 'Timeline' : null]), 'liveMobileDefault' => $hasSummaryTab && request()->query('view') !== 'standard' && !request()->filled('pattern') ? 'summary' : null])
             </div>
         @endif

@@ -90,40 +90,45 @@
                 </style>
             @endif
 
+            {{-- フェス：参加アーティスト（タブの上。どのタブでも出す。この記録のアーティストと、同じ人が同じフェスで投稿したほかのアーティストを出演順（Yuki's Setlists のステージの順）に。ほかのアーティストは押すとその参加記録へ。
+                 まだ投稿していない出演者がいれば「+」。フェスは1組だけでも出す） --}}
+            @if ($showFesArtists)
+                @php $sameFesAttendances = $sameFesAttendances->collect(); @endphp
+                <div class="same-fes-artists same-fes-artists--hero">
+                    {{-- 並びは出演順（Yuki's Setlists のステージの順）。分からないものは投稿した順で後ろに --}}
+                    @foreach ($sameFesAttendances->push($attendance)->sortBy(fn ($other) => [($fesStageOrder ?? [])[\App\Support\ArtistLink::normalize((string) $other->attendedTour?->artist?->name)] ?? 9999, $other->id]) as $other)
+                        @if ($other->id === $attendance->id)
+                            <span class="same-fes-artist same-fes-artist--current">{{ $tour instanceof \App\Models\DbConcert ? $tour->stageName() : $artist->name }}</span>
+                        @else
+                            <a href="{{ route('mypage.attendances.show', $other) }}" class="same-fes-artist">{{ $other->attendedTour instanceof \App\Models\DbConcert ? $other->attendedTour->stageName() : $other->attendedTour->artist->name }}</a>
+                        @endif
+                    @endforeach
+                    @if ($sameFesAddUrl)
+                        <a href="{{ $sameFesAddUrl }}" class="same-fes-add" title="投稿を追加" aria-label="投稿を追加"><i class="fa-solid fa-plus"></i></a>
+                    @endif
+                </div>
+                <style>
+                    .same-fes-artists { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 12px; }
+                    .same-fes-label { color: #718096; font-size: 0.85rem; margin-right: 2px; }
+                    .same-fes-artist { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 15px; border: 1px solid #764ba2;
+                        background: white; color: #764ba2; font-size: 0.85rem; text-decoration: none; }
+                    .same-fes-add { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+                        border: 1px solid #764ba2; color: #764ba2; font-size: 0.75rem; text-decoration: none; }
+                    .same-fes-artist:hover, .same-fes-add:hover { background: #764ba2; color: white; text-decoration: none; }
+                    .same-fes-artist--current { background: #764ba2; color: white; }
+                    /* 見出しの中（紫の上）：白抜き。開いているのは白地に紫 */
+                    .same-fes-artists--hero { margin: 16px 0 4px; }
+                    .same-fes-artists--hero .same-fes-artist, .same-fes-artists--hero .same-fes-add { border-color: rgba(255, 255, 255, 0.7); background: transparent; color: white; }
+                    .same-fes-artists--hero .same-fes-artist:hover, .same-fes-artists--hero .same-fes-add:hover,
+                    .same-fes-artists--hero .same-fes-artist--current { background: white; border-color: white; color: #764ba2; }
+                </style>
+            @endif
         </div>
     </div>
 
     <div class="container database-year-content">
         <div class="row justify-content-center">
             <div class="col-xl-9">
-                {{-- フェス：参加アーティスト（タブの上。どのタブでも出す。この記録のアーティストと、同じ人が同じフェスで投稿したほかのアーティストを出演順（Yuki's Setlists のステージの順）に。ほかのアーティストは押すとその参加記録へ。
-                     まだ投稿していない出演者がいれば「+」。フェスは1組だけでも出す） --}}
-                @if ($showFesArtists)
-                    @php $sameFesAttendances = $sameFesAttendances->collect(); @endphp
-                    <div class="same-fes-artists">
-                        {{-- 並びは出演順（Yuki's Setlists のステージの順）。分からないものは投稿した順で後ろに --}}
-                        @foreach ($sameFesAttendances->push($attendance)->sortBy(fn ($other) => [($fesStageOrder ?? [])[\App\Support\ArtistLink::normalize((string) $other->attendedTour?->artist?->name)] ?? 9999, $other->id]) as $other)
-                            @if ($other->id === $attendance->id)
-                                <span class="same-fes-artist same-fes-artist--current">{{ $tour instanceof \App\Models\DbConcert ? $tour->stageName() : $artist->name }}</span>
-                            @else
-                                <a href="{{ route('mypage.attendances.show', $other) }}" class="same-fes-artist">{{ $other->attendedTour instanceof \App\Models\DbConcert ? $other->attendedTour->stageName() : $other->attendedTour->artist->name }}</a>
-                            @endif
-                        @endforeach
-                        @if ($sameFesAddUrl)
-                            <a href="{{ $sameFesAddUrl }}" class="same-fes-add" title="投稿を追加" aria-label="投稿を追加"><i class="fa-solid fa-plus"></i></a>
-                        @endif
-                    </div>
-                    <style>
-                        .same-fes-artists { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 12px; }
-                        .same-fes-label { color: #718096; font-size: 0.85rem; margin-right: 2px; }
-                        .same-fes-artist { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 15px; border: 1px solid #764ba2;
-                            background: white; color: #764ba2; font-size: 0.85rem; text-decoration: none; }
-                        .same-fes-add { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-                            border: 1px solid #764ba2; color: #764ba2; font-size: 0.75rem; text-decoration: none; }
-                        .same-fes-artist:hover, .same-fes-add:hover { background: #764ba2; color: white; text-decoration: none; }
-                        .same-fes-artist--current { background: #764ba2; color: white; }
-                    </style>
-                @endif
                 @if ($attendance->is_planned)
                     {{-- 参加予定：セットリストはまだ無い。公演日より前は「参加予定」、公演日以降は本人に「セットリストを追加」を出す --}}
                     <div style="text-align: center; padding: 30px 0 10px;">
