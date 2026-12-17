@@ -909,20 +909,28 @@ class DbSetlistResource extends Resource
                             ->maxLength(500)
                             ->columnSpanFull(),
 
-                        // タブ：フェスの共演コーナーなど、本編とは別のタブに出す同じ公演の一部。どちらかを入れるとタブのパターンになる
-                        // （日替わりとして比べない。Summary・Analyze・パターンの選択には入れない）。タブの名前は「タブの名前」、空ならアーティスト名
-                        Forms\Components\Select::make('tab_artist_id')
-                            ->label('タブ：アーティスト')
-                            ->options(fn () => AdminData::query('artist')->orderBy('name')->pluck('name', 'id'))
+                        // タブ：フェスの共演コーナーなど、本編とは別のタブに出す同じ公演の一部（日替わりとして比べない）。
+                        // 既存のアーティストを選ぶと tab_artist_id、「＋」で入れた名前は登録せず tab_label（表示だけ）
+                        Forms\Components\Select::make('_tab')
+                            ->label('アーティスト・コーナー名')
+                            // 並びはアーティストの欄と同じ
+                            ->options(fn () => AdminData::artistOptions())
                             ->searchable()
                             ->native(false)
-                            ->live(),
-                        Forms\Components\TextInput::make('tab_label')
-                            ->label('タブ：名前（表示のみ）')
-                            ->placeholder('例: 夜のヒットスタ☆レビ')
-                            ->helperText('アーティストか名前を入れると、本編とは別のタブに出します（名前が空ならアーティスト名）')
-                            ->maxLength(255)
-                            ->live(onBlur: true),
+                            ->live()
+                            ->dehydrated(false)
+                            ->afterStateHydrated(fn (Forms\Components\Select $component, $record) => $component->state($record?->tab_artist_id ?: ($record?->tab_label ?: null)))
+                            ->getOptionLabelUsing(fn ($value) => is_numeric($value) ? (AdminData::query('artist')->find($value)?->name ?? $value) : $value)
+                            ->createOptionForm([
+                                Forms\Components\TextInput::make('name')->label('名前')->required()->maxLength(255),
+                            ])
+                            ->createOptionUsing(fn (array $data): string => trim($data['name']))
+                            ->afterStateUpdated(function ($state, Forms\Set $set) {
+                                $set('tab_artist_id', is_numeric($state) ? (int) $state : null);
+                                $set('tab_label', filled($state) && !is_numeric($state) ? (string) $state : null);
+                            }),
+                        Forms\Components\Hidden::make('tab_artist_id'),
+                        Forms\Components\Hidden::make('tab_label'),
                     ])
                     ->columns(2),
 
