@@ -1366,6 +1366,8 @@ class SlSetlistResource extends Resource
                                                     ->live(),
                                                 // メドレーにチェックしたときだけ出す（タイトルのあるメドレーは少ない）。メドレーのどの曲に入れても、メドレーの曲の上にタイトルの行を出し、曲番はその行に付ける
                                                 Forms\Components\TextInput::make('medley_title')
+                                                    // 曲の一覧は打つたびにサーバーへ送る（live）ので、文字の欄だけは送らない（打っている途中で描き直されて入力が消えるため）
+                                                    ->live(condition: false)
                                                     ->label('メドレーのタイトル')
                                                     ->visible(fn (Forms\Get $get) => (bool) $get('medley'))
                                                     ->maxLength(255),
@@ -1381,10 +1383,14 @@ class SlSetlistResource extends Resource
                                             ->default('guest')
                                             ->inline(),
                                         Forms\Components\TextInput::make('featuring')
+                                            // 曲の一覧は打つたびにサーバーへ送る（live）ので、文字の欄だけは送らない（打っている途中で描き直されて入力が消えるため）
+                                            ->live(condition: false)
                                             ->label('共演者・アーティスト')
                                             ->placeholder('例: ゲスト名')
                                             ->maxLength(255),
                                         Forms\Components\TextInput::make('alternative_title')
+                                            // 曲の一覧は打つたびにサーバーへ送る（live）ので、文字の欄だけは送らない（打っている途中で描き直されて入力が消えるため）
+                                            ->live(condition: false)
                                             ->label('別表記')
                                             // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
                                             ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
