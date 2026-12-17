@@ -75,7 +75,7 @@
                     : (\App\Support\YukiSetlistRows::viewerIsYuki() || (auth('web')->check() && !auth('web')->user()->external_user_id));
             @endphp
             @if ($canEditLive)
-                <a href="{{ route('filament.admin.resources.db-concerts.edit', ['record' => $tours->id]) }}" class="database-edit-button" aria-label="管理画面で編集" title="管理画面で編集">
+                <a href="{{ route('filament.admin.resources.db-concerts.edit', ['record' => $tours->id]) }}" class="database-edit-button" target="_blank" rel="noopener" aria-label="管理画面で編集" title="管理画面で編集">
                     <i class="fa-solid fa-pen"></i>
                 </a>
             @endif
