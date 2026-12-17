@@ -128,6 +128,9 @@
             // 押すとページの中でそのセトリに切り替わる。タブを設定していないパターンは、このライブのアーティストのタブ
             $setlistTabs = $setlistTabs ?? collect();
             $hasSetlistTabs = $setlistTabs->isNotEmpty();
+            // タブでないパターンに曲が無いとき（パターンが全部タブなど）は、このライブのアーティストのタブを出さず、最初のタブを開いておく
+            $mainEmpty = $tourSetlists->every(fn ($model) => empty($model->setlist) && empty($model->encore));
+            $defaultSetlistTab = $hasSetlistTabs && $mainEmpty ? $setlistTabs->first()['key'] : 'main';
             $lineupRows = (!empty($fesLineup) && $fesLineup->isNotEmpty())
                 ? $fesLineup
                 : ($hasSetlistTabs ? collect([['name' => $tours instanceof \App\Models\DbConcert ? $tours->stageName() : $artist->name, 'current' => true]]) : collect());
@@ -136,9 +139,11 @@
                 <div class="fes-lineup fes-lineup--hero">
                     @foreach ($lineupRows as $row)
                         @if ($row['current'] && $hasSetlistTabs)
-                            <button type="button" class="fes-lineup-artist fes-lineup-artist--current" data-setlist-tab="main">{{ $row['name'] }}</button>
+                            @unless ($mainEmpty)
+                                <button type="button" class="fes-lineup-artist fes-lineup-artist--current" data-setlist-tab="main">{{ $row['name'] }}</button>
+                            @endunless
                             @foreach ($setlistTabs as $setlistTab)
-                                <button type="button" class="fes-lineup-artist" data-setlist-tab="{{ $setlistTab['key'] }}">{{ $setlistTab['name'] }}</button>
+                                <button type="button" class="fes-lineup-artist{{ $setlistTab['key'] === $defaultSetlistTab ? ' fes-lineup-artist--current' : '' }}" data-setlist-tab="{{ $setlistTab['key'] }}">{{ $setlistTab['name'] }}</button>
                             @endforeach
                         @elseif ($row['current'])
                             <button type="button" class="fes-lineup-artist fes-lineup-artist--current">{{ $row['name'] }}</button>
@@ -241,7 +246,7 @@
         @endif
         {{-- タブがあるときは、セトリの上の 19px を差し引いて、最初の見出しがタブの 27px 下に来るようにする --}}
         <div data-live-tab-panel="setlist" @if ($hasSummaryTab || $hasLiveStats || $hasTimeline) style="margin-top: -19px;" @endif>
-        <div data-setlist-tab-panel="main">
+        <div data-setlist-tab-panel="main" @if (($defaultSetlistTab ?? 'main') !== 'main') hidden @endif>
         <div class="setlist-standard-page{{ $totalOlCount === 1 ? ' is-single-pattern' : '' }}{{ !$liveTabsMode && isset($setlistSummaries) && $setlistSummaries->count() ? ' has-responsive-summary' : '' }}{{ request()->query('view') === 'standard' ? ' is-mobile-selected' : '' }}">
         <div class="{{ $totalOlCount >= 3 ? 'container-fluid' : 'container' }} database-year-content">
             <div class="row justify-content-center">
@@ -265,7 +270,7 @@
         @if ($hasSetlistTabs)
             @foreach ($setlistTabs as $setlistTab)
                 @php $tabColumns = $setlistTab['setlists']->filter(fn ($model) => is_array($model->setlist) && count($model->setlist) > 0)->count(); @endphp
-                <div data-setlist-tab-panel="{{ $setlistTab['key'] }}" hidden>
+                <div data-setlist-tab-panel="{{ $setlistTab['key'] }}" @if ($setlistTab['key'] !== $defaultSetlistTab) hidden @endif>
                     {{-- 1パターンのタブは本編と同じく、列を中身に合わせて広げる（曲名と featuring を1行に） --}}
                     <div class="setlist-standard-page{{ $tabColumns === 1 ? ' is-single-pattern' : '' }}">
                     <div class="{{ $tabColumns >= 3 ? 'container-fluid' : 'container' }} database-year-content">

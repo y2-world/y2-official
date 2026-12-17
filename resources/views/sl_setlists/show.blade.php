@@ -367,8 +367,11 @@
                                     // 歌った人をボタンで並べて、それぞれのページへ（Database のフェスの参加アーティストのボタンと同じ形）。2人以上で歌ったところ（co_artists）は全員
                                     $blockCoArtistIds = array_slice(\App\Support\Performers::ids($data), 1);
                                     if (filled($data['label'] ?? null)) {
-                                        // コーナー名（「櫻井和寿 × 小林武史」など。表示だけ）：歌った人と同じボタンの形。アーティストのボタンは出さない
-                                        echo '<p class="fes-block-artist performer-pills"><button type="button" class="performer-pill">' . htmlspecialchars((string) $data['label'], ENT_COMPAT, 'UTF-8') . '</button></p>';
+                                        // コーナー名（「櫻井和寿 × 小林武史」など）：歌った人と同じボタンの形。押すと歌った人（1人目）のページへ。アーティストのボタンは出さない
+                                        $cornerLabel = htmlspecialchars((string) $data['label'], ENT_COMPAT, 'UTF-8');
+                                        echo '<p class="fes-block-artist performer-pills">' . ($blockArtistId
+                                            ? '<a href="' . url('/setlists/artists', $blockArtistId) . '" class="performer-pill">' . $cornerLabel . '</a>'
+                                            : '<button type="button" class="performer-pill">' . $cornerLabel . '</button>') . '</p>';
                                     } elseif ($blockArtistName && $blockArtistId) {
                                         $performerLinks = collect(array_merge([$blockArtistId], $blockCoArtistIds))
                                             // 1人目は上で決めた名前（ap bank の「櫻井」など）
