@@ -165,17 +165,36 @@
             button.fes-lineup-artist { cursor: pointer; font-family: inherit; }        </style>
         @if ($hasSetlistTabs)
             <script>
-            // アーティストのタブ：押したタブのセトリだけを出す（Setlists 以外のタブを開いていたら Setlists に戻す）
-            document.addEventListener('click', function (e) {
-                var btn = e.target.closest('[data-setlist-tab]');
-                if (!btn) return;
-                var key = btn.getAttribute('data-setlist-tab');
-                document.querySelectorAll('[data-setlist-tab]').forEach(function (b) { b.classList.toggle('fes-lineup-artist--current', b === btn); });
-                document.querySelectorAll('[data-setlist-tab-panel]').forEach(function (panel) { panel.hidden = panel.getAttribute('data-setlist-tab-panel') !== key; });
-                var setlistPanel = document.querySelector('[data-live-tab-panel="setlist"]');
-                var setlistBtn = document.querySelector('.live-tab-btn[data-live-tab="setlist"]');
-                if (setlistBtn && setlistPanel && setlistPanel.hidden) setlistBtn.click();
-            });
+            // アーティストのタブ：押したタブのセトリだけを出す（Setlists 以外のタブを開いていたら Setlists に戻す）。
+            // 開いたタブは URL（?part=）に残し、更新しても同じタブで開く（このライブのアーティストのタブのときは消す）
+            (function () {
+                function openSetlistTab(btn) {
+                    var key = btn.getAttribute('data-setlist-tab');
+                    document.querySelectorAll('[data-setlist-tab]').forEach(function (b) { b.classList.toggle('fes-lineup-artist--current', b === btn); });
+                    document.querySelectorAll('[data-setlist-tab-panel]').forEach(function (panel) { panel.hidden = panel.getAttribute('data-setlist-tab-panel') !== key; });
+                }
+                document.addEventListener('click', function (e) {
+                    var btn = e.target.closest('[data-setlist-tab]');
+                    if (!btn) return;
+                    openSetlistTab(btn);
+                    var setlistPanel = document.querySelector('[data-live-tab-panel="setlist"]');
+                    var setlistBtn = document.querySelector('.live-tab-btn[data-live-tab="setlist"]');
+                    if (setlistBtn && setlistPanel && setlistPanel.hidden) setlistBtn.click();
+                    var url = new URL(window.location.href);
+                    var key = btn.getAttribute('data-setlist-tab');
+                    if (key === 'main') {
+                        url.searchParams.delete('part');
+                    } else {
+                        url.searchParams.set('part', key);
+                    }
+                    history.replaceState(history.state, '', url);
+                });
+                document.addEventListener('DOMContentLoaded', function () {
+                    var wanted = new URLSearchParams(window.location.search).get('part');
+                    var btn = wanted && document.querySelector('[data-setlist-tab="' + wanted.replace(/[^a-z]/g, '') + '"]');
+                    if (btn) openSetlistTab(btn);
+                });
+            })();
             </script>
         @endif
     @endif
@@ -237,6 +256,8 @@
             @foreach ($setlistTabs as $setlistTab)
                 @php $tabColumns = $setlistTab['setlists']->filter(fn ($model) => is_array($model->setlist) && count($model->setlist) > 0)->count(); @endphp
                 <div data-setlist-tab-panel="{{ $setlistTab['key'] }}" hidden>
+                    {{-- 1パターンのタブは本編と同じく、列を中身に合わせて広げる（曲名と featuring を1行に） --}}
+                    <div class="setlist-standard-page{{ $tabColumns === 1 ? ' is-single-pattern' : '' }}">
                     <div class="{{ $tabColumns >= 3 ? 'container-fluid' : 'container' }} database-year-content">
                         <div class="row justify-content-center">
                             <div class="{{ $tabColumns <= 2 ? 'col-xl-9' : 'col-xl-12' }}">
@@ -249,6 +270,7 @@
                                 </div>
                             </div>
                         </div>
+                    </div>
                     </div>
                 </div>
             @endforeach
