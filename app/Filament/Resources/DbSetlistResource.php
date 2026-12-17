@@ -888,7 +888,7 @@ class DbSetlistResource extends Resource
                             ->multiple()
                             ->searchable()
                             // ツアーのほかのパターン（どの段でも）で選んだ公演日は出さない（このパターンで選んでいる日は残す）
-                            ->options(fn (Get $get, $state, $record) => static::scheduleOptions($get('tour_id'), (array) $state, $record?->id))
+                            ->options(fn (Get $get, $state, $record) => static::scheduleOptions($get('tour_id'), (array) $state, $record?->id, [$get('tab_artist_id'), $get('tab_label')]))
                             ->visible(fn (Get $get) => count(static::scheduleOptions($get('tour_id'))) > 0)
                             ->live()
                             // 選んだ順ではなく、スケジュールの順（日付順）で保存する
@@ -908,6 +908,21 @@ class DbSetlistResource extends Resource
                             ->autosize()
                             ->maxLength(500)
                             ->columnSpanFull(),
+
+                        // タブ：フェスの共演コーナーなど、本編とは別のタブに出す同じ公演の一部。どちらかを入れるとタブのパターンになる
+                        // （日替わりとして比べない。Summary・Analyze・パターンの選択には入れない）。タブの名前は「タブの名前」、空ならアーティスト名
+                        Forms\Components\Select::make('tab_artist_id')
+                            ->label('タブ：アーティスト')
+                            ->options(fn () => AdminData::query('artist')->orderBy('name')->pluck('name', 'id'))
+                            ->searchable()
+                            ->native(false)
+                            ->live(),
+                        Forms\Components\TextInput::make('tab_label')
+                            ->label('タブ：名前（表示のみ）')
+                            ->placeholder('例: 夜のヒットスタ☆レビ')
+                            ->helperText('アーティストか名前を入れると、本編とは別のタブに出します（名前が空ならアーティスト名）')
+                            ->maxLength(255)
+                            ->live(onBlur: true),
                     ])
                     ->columns(2),
 
@@ -1195,12 +1210,19 @@ class DbSetlistResource extends Resource
     // 公演日の選択肢。キーは保存する形（「2026-05-30」「2000-04-06 1部」）、表示は「5.30 大阪城ホール 1部」。
     // 選んであるのにスケジュールに無い日（スケジュールを直した・「1部」がスケジュールに書かれていない日）も、消えないように選択肢に入れる
     // $patternId を渡すと、そのツアーのほかのパターンで選んだ公演日を外す（$selected にある日は残す）
-    public static function scheduleOptions($tourId, array $selected = [], $patternId = false): array
+    // $tab：編集中のパターンのタブ（[アーティスト id, 名前]）。本編のパターンは本編のほかのパターンの日を、タブのパターンは同じタブのほかのパターンの日だけを外す
+    // （タブは同じ公演の一部なので、本編と同じ日を選べる）
+    public static function scheduleOptions($tourId, array $selected = [], $patternId = false, array $tab = [null, null]): array
     {
         $schedule = static::scheduleEntries($tourId);
         $taken = [];
         if ($patternId !== false && $tourId) {
-            $others = AdminData::query('setlist')->ofTour($tourId)->when($patternId, fn ($q) => $q->whereKeyNot($patternId))->pluck('schedule_dates');
+            $tabKey = fn ($artistId, $label) => filled(trim((string) $label)) ? 'l:' . trim((string) $label) : ($artistId ? 'a:' . $artistId : '');
+            $mine = $tabKey(...$tab);
+            $others = AdminData::query('setlist')->ofTour($tourId)->when($patternId, fn ($q) => $q->whereKeyNot($patternId))
+                ->get(['schedule_dates', 'tab_artist_id', 'tab_label'])
+                ->filter(fn ($other) => $tabKey($other->tab_artist_id, $other->tab_label) === $mine)
+                ->pluck('schedule_dates');
             $taken = array_flip(array_diff($others->flatten()->filter()->map(fn ($key) => (string) $key)->all(), $selected));
         }
         $options = [];

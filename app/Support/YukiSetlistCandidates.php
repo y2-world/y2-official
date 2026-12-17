@@ -187,7 +187,8 @@ class YukiSetlistCandidates
     // その日のパターン。公演日（schedule_dates）にその日があるパターン。公演日のあるパターンが1つも当たらなければ、公演日の無いパターン
     private static function patternsOn(DbConcert $tour, string $date)
     {
-        $patterns = DbSetlist::where('tour_id', $tour->id)->orderBy('row')->orderBy('order_no')->get();
+        // タブのパターン（共演コーナーなど、同じ公演の一部）は参加記録に選ばない
+        $patterns = DbSetlist::where('tour_id', $tour->id)->orderBy('row')->orderBy('order_no')->get()->reject(fn ($pattern) => $pattern->isTab());
         $dated = $patterns->filter(fn ($pattern) => collect((array) ($pattern->schedule_dates ?? []))->contains(fn ($key) => str_starts_with((string) $key, $date)));
 
         return $dated->isNotEmpty() ? $dated->values() : $patterns->filter(fn ($pattern) => empty($pattern->schedule_dates))->values();

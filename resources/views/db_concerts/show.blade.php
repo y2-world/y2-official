@@ -173,15 +173,18 @@
             $hasSummaryTab = $liveTabsMode && isset($setlistSummaries) && $setlistSummaries->count();
             $hasLiveStats = !empty($liveStats) && collect($liveStats)->only(['returns', 'debuts', 'lateDebuts', 'onlyHere', 'notPlayedSince', 'yetToHear'])->contains(fn ($rows) => count($rows));
             $hasTimeline = !empty($liveStats['releaseYears'] ?? []);
+            // タブのパターン（共演コーナーなど、同じ公演の一部）：Setlists の右隣に1つずつタブを出す
+            $setlistTabs = $setlistTabs ?? collect();
+            $hasSetlistTabs = $liveTabsMode && $setlistTabs->isNotEmpty();
         @endphp
-        @if ($hasSummaryTab || $hasLiveStats || $hasTimeline)
+        @if ($hasSummaryTab || $hasLiveStats || $hasTimeline || $hasSetlistTabs)
             {{-- 見出し（ライブ名・日付）とタブの間をあける --}}
             <div class="container" style="padding-top: {{ (!empty($fesLineup) && $fesLineup->isNotEmpty()) ? 12 : 27 }}px;">
-                @include('mypage.attendances._live_tabs', ['liveTabs' => array_filter(['setlist' => 'Setlists', 'summary' => $hasSummaryTab ? 'Summary' : null, 'analyze' => $hasLiveStats ? 'Analyze' : null, 'timeline' => $hasTimeline ? 'Timeline' : null]), 'liveMobileDefault' => $hasSummaryTab && request()->query('view') !== 'standard' && !request()->filled('pattern') ? 'summary' : null])
+                @include('mypage.attendances._live_tabs', ['liveTabs' => array_filter(['setlist' => 'Setlists'] + ($hasSetlistTabs ? $setlistTabs->pluck('name', 'key')->all() : []) + ['summary' => $hasSummaryTab ? 'Summary' : null, 'analyze' => $hasLiveStats ? 'Analyze' : null, 'timeline' => $hasTimeline ? 'Timeline' : null]), 'liveMobileDefault' => $hasSummaryTab && request()->query('view') !== 'standard' && !request()->filled('pattern') ? 'summary' : null])
             </div>
         @endif
         {{-- タブがあるときは、セトリの上の 19px を差し引いて、最初の見出しがタブの 27px 下に来るようにする --}}
-        <div data-live-tab-panel="setlist" @if ($hasSummaryTab || $hasLiveStats || $hasTimeline) style="margin-top: -19px;" @endif>
+        <div data-live-tab-panel="setlist" @if ($hasSummaryTab || $hasLiveStats || $hasTimeline || $hasSetlistTabs) style="margin-top: -19px;" @endif>
         <div class="setlist-standard-page{{ $totalOlCount === 1 ? ' is-single-pattern' : '' }}{{ !$liveTabsMode && isset($setlistSummaries) && $setlistSummaries->count() ? ' has-responsive-summary' : '' }}{{ request()->query('view') === 'standard' ? ' is-mobile-selected' : '' }}">
         <div class="{{ $totalOlCount >= 3 ? 'container-fluid' : 'container' }} database-year-content">
             <div class="row justify-content-center">
@@ -201,6 +204,26 @@
             </div>
         @endif
         </div>{{-- data-live-tab-panel="setlist" --}}
+        @if ($hasSetlistTabs)
+            @foreach ($setlistTabs as $setlistTab)
+                @php $tabColumns = $setlistTab['setlists']->filter(fn ($model) => is_array($model->setlist) && count($model->setlist) > 0)->count(); @endphp
+                <div data-live-tab-panel="{{ $setlistTab['key'] }}" hidden style="margin-top: -19px;">
+                    <div class="{{ $tabColumns >= 3 ? 'container-fluid' : 'container' }} database-year-content">
+                        <div class="row justify-content-center">
+                            <div class="{{ $tabColumns <= 2 ? 'col-xl-9' : 'col-xl-12' }}">
+                                {{-- 既存のアーティストを選んだタブは、そのアーティストのページへのリンク --}}
+                                @if ($setlistTab['url'])
+                                    <p class="setlist-tab-artist-link"><a href="{{ $setlistTab['url'] }}">{{ $setlistTab['name'] }} <i class="fa-solid fa-chevron-right"></i></a></p>
+                                @endif
+                                <div class="setlist" style="width: 100%;">
+                                    @include('db_concerts._setlist_rows', ['tourSetlists' => $setlistTab['setlists'], 'songs' => $songs, 'songLinkResolver' => $songLinkResolver])
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+        @endif
         @if ($hasSummaryTab)
             <div data-live-tab-panel="summary" hidden style="margin-top: -25px;">
                 @include('db_concerts._summary_page')
@@ -651,7 +674,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!patternSelect) {
             return;
         }
-        var wraps = document.querySelectorAll('.live-column-wrap[data-pattern-label]');
+        // タブのパターン（共演コーナーなど）は、本編のパターンの一覧に入れない
+
+        var wraps = document.querySelectorAll('.live-column-wrap[data-pattern-label]:not([data-live-tab-panel^="part"] *)');
         // タブのあるページ（公式のライブ）は Summary がタブなので、パターン一覧に Summarize・Summaryに移動 を出さない
         var summaryRowNums = @json(!empty($liveStats)) ? [] : Array.prototype.map.call(
             document.querySelectorAll('.setlist-summary-popup[data-summary-row]'),

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class DbSetlist extends Model
 {
+    use Concerns\HasSetlistTab;
+
     protected $table = 'db_setlists';
 
     protected $casts = [
@@ -23,6 +25,9 @@ class DbSetlist extends Model
         'schedule_dates',
         'setlist',
         'encore',
+        // タブ（同じ公演の一部として別のタブに出すパターン）。HasSetlistTab
+        'tab_artist_id',
+        'tab_label',
     ];
 
     // 管理画面（AdminData）で、マイページの UserSetlist と同じ書き方で絞り込むためのスコープ

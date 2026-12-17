@@ -7245,3 +7245,20 @@ tr.table-empty-row > td {
     max-width: 770px;
     margin: 0 auto;
 }
+
+/* ライブのページ：タブのパターン（共演コーナーなど）で、既存のアーティストを選んだタブに出すそのアーティストのページへのリンク */
+.setlist-tab-artist-link {
+    text-align: center;
+    font-size: 0.85rem;
+    margin: 0 0 8px;
+}
+.setlist-tab-artist-link a {
+    color: #764ba2;
+    text-decoration: none;
+}
+.setlist-tab-artist-link a:hover {
+    text-decoration: underline;
+}
+.setlist-tab-artist-link i {
+    font-size: 0.7rem;
+}

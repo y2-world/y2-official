@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class UserSetlist extends Model
 {
+    use Concerns\HasSetlistTab;
+
     protected $casts = [
         'setlist' => 'array',
         'encore' => 'array',
@@ -24,6 +26,9 @@ class UserSetlist extends Model
         'schedule_dates',
         'setlist',
         'encore',
+        // タブ（同じ公演の一部として別のタブに出すパターン）。HasSetlistTab
+        'tab_artist_id',
+        'tab_label',
     ];
 
     public function concert()

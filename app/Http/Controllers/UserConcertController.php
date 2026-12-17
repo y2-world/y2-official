@@ -64,6 +64,8 @@ class UserConcertController extends Controller
 
         $songs = UserSong::where('user_artist_id', $tours->user_artist_id)->orderBy('sort_order', 'asc')->get();
         $tourSetlists = UserSetlist::where('user_concert_id', $id)->orderBy('order_no', 'asc')->get();
+        // タブのパターン（共演コーナーなど、同じ公演の一部）は本編と分けて別のタブに出す。Summary は本編だけで作る
+        ['main' => $tourSetlists, 'tabs' => $setlistTabs] = UserSetlist::splitTabs($tourSetlists);
         $summaryRowTitles = UserSetlistRow::where('user_concert_id', $id)->orderBy('order_no')->get()
             ->groupBy('row')->map(fn ($rows) => $rows->pluck('title')->unique()->values());
         ['setlistSummaries' => $setlistSummaries, 'summaryRows' => $summaryRows, 'summaryPickedPatterns' => $summaryPickedPatterns]
@@ -102,7 +104,7 @@ class UserConcertController extends Controller
             ->get();
         $liveStats['yetToHear'] = $liveTopics->tourNotYetHeard((int) $tours->id, \App\Support\ArtistTopics::heardFromAttendances($ownerAttendances, true));
 
-        return view('db_concerts.show', compact('songs', 'previous', 'next', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'songUrl', 'liveStats') + [
+        return view('db_concerts.show', compact('songs', 'previous', 'next', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'songUrl', 'liveStats', 'setlistTabs') + [
             'liveUrl' => fn ($tourId) => route('mypage.user_concerts.show', $tourId),
             'artistUrl' => route('mypage.user_artists.show', $artist->id),
             'breadcrumbs' => [

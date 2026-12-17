@@ -490,10 +490,11 @@ class AttendanceController extends Controller
 
         if ($kind === 'official') {
             $tour = DbConcert::findOrFail($id);
-            $tourSetlists = DbSetlist::where('tour_id', $id)->orderBy('row', 'asc')->orderBy('order_no', 'asc')->get();
+            $tourSetlists = DbSetlist::where('tour_id', $id)->orderBy('row', 'asc')->orderBy('order_no', 'asc')->get()->reject(fn ($setlist) => $setlist->isTab())->values();
+            // タブのパターン（共演コーナーなど、同じ公演の一部）は選ばせない（本編のパターンを選ぶ）
         } else {
             $tour = UserConcert::findOrFail($id);
-            $tourSetlists = UserSetlist::where('user_concert_id', $id)->orderBy('row', 'asc')->orderBy('order_no', 'asc')->get();
+            $tourSetlists = UserSetlist::where('user_concert_id', $id)->orderBy('row', 'asc')->orderBy('order_no', 'asc')->get()->reject(fn ($setlist) => $setlist->isTab())->values();
         }
 
         // 開催期間がまだ終わっていないツアーでは、いちばん上に「参加予定」を出す
