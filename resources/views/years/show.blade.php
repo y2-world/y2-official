@@ -66,7 +66,7 @@
         @if ($setlists->isEmpty())
             <p style="text-align: center; color: #999; margin-top: 40px;">セットリストがありません。</p>
         @else
-        <div class="live-list-cards">
+        <div class="live-list-cards live-list-venue-pc">
             @foreach ($setlists as $setlist)
                 @include('sl_setlists._card', [
                     'setlistId' => $setlist->id, 'date' => $setlist->date, 'number' => $order === 'new' ? $loop->remaining + 1 : $loop->iteration,

@@ -71,7 +71,7 @@
         @if($upcomingSetlists->count() > 0)
             <details class="live-list-accordion" open>
             <summary><h3 style="margin-top: 0; margin-bottom: 15px;">Upcoming Shows <i class="fa-solid fa-chevron-down live-list-accordion-icon"></i></h3></summary>
-            <div class="live-list-cards">
+            <div class="live-list-cards live-list-venue-pc">
                 @foreach ($upcomingSetlists as $index => $setlist)
                     @include('sl_setlists._card', [
                         'setlistId' => $setlist->id, 'date' => $setlist->date, 'number' => $index + 1,
@@ -91,7 +91,7 @@
         @if ($pastSetlists->isEmpty())
             <p style="color: #718096; text-align: center;">{{ \App\Support\YukiSetlistRows::postedOnly() ? '投稿した公演がありません。' : 'セットリストがありません。' }}</p>
         @endif
-        <div class="live-list-cards" id="setlists-container">
+        <div class="live-list-cards live-list-venue-pc" id="setlists-container">
             @include('sl_setlists._list', ['setlists' => $pastSetlists, 'totalCount' => $pastTotalCount, 'type' => $type, 'order' => $order])
         </div>
         <div class="pagination" id="pagination-links" style="display: none;">
