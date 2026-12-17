@@ -41,6 +41,11 @@ class MyPageSongSearch extends Component
             }
         }
 
+        // Yuki 本人は、聴いた記録を Yuki's Setlists で数える（一覧の曲の絞り込みと同じ）。公式のパターンにつながっていない公演の曲（Revival など）も候補に出す
+        if (Auth::guard('external')->user()->is_yuki) {
+            array_push($songIds, ...\App\Support\YukiSetlistRows::heardDbSongIds());
+        }
+
         return array_unique($songIds);
     }
 

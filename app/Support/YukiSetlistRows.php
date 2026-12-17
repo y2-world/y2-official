@@ -231,6 +231,18 @@ class YukiSetlistRows
             ->filter(fn ($slSong) => ArtistLink::normalize($slSong->title) === $title)->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
+    // Yuki's Setlists（今日までの公演）で聴いた曲の、結び付いている Database の曲の id（マイページの曲検索の候補に使う）
+    public static function heardDbSongIds(): array
+    {
+        $slSongIds = [];
+        foreach (SlSetlist::where('date', '<=', now()->toDateString())->get() as $setlist) {
+            array_push($slSongIds, ...static::songIdsIn($setlist));
+        }
+
+        return SlSong::whereIn('id', array_unique($slSongIds))->whereNotNull('db_song_id')
+            ->pluck('db_song_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+    }
+
     // セットリストの曲（Yuki's Setlists の曲の id）。フェスの塊の中の曲も
     private static function songIdsIn(SlSetlist $setlist): array
     {

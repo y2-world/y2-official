@@ -67,6 +67,18 @@
     <div class="database-hero database-hero--detail">
         <div class="container" style="position: relative;">
             @include('database._breadcrumb', ['breadcrumbs' => $breadcrumbs])
+            {{-- 編集ボタン：管理画面のこのライブの編集へ。公式のライブは Yuki でログインしているときだけ（マイページの Yuki か、管理画面の管理者 yuki）、
+                 マイページのライブは作った人だけ（管理画面ではマイページの人として入ると、その人のライブが同じ id で開く） --}}
+            @php
+                $canEditLive = $tours instanceof \App\Models\UserConcert
+                    ? (int) auth('external')->id() === (int) $tours->external_user_id
+                    : (\App\Support\YukiSetlistRows::viewerIsYuki() || (auth('web')->check() && !auth('web')->user()->external_user_id));
+            @endphp
+            @if ($canEditLive)
+                <a href="{{ route('filament.admin.resources.db-concerts.edit', ['record' => $tours->id]) }}" class="database-edit-button" aria-label="管理画面で編集" title="管理画面で編集">
+                    <i class="fa-solid fa-pen"></i>
+                </a>
+            @endif
             {{-- アーティスト名はタイトルの上。参加アーティストのボタン（タブの上）が出るフェスでは出さない（参加記録のページと同じ） --}}
             @if (empty($fesLineup) || $fesLineup->isEmpty())
                 <p class="database-subtitle" style="">
