@@ -7,8 +7,9 @@
 <div class="stats-wrapper">
     <div class="container">
         <div class="row justify-content-center">
-            <div class="col-xl-8">
-                <div class="element js-fadein">
+            <div class="col-xl-9">
+                {{-- 幅は参加記録のページの曲リストと同じ（PC は最大 770px で中央に置く）。右上のお知らせのベル・「参加記録を追加」もこの幅の中 --}}
+                <div class="element js-fadein mypage-hub-content">
                     <div style="text-align: center; position: relative;">
                         {{-- 右上：お知らせのベル --}}
                         @include('mypage._notices', ['notices' => $notices])

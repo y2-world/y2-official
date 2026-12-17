@@ -7239,3 +7239,9 @@ tr.table-empty-row > td {
         right: auto;
     }
 }
+
+/* マイページのトップ：幅は参加記録のページの曲リスト（.attendance-setlist-cards）と同じ。PC は最大 770px で中央 */
+.mypage-hub-content {
+    max-width: 770px;
+    margin: 0 auto;
+}
