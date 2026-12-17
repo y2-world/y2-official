@@ -56,8 +56,9 @@ class NoticePushes
                     PushNotifier::send($sameShow, $name . 'さんが同じ公演に参加しました', $body, $url, $attendance->cover_image_url ?: null, 'same_show', 'post:' . $attendance->id);
                     PushNotifier::send($others, $name . 'さんが投稿しました', $body, $url, $attendance->cover_image_url ?: null, 'post', 'post:' . $attendance->id);
                 }
-                // セトリを登録した：First Listens・Complete（Yuki は Yuki's Setlists の方で送る）
-                if (($created || $setlistAdded) && !$attendance->is_planned && !$attendance->is_sl_post && !$attendance->externalUser?->is_yuki) {
+                // セトリを登録した：First Listens・Complete（Yuki は Yuki's Setlists の方で送る）。
+                // お知らせの一覧（MyPageNotices::liveEvents）と同じく、30日以内に登録した記録か、公演日が30日以内の記録だけ
+                if (($created || $setlistAdded) && static::inLiveWindow($attendance->created_at, $attendance->attended_date) && !$attendance->is_planned && !$attendance->is_sl_post && !$attendance->externalUser?->is_yuki) {
                     static::sendLive($attendance->external_user_id, MyPageNotices::liveRowForAttendance($attendance));
                 }
                 // 都道府県が未設定の会場（Yuki は Yuki's Setlists の方で送る）
@@ -82,6 +83,10 @@ class NoticePushes
             static::later(function () use ($setlist) {
                 $setlist = $setlist->fresh('artist');
                 if (!$setlist || !$setlist->date || substr((string) $setlist->date, 0, 10) > now()->toDateString()) {
+                    return;
+                }
+                // お知らせの一覧（MyPageNotices::liveEvents）と同じく、30日以内に登録した公演か、公演日が30日以内の公演だけ（昔の公演を直したときは送らない）
+                if (!static::inLiveWindow($setlist->created_at, $setlist->date)) {
                     return;
                 }
                 if ($yuki = ExternalUser::where('is_yuki', true)->value('id')) {
@@ -133,6 +138,15 @@ class NoticePushes
                 PushNotifier::send([$userId], $title, $body, $url, type: $kind === 'live' ? 'first' : $kind, noticeKey: $key);
             }
         }
+    }
+
+    // 30日以内に登録したか、公演日が30日以内か（お知らせの一覧に出る範囲）
+    private static function inLiveWindow($createdAt, $date): bool
+    {
+        $since = now()->subDays(MyPageNotices::LIVE_DAYS);
+
+        return ($createdAt && \Illuminate\Support\Carbon::parse($createdAt)->gte($since))
+            || ($date && substr((string) $date, 0, 10) >= $since->toDateString());
     }
 
     // 画面からの操作のときだけ、返事を返したあとに送る
