@@ -161,6 +161,44 @@
                         @endif
                     @endforeach
                 </div>
+                <script>
+                // スマホは編集ボタンが見出しの左下・パターン一覧が右下にある。アーティストのボタンが重なるときだけ、
+                // 左右に角のボタンの分を空ける（名前はボタンの中で折り返す）。重ならなければ横幅をそのまま使う。
+                // 左右を空けてもまだ重なるとき（角のボタンの高さに並びが届くとき）は、重なる分だけ下を空ける
+                (function () {
+                    var lineup = document.currentScript.previousElementSibling;
+                    var box = lineup.parentElement;
+                    function corners() {
+                        return Array.prototype.filter.call(box.children, function (el) {
+                            return el !== lineup && el.offsetParent && getComputedStyle(el).position === 'absolute';
+                        });
+                    }
+                    // 重なっている分の高さ（重なっていなければ 0）
+                    function overlap() {
+                        var need = 0;
+                        corners().forEach(function (btn) {
+                            var b = btn.getBoundingClientRect();
+                            lineup.querySelectorAll('.fes-lineup-artist').forEach(function (pill) {
+                                var p = pill.getBoundingClientRect();
+                                if (p.right > b.left - 4 && p.left < b.right + 4 && p.bottom + 6 > b.top && p.top < b.bottom) {
+                                    need = Math.max(need, p.bottom + 6 - b.top);
+                                }
+                            });
+                        });
+                        return need;
+                    }
+                    function update() {
+                        lineup.style.padding = '';
+                        if (!overlap()) return;
+                        lineup.style.padding = '0 44px';
+                        var need = overlap();
+                        if (need > 0) lineup.style.paddingBottom = Math.ceil(need) + 'px';
+                    }
+                    update();
+                    window.addEventListener('resize', update);
+                    window.addEventListener('load', update);
+                })();
+                </script>
             @endif
         </div>
     </div>
@@ -188,10 +226,6 @@
             .fes-lineup--hero button[data-setlist-tab].fes-lineup-artist--current:hover { background: white; border-color: white; color: #764ba2; }
             /* ボタンが1つだけのときは押せない（指のマークも、重ねたときの反転も出さない） */
             .fes-lineup--single .fes-lineup-artist { cursor: default; pointer-events: none; }
-            /* スマホは編集ボタンが見出しの左下（右下はパターン一覧）にあるので、アーティストのボタンを左右の角に入れない */
-            @media (max-width: 767px) {
-                .database-edit-button ~ .fes-lineup--hero { padding: 0 44px; }
-            }
             .fes-lineup--hero .fes-lineup-artist--other-day { border-color: rgba(255, 255, 255, 0.35); color: rgba(255, 255, 255, 0.6); }
             .fes-lineup--hero .fes-lineup-artist--other-day:hover { background: rgba(255, 255, 255, 0.85); border-color: transparent; color: #764ba2; }
         </style>
