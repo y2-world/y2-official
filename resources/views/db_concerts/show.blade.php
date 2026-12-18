@@ -62,6 +62,9 @@
 
         // レイアウト用クラスを調整
         $colClass = $totalOlCount <= 2 ? 'col-xl-9' : 'col-xl-12';
+        // 一度に並ぶパターンの数（タブのパターンは、タブごとに1つずつ見える。featuring を次の行に送るかを決める）
+        $hasSongs = fn ($model) => is_array($model->setlist) && count($model->setlist) > 0;
+        $visiblePatternCount = max($totalOlCount, (int) collect($setlistTabs ?? [])->map(fn ($t) => collect($t['setlists'])->filter($hasSongs)->count())->max());
     @endphp
 
     <div class="database-hero database-hero--detail">
@@ -494,7 +497,7 @@ if ('scrollRestoration' in history) {
 document.addEventListener('DOMContentLoaded', function () {
     function updateSongFeaturingWrap() {
         // 1パターンのときは、PCでもスマホでも featuring を次の行に送らない（横に並ぶ列が無いので、自然な折り返しに任せる）
-        var isSinglePatternOnDesktop = {{ $totalOlCount === 1 ? 'true' : 'false' }};
+        var isSinglePatternOnDesktop = {{ $visiblePatternCount <= 1 ? 'true' : 'false' }};
 
         document.querySelectorAll('.setlist-song-featuring').forEach(function (item) {
             item.classList.remove('is-feature-wrap');
