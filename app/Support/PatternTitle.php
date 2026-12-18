@@ -119,6 +119,11 @@ class PatternTitle
         if ($title !== '') {
             $lines[] = e($title);
         }
+        // タブのパターンは、コーナー名（タブの名前）も
+        $tabName = $pattern && method_exists($pattern, 'tabName') ? trim((string) $pattern->tabName()) : '';
+        if ($tabName !== '') {
+            $lines[] = e($tabName);
+        }
 
         return implode('<br>', $lines);
     }
