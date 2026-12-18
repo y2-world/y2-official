@@ -47,10 +47,12 @@ class FesLineup
             'dates' => static::dateLabel($entries[$other->id]->pluck('date')->all()),
             'first' => $entries[$other->id]->first()['date'] ?? substr((string) $other->date1, 0, 10),
         ])->values();
-        // フェス・ゲスト出演のイベント（type 2）は1組だけでも出す。フェスのチェックなしのイベントは出さない。ほかのライブは2組以上いるときだけ
+        // フェス・ゲスト出演のイベント（type 2）は1組だけでも出す。フェスのチェックなしのイベントは出さない。ほかのライブは2組以上いるときだけ。
+        // ゲスト出演でメインアーティストの名前が空なら出さない
         $isEvent = (int) $concert->type === 2;
-        $fesEvent = $isEvent && ($concert->fes || filled($concert->guest_of));
-        if (($isEvent && !$fesEvent) || $rows->count() < ($fesEvent ? 1 : 2)) {
+        $fesEvent = $isEvent && ($concert->fes || $concert->is_guest);
+        $noName = $concert->is_guest && blank($concert->guest_of);
+        if ($noName || ($isEvent && !$fesEvent) || $rows->count() < ($fesEvent ? 1 : 2)) {
             return collect();
         }
 
@@ -60,7 +62,7 @@ class FesLineup
     // フェスでないゲスト出演（ゲスト出演で、フェスのチェックなし）
     private static function isGuestOnly(DbConcert $concert): bool
     {
-        return filled($concert->guest_of) && !$concert->fes;
+        return $concert->is_guest && !$concert->fes;
     }
 
     public static function key(?string $title): string

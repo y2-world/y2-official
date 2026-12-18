@@ -82,8 +82,9 @@
                     <i class="fa-solid fa-pen"></i>
                 </a>
             @endif
-            {{-- アーティスト名はタイトルの上。参加アーティストのボタン（タブの上）が出るフェスでは出さない（参加記録のページと同じ） --}}
-            @if (empty($fesLineup) || $fesLineup->isEmpty())
+            {{-- アーティスト名はタイトルの上。参加アーティストのボタン（タブの上）が出るフェスでは出さない（参加記録のページと同じ）。
+             ゲスト出演でメインアーティストの名前が空のときも出さない --}}
+            @if ((empty($fesLineup) || $fesLineup->isEmpty()) && !($tours->is_guest && blank($tours->guest_of)))
                 <p class="database-subtitle" style="">
                     <a href="{{ $artistUrl }}">{{ $artist->name }}</a>
                 </p>

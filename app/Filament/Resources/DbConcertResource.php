@@ -84,19 +84,17 @@ class DbConcertResource extends Resource
                             ->visible(fn (Forms\Get $get) => !AdminData::isMember() && (string) $get('type') === '2')
                             ->columnSpanFull(),
 
-                        // ゲスト出演：ほかのアーティストのステージに出たライブ。チェックしたらメインのアーティスト名を入れる（フェスのアーティストのタブに出す）
+                        // ゲスト出演：ほかのアーティストのステージに出たライブ。メインのアーティスト名を入れると、フェスのアーティストのタブにその名前で出す（空でもよい）
                         Forms\Components\Checkbox::make('is_guest')
                             ->label('ゲスト出演')
-                            ->dehydrated(false)
                             ->live()
-                            ->afterStateHydrated(fn (Forms\Components\Checkbox $component, $record) => $component->state(filled($record?->guest_of)))
                             ->afterStateUpdated(fn ($state, Forms\Set $set) => $state ? null : $set('guest_of', null))
                             ->visible(fn (Forms\Get $get) => !AdminData::isMember() && (string) $get('type') === '2')
+                            ->dehydratedWhenHidden(fn () => !AdminData::isMember())
                             ->columnSpanFull(),
                         TextInput::make('guest_of')
                             ->label('メインアーティスト')
                             ->maxLength(255)
-                            ->required(fn (Forms\Get $get) => (string) $get('type') === '2' && (bool) $get('is_guest'))
                             ->visible(fn (Forms\Get $get) => !AdminData::isMember() && (string) $get('type') === '2' && $get('is_guest'))
                             ->dehydratedWhenHidden(fn () => !AdminData::isMember())
                             ->columnSpanFull(),
