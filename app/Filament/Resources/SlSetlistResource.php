@@ -921,8 +921,10 @@ class SlSetlistResource extends Resource
                         Forms\Components\Section::make('詳細設定')->schema([
                             Forms\Components\Grid::make(2)->schema([
                                 Forms\Components\Toggle::make('medley')->label('メドレー (2曲目以降)')->default(false)->live(),
+                                // 別表記はメドレーの右隣
+                                Forms\Components\TextInput::make('alternative_title')->label('別表記')->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))->placeholder('例: I\'LL BE')->maxLength(255),
                                 Forms\Components\TextInput::make('medley_title')->label('メドレーのタイトル')
-                                    ->visible(fn(Forms\Get $get) => (bool) $get('medley'))->maxLength(255),
+                                    ->visible(fn(Forms\Get $get) => (bool) $get('medley'))->maxLength(255)->columnSpanFull(),
                             ]),
                             // 共演者・アーティストは表示形式の隣
                             Forms\Components\Grid::make(2)->schema([
@@ -933,7 +935,6 @@ class SlSetlistResource extends Resource
                                 ])->default('guest')->placeholder('なし')->selectablePlaceholder(false),
                                 Forms\Components\TextInput::make('featuring')->label('共演者・アーティスト')->maxLength(255),
                             ]),
-                            Forms\Components\TextInput::make('alternative_title')->label('別表記')->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))->placeholder('例: I\'LL BE')->maxLength(255),
                         ])->collapsible()->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))->columnSpanFull(),
                     ])
                     ->defaultItems(0)->live()->reorderable()
@@ -1442,13 +1443,22 @@ class SlSetlistResource extends Resource
                                                     ->label('メドレー (2曲目以降)')
                                                     ->default(false)
                                                     ->live(),
+                                                // 別表記はメドレーの右隣
+                                                Forms\Components\TextInput::make('alternative_title')
+                                                    // 曲の一覧は打つたびにサーバーへ送る（live）ので、文字の欄だけは送らない（打っている途中で描き直されて入力が消えるため）
+                                                    ->live(condition: false)
+                                                    ->label('別表記')
+                                                    // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
+                                                    ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
+                                                    ->placeholder('例: I\'LL BE')
+                                                    ->maxLength(255),
                                                 // メドレーにチェックしたときだけ出す（タイトルのあるメドレーは少ない）。メドレーのどの曲に入れても、メドレーの曲の上にタイトルの行を出し、曲番はその行に付ける
                                                 Forms\Components\TextInput::make('medley_title')
                                                     // 曲の一覧は打つたびにサーバーへ送る（live）ので、文字の欄だけは送らない（打っている途中で描き直されて入力が消えるため）
                                                     ->live(condition: false)
                                                     ->label('メドレーのタイトル')
                                                     ->visible(fn (Forms\Get $get) => (bool) $get('medley'))
-                                                    ->maxLength(255),
+                                                    ->maxLength(255)->columnSpanFull(),
                                             ]),
                                         // 共演者・アーティストは表示形式の隣
                                         Forms\Components\Grid::make(2)->schema([
@@ -1469,14 +1479,6 @@ class SlSetlistResource extends Resource
                                                 ->label('共演者・アーティスト')
                                                 ->maxLength(255),
                                         ]),
-                                        Forms\Components\TextInput::make('alternative_title')
-                                            // 曲の一覧は打つたびにサーバーへ送る（live）ので、文字の欄だけは送らない（打っている途中で描き直されて入力が消えるため）
-                                            ->live(condition: false)
-                                            ->label('別表記')
-                                            // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
-                                            ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
-                                            ->placeholder('例: I\'LL BE')
-                                            ->maxLength(255),
                                     ])
                                     ->collapsible() // ← 折りたたみ可能
                                     ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
@@ -1657,22 +1659,23 @@ class SlSetlistResource extends Resource
                                                 ->default(false)
                                                 ->live()
                                                 ->dehydrated(),
+                                            // 別表記はメドレーの右隣
+                                            Forms\Components\TextInput::make('alternative_title')
+                                                ->label('別表記')
+                                                // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
+                                                ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
+                                                ->maxLength(255)
+                                                ->dehydrated(),
                                             // メドレーにチェックしたときだけ出す（タイトルのあるメドレーは少ない）。メドレーのどの曲に入れても、メドレーの曲の上にタイトルの行を出し、曲番はその行に付ける
                                             Forms\Components\TextInput::make('medley_title')
                                                 ->label('メドレーのタイトル')
                                                 ->visible(fn (Forms\Get $get) => (bool) $get('medley'))
-                                                ->maxLength(255),
+                                                ->maxLength(255)->columnSpanFull(),
                                             Forms\Components\TextInput::make('featuring')
                                                 ->label('共演者・アーティスト')
                                                 ->maxLength(255)
                                                 ->dehydrated(),
                                         ]),
-                                        Forms\Components\TextInput::make('alternative_title')
-                                            ->label('別表記')
-                                            // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
-                                            ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
-                                            ->maxLength(255)
-                                            ->dehydrated(),
                                     ])
                                     ->hidden(fn(Forms\Get $get) => $get('type') === 'block')
                                     ->columnSpanFull(),
@@ -1721,11 +1724,18 @@ class SlSetlistResource extends Resource
                                                     ->default(false)
                                                     ->live()
                                                     ->dehydrated(),
+                                                // 別表記はメドレーの右隣
+                                                Forms\Components\TextInput::make('alternative_title')
+                                                    ->label('別表記')
+                                                    // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
+                                                    ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
+                                                    ->maxLength(255)
+                                                    ->dehydrated(),
                                                 // メドレーにチェックしたときだけ出す（タイトルのあるメドレーは少ない）。メドレーのどの曲に入れても、メドレーの曲の上にタイトルの行を出し、曲番はその行に付ける
                                                 Forms\Components\TextInput::make('medley_title')
                                                     ->label('メドレーのタイトル')
                                                     ->visible(fn (Forms\Get $get) => (bool) $get('medley'))
-                                                    ->maxLength(255),
+                                                    ->maxLength(255)->columnSpanFull(),
                                             ]),
                                             // 共演者は表示形式の隣
                                             Forms\Components\Grid::make(2)->schema([
@@ -1746,12 +1756,6 @@ class SlSetlistResource extends Resource
                                                     ->maxLength(255)
                                                     ->dehydrated(),
                                             ]),
-                                            Forms\Components\TextInput::make('alternative_title')
-                                                ->label('別表記')
-                                                // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
-                                                ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
-                                                ->maxLength(255)
-                                                ->dehydrated(),
                                             ])
                                             ->collapsible()
                                             ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
@@ -1902,22 +1906,23 @@ class SlSetlistResource extends Resource
                                                 ->default(false)
                                                 ->live()
                                                 ->dehydrated(),
+                                            // 別表記はメドレーの右隣
+                                            Forms\Components\TextInput::make('alternative_title')
+                                                ->label('別表記')
+                                                // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
+                                                ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
+                                                ->maxLength(255)
+                                                ->dehydrated(),
                                             // メドレーにチェックしたときだけ出す（タイトルのあるメドレーは少ない）。メドレーのどの曲に入れても、メドレーの曲の上にタイトルの行を出し、曲番はその行に付ける
                                             Forms\Components\TextInput::make('medley_title')
                                                 ->label('メドレーのタイトル')
                                                 ->visible(fn (Forms\Get $get) => (bool) $get('medley'))
-                                                ->maxLength(255),
+                                                ->maxLength(255)->columnSpanFull(),
                                             Forms\Components\TextInput::make('featuring')
                                                 ->label('共演者・アーティスト')
                                                 ->maxLength(255)
                                                 ->dehydrated(),
                                         ]),
-                                        Forms\Components\TextInput::make('alternative_title')
-                                            ->label('別表記')
-                                            // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
-                                            ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
-                                            ->maxLength(255)
-                                            ->dehydrated(),
                                     ])
                                     ->hidden(fn(Forms\Get $get) => $get('type') === 'block')
                                     ->columnSpanFull(),
@@ -1965,11 +1970,18 @@ class SlSetlistResource extends Resource
                                                     ->default(false)
                                                     ->live()
                                                     ->dehydrated(),
+                                                // 別表記はメドレーの右隣
+                                                Forms\Components\TextInput::make('alternative_title')
+                                                    ->label('別表記')
+                                                    // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
+                                                    ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
+                                                    ->maxLength(255)
+                                                    ->dehydrated(),
                                                 // メドレーにチェックしたときだけ出す（タイトルのあるメドレーは少ない）。メドレーのどの曲に入れても、メドレーの曲の上にタイトルの行を出し、曲番はその行に付ける
                                                 Forms\Components\TextInput::make('medley_title')
                                                     ->label('メドレーのタイトル')
                                                     ->visible(fn (Forms\Get $get) => (bool) $get('medley'))
-                                                    ->maxLength(255),
+                                                    ->maxLength(255)->columnSpanFull(),
                                             ]),
                                             // 共演者は表示形式の隣
                                             Forms\Components\Grid::make(2)->schema([
@@ -1990,12 +2002,6 @@ class SlSetlistResource extends Resource
                                                     ->maxLength(255)
                                                     ->dehydrated(),
                                             ]),
-                                            Forms\Components\TextInput::make('alternative_title')
-                                                ->label('別表記')
-                                                // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
-                                                ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
-                                                ->maxLength(255)
-                                                ->dehydrated(),
                                             ])
                                             ->collapsible()
                                             ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))

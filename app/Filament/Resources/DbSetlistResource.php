@@ -40,7 +40,9 @@ class DbSetlistResource extends Resource
     {
         return (bool) $get('medley') || (bool) $get('is_daily')
             || filled($get('medley_title')) || filled($get('daily_note'))
-            || filled($get('featuring')) || filled($get('alternative_title'));
+            || filled($get('featuring')) || filled($get('alternative_title'))
+            // 表示形式を選んだときも開いたまま（選ぶと描き直されて、閉じてしまうため）
+            || in_array($get('featuring_type'), ['artist', 'credit'], true);
     }
 
     // 曲を差し替えても、別表記・共演者・表示形式・メドレー・日替わりの印はそのまま残す
