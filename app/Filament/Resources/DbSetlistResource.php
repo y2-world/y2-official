@@ -1123,7 +1123,7 @@ class DbSetlistResource extends Resource
                                     ->label('本編・アンコール')
                                     ->rows(30)
                                     ->placeholder("曲名を1行ずつ入力\n\n")
-                                    ->helperText(new HtmlString('本編とアンコールの間に空行を1行入れてください。<br>共演者は「曲名 #共演者」か「曲名 / アーティスト」。'))
+                                    ->helperText(new HtmlString('本編とアンコールの間に空行を1行入れてください。<br>共演者は「曲名 #共演者」または「曲名 / アーティスト」。'))
                                     ->dehydrated(false)
                                     ->columnSpanFull(),
                                 // 打つたびに反映すると、曲の行を全部作り直すので入力が止まる。ボタンを押したときだけ反映する
