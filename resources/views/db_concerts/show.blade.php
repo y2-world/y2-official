@@ -185,6 +185,10 @@
             .fes-lineup--hero .fes-lineup-artist--current:hover { background: transparent; border-color: rgba(255, 255, 255, 0.7); color: white; }
             /* ボタンが1つだけのときは押せない（指のマークも、重ねたときの反転も出さない） */
             .fes-lineup--single .fes-lineup-artist { cursor: default; pointer-events: none; }
+            /* スマホは編集ボタンが見出しの左下（右下はパターン一覧）にあるので、アーティストのボタンを左右の角に入れない */
+            @media (max-width: 767px) {
+                .database-edit-button ~ .fes-lineup--hero { padding: 0 44px; }
+            }
             .fes-lineup--hero .fes-lineup-artist--other-day { border-color: rgba(255, 255, 255, 0.35); color: rgba(255, 255, 255, 0.6); }
             .fes-lineup--hero .fes-lineup-artist--other-day:hover { background: rgba(255, 255, 255, 0.85); border-color: transparent; color: #764ba2; }
         </style>
