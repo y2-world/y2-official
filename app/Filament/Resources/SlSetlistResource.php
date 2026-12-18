@@ -108,10 +108,11 @@ class SlSetlistResource extends Resource
         $titles = [];
         $blockStarts = [];
         foreach ($chunks as $chunkIndex => $chunk) {
+            // 1行は [曲名, 共演者]（「曲名 #共演者」）
             $chunkTitles = array_values(array_filter(array_map(
-                fn ($line) => trim(preg_replace('/^\\s*(?:\\d+\\s*[.)．、]\\s*|[-*・]\\s*)/u', '', trim($line))),
+                fn ($line) => static::splitBulkFeaturing(trim(preg_replace('/^\\s*(?:\\d+\\s*[.)．、]\\s*|[-*・]\\s*)/u', '', trim($line))), $artistId ? (int) $artistId : null),
                 preg_split('/\\R/u', (string) $chunk) ?: []
-            ), fn ($title) => $title !== ''));
+            ), fn ($line) => $line[0] !== ''));
             if ($chunkTitles && $chunkIndex > 0) $blockStarts[] = count($titles);
             $titles = array_merge($titles, $chunkTitles);
         }
@@ -133,7 +134,7 @@ class SlSetlistResource extends Resource
 
         $newItems = [];
         $added = (array) $get('data._bulk_added_uuids', true);
-        foreach ($titles as $index => $title) {
+        foreach ($titles as $index => [$title, $featuring, $featuringType]) {
             if (!empty($preservedByTitle[$title])) {
                 $item = array_shift($preservedByTitle[$title]);
             } else {
@@ -141,6 +142,9 @@ class SlSetlistResource extends Resource
                 $item = static::bulkItem($title, $artistId);
                 $added[] = $item['_uuid'];
             }
+            $item['featuring'] = $featuring;
+            // 共演者を書いた行だけ表示形式を決める（共演者の無い行は、アーティスト表記ありなどの今の設定のまま）
+            if ($featuring !== null) $item['featuring_type'] = $featuringType;
 
             if (in_array($index, $blockStarts, true)) {
                 $item['encore_block_start'] = true;
@@ -189,6 +193,35 @@ class SlSetlistResource extends Resource
         }
 
         return $item;
+    }
+
+    // 一括入力の1行を [曲名, 共演者, 表示形式] に分ける。
+    // 「曲名 #共演者」は共演者（そのまま表示）、「曲名 / アーティスト」は別名義アーティスト（「 / 」区切りで表示）。
+    // 「 / 」は前後に空白があるときだけ。行全体がそのアーティストの曲名（「Ride / Reboot」など）なら分けない
+    private static function splitBulkFeaturing(string $line, ?int $artistId): array
+    {
+        $line = trim($line);
+        if (preg_match('/^(.*?)\\s+#\\s*(.*)$/u', $line, $match)) {
+            $featuring = trim($match[2]);
+
+            return [trim($match[1]), $featuring !== '' ? $featuring : null, 'guest'];
+        }
+        if (preg_match('/^(.+?)\\s+\\/\\s+(.+)$/u', $line, $match) && static::bulkSongValue($line, $artistId) === $line) {
+            return [trim($match[1]), trim($match[2]), 'artist'];
+        }
+
+        return [$line, null, 'guest'];
+    }
+
+    // 一括入力に書き出す1行（共演者があれば「曲名 #共演者」）
+    private static function bulkLineText(array $item): string
+    {
+        $title = static::bulkLineTitle($item);
+        $featuring = trim((string) ($item['featuring'] ?? ''));
+
+        if ($title === '' || $featuring === '') return $title;
+
+        return $title . (($item['featuring_type'] ?? 'guest') === 'artist' ? ' / ' : ' #') . $featuring;
     }
 
     // 表記ゆれだけ違う曲・別表記でつないだ行（[行の _uuid => [入力した表記, つないだ曲の名前, つないだ曲（Yuki's Setlists の曲の id か db-…）, 別表記か null]]）。bulkItem が足していく
@@ -411,12 +444,12 @@ class SlSetlistResource extends Resource
     // 登録済みの曲を、一括入力の書き方にする（1行1曲。本編とアンコール・アンコールの区切りは空行）。表記は別表記があればそれ
     public static function bulkLiveTextFromItems(array $setlist, array $encore): string
     {
-        $blocks = [array_map(fn ($item) => static::bulkLineTitle($item), array_values($setlist))];
+        $blocks = [array_map(fn ($item) => static::bulkLineText($item), array_values($setlist))];
         foreach (array_values($encore) as $i => $item) {
             if ($i === 0 || !empty($item['encore_block_start'])) {
                 $blocks[] = [];
             }
-            $blocks[count($blocks) - 1][] = static::bulkLineTitle($item);
+            $blocks[count($blocks) - 1][] = static::bulkLineText($item);
         }
 
         return implode("\n\n", array_map(fn ($lines) => implode("\n", array_filter($lines, fn ($l) => $l !== '')), $blocks));
@@ -431,13 +464,19 @@ class SlSetlistResource extends Resource
             ->unique()->values()->all();
     }
 
-    // フェスの登録済みの曲を、一括入力の書き方にする（「# アーティスト名」のあとに曲。アーティストの間は空行1行、本編とアンコールの間は空行2行）
+    // フェスの登録済みの曲を、一括入力の書き方にする（「# アーティスト名」のあとに曲。アーティストの間は空行1行、本編とアンコールの間は空行2行）。
+    // 2人以上で歌ったところは「# 鈴木亜美 #後藤真希」
     public static function bulkFesTextFromBlocks(array $setlist, array $encore): string
     {
-        $artistNames = \App\Models\Artist::whereIn('id', collect(array_merge($setlist, $encore))->pluck('artist')->filter(fn ($id) => is_numeric($id))->unique())->pluck('name', 'id');
+        $performers = fn ($block) => array_values(array_filter(
+            array_key_exists('artists', $block) ? (array) $block['artists'] : static::performerState($block['artist'] ?? null, $block['co_artists'] ?? null),
+            fn ($value) => static::cornerName($value) === null
+        ));
+        $artistNames = \App\Models\Artist::whereIn('id', collect(array_merge($setlist, $encore))->flatMap(fn ($block) => array_merge([$block['artist'] ?? null], $performers($block)))->filter(fn ($id) => is_numeric($id))->unique())->pluck('name', 'id');
+        $name = fn ($value) => static::newArtistName($value) ?? $artistNames[$value] ?? '';
         $blockText = fn ($block) => implode("\n", array_merge(
-            ['# ' . (static::newArtistName($block['artist'] ?? null) ?? $artistNames[$block['artist'] ?? null] ?? '')],
-            array_values(array_filter(array_map(fn ($item) => static::bulkLineTitle($item), (array) ($block['songs'] ?? [])), fn ($l) => $l !== ''))
+            ['# ' . implode(' #', array_filter(array_map($name, $performers($block) ?: [$block['artist'] ?? null]), fn ($n) => $n !== ''))],
+            array_values(array_filter(array_map(fn ($item) => static::bulkLineText($item), (array) ($block['songs'] ?? [])), fn ($l) => $l !== ''))
         ));
         $isBlock = fn ($b) => !empty($b['artist']) && ($b['type'] ?? 'block') === 'block';
         $sections = [array_map($blockText, array_values(array_filter($setlist, $isBlock)))];
@@ -726,13 +765,17 @@ class SlSetlistResource extends Resource
             foreach (['fes_setlist', 'fes_encore'] as $field) {
                 foreach ((array) ($data[$field] ?? []) as $blockIndex => $block) {
                     // 一括入力で入れた、まだ登録されていないアーティストは、ここで作る（同じ名前があればそれを使う）
-                    $name = static::newArtistName($block['artist'] ?? null);
-                    if ($name !== null) {
-                        $block['artist'] = (string) (\App\Models\Artist::query()->whereRaw('LOWER(TRIM(name)) = LOWER(?)', [$name])->value('id')
-                            ?? \App\Models\Artist::create(['name' => $name])->id);
+                    // 「アーティスト」の欄（artists。一緒に歌った人も）の新しい名前も、作ったアーティストの id に
+                    $create = fn ($value) => ($name = static::newArtistName($value)) !== null
+                        ? (int) (\App\Models\Artist::query()->whereRaw('LOWER(TRIM(name)) = LOWER(?)', [$name])->value('id')
+                            ?? \App\Models\Artist::create(['name' => $name])->id)
+                        : $value;
+                    if (static::newArtistName($block['artist'] ?? null) !== null) {
+                        $block['artist'] = (string) $create($block['artist']);
                         $data[$field][$blockIndex]['artist'] = $block['artist'];
-                        // 「アーティスト」の欄（artists）の新しい名前も、作ったアーティストの id に
-                        $data[$field][$blockIndex]['artists'] = array_map(fn ($value) => static::newArtistName($value) === $name ? (int) $block['artist'] : $value, (array) ($data[$field][$blockIndex]['artists'] ?? []));
+                    }
+                    if (array_key_exists('artists', $block)) {
+                        $data[$field][$blockIndex]['artists'] = array_map($create, (array) $block['artists']);
                     }
                     foreach ((array) ($block['songs'] ?? []) as $songIndex => $item) {
                         if (!isset($added[$item['_uuid'] ?? ''])) continue;
@@ -799,8 +842,10 @@ class SlSetlistResource extends Resource
         $names = [];
         foreach (['fes_setlist', 'fes_encore'] as $field) {
             foreach ((array) ($after[$field] ?? []) as $block) {
-                $name = static::newArtistName($block['artist'] ?? null);
-                if ($name !== null) $names[$name] = true;
+                foreach (array_merge([$block['artist'] ?? null], (array) ($block['artists'] ?? [])) as $value) {
+                    $name = static::newArtistName($value);
+                    if ($name !== null) $names[$name] = true;
+                }
             }
         }
 
@@ -881,7 +926,7 @@ class SlSetlistResource extends Resource
                             ]),
                             Forms\Components\Radio::make('featuring_type')->label('表示形式')->options([
                                 'guest' => '共演者（feat.表記のまま表示）',
-                                'artist' => '別名義アーティスト（「 / 」区切りで表示）',
+                                'artist' => '別名義(オリジナル)アーティスト（「 / 」区切りで表示）',
                                 'credit' => 'アーティスト表記あり',
                             ])->default('guest')->inline(),
                             Forms\Components\TextInput::make('featuring')->label('共演者・アーティスト')->placeholder('例: ゲスト名')->maxLength(255),
@@ -937,11 +982,12 @@ class SlSetlistResource extends Resource
         $sections = ['setlist' => [], 'encore' => []];
         $encoreIndex = null;
         $artistId = null;
+        $performers = [];
         $songs = [];
         $blankLines = 0;
-        $flush = function () use (&$sections, &$encoreIndex, &$artistId, &$songs): void {
+        $flush = function () use (&$sections, &$encoreIndex, &$artistId, &$performers, &$songs): void {
             if ($artistId && $songs) {
-                $block = ['artist' => $artistId, 'songs' => $songs];
+                $block = ['artist' => $artistId, 'performers' => $performers, 'songs' => $songs];
                 if ($encoreIndex === null) {
                     $sections['setlist'][] = $block;
                 } else {
@@ -975,22 +1021,31 @@ class SlSetlistResource extends Resource
             }
 
             $isArtistHeading = preg_match('/^#\\s*(.+)$/u', $line, $match) === 1;
-            $artistName = $isArtistHeading ? trim($match[1]) : $line;
-            $matchedArtistId = \App\Models\Artist::query()
-                ->whereRaw('LOWER(TRIM(name)) = LOWER(?)', [$artistName])
+            // 2人以上で歌ったところは「# 鈴木亜美 #後藤真希」（1人目が歌った人、2人目からが一緒に歌った人）
+            $artistNames = $isArtistHeading
+                ? array_values(array_filter(array_map('trim', preg_split('/#/u', $match[1]) ?: []), fn ($n) => $n !== ''))
+                : [$line];
+            $findArtist = fn (string $name) => \App\Models\Artist::query()
+                ->whereRaw('LOWER(TRIM(name)) = LOWER(?)', [$name])
                 ->value('id');
+            $matchedArtistId = $artistNames ? $findArtist($artistNames[0]) : null;
             if ($matchedArtistId || $isArtistHeading) {
                 $flush();
                 // 登録されていないアーティスト名（「# 名前」）は、「new:名前」にしておき、登録するときにアーティストを作る（registerBulkSongs）
-                $artistId = $matchedArtistId ?: ($artistName !== '' ? static::NEW_ARTIST_PREFIX . $artistName : null);
+                $performers = array_map(fn ($name) => ($id = $findArtist($name)) ? (int) $id : static::NEW_ARTIST_PREFIX . $name, $artistNames);
+                $artistId = $performers[0] ?? null;
                 continue;
             }
 
             if (!$artistId) continue;
-            $title = trim(preg_replace('/^\\s*(?:\\d+\\s*[.)．、]\\s*|[-*・]\\s*)/u', '', $line));
+            // 「曲名 #共演者」
+            [$title, $featuring, $featuringType] = static::splitBulkFeaturing(trim(preg_replace('/^\\s*(?:\\d+\\s*[.)．、]\\s*|[-*・]\\s*)/u', '', $line)), is_numeric($artistId) ? (int) $artistId : null);
             if ($title === '') continue;
 
-            $songs[] = static::bulkItem($title, is_numeric($artistId) ? (int) $artistId : null);
+            $item = static::bulkItem($title, is_numeric($artistId) ? (int) $artistId : null);
+            $item['featuring'] = $featuring;
+            $item['featuring_type'] = $featuringType;
+            $songs[] = $item;
         }
         $flush();
 
@@ -1036,7 +1091,10 @@ class SlSetlistResource extends Resource
             foreach ($parsed['songs'] as $songItem) {
                 $songTitle = static::bulkLineTitle($songItem);
                 if (!empty($preservedSongs[$songTitle])) {
-                    $songs[] = array_shift($preservedSongs[$songTitle]);
+                    $preserved = array_shift($preservedSongs[$songTitle]);
+                    $preserved['featuring'] = $songItem['featuring'] ?? null;
+                    if ($preserved['featuring'] !== null) $preserved['featuring_type'] = $songItem['featuring_type'] ?? 'guest';
+                    $songs[] = $preserved;
                 } else {
                     // 一括入力で新しく入った曲（確認のダイアログと新しい曲の登録は、この曲だけを見る）
                     $songs[] = $songItem;
@@ -1045,10 +1103,11 @@ class SlSetlistResource extends Resource
             }
 
             $block['type'] = 'block';
-            // 「アーティスト」の欄（artists）も合わせる。1人目が同じなら、一緒に歌った人はそのまま
-            $block['artists'] = (string) ($block['artist'] ?? '') === (string) $parsed['artist'] && !empty($block['artists'])
-                ? $block['artists']
-                : static::performerState($parsed['artist'], null);
+            // 「アーティスト」の欄（artists）も、一括入力に書いた人（「# 鈴木亜美 #後藤真希」）に合わせる。コーナー名はそのまま
+            $block['artists'] = array_merge(
+                static::performerState($parsed['artist'], array_slice($parsed['performers'] ?? [], 1)),
+                filled($block['label'] ?? null) ? [static::CORNER_PREFIX . $block['label']] : []
+            );
             $block['artist'] = $parsed['artist'];
             $block['songs'] = $songs;
             if (in_array($index, $blockStarts, true)) {
@@ -1320,6 +1379,8 @@ class SlSetlistResource extends Resource
                     ->schema([
                         Forms\Components\Tabs::make('single_setlist_input_mode')
                             ->contained(false)
+                            // 開いているタブ（通常入力・一括入力）を URL に残し、再読み込みしても同じタブを開く
+                            ->persistTabInQueryString('setlist-tab')
                             ->extraAttributes(['class' => 'setlist-input-tabs'])
                             // 一括入力の「通常入力に反映」が終わったら、通常入力のタブ（最初のタブ）を開く
                             ->extraAlpineAttributes(['x-on:setlist-bulk-applied.window' => 'tab = getTabs()[0]'])
@@ -1390,7 +1451,7 @@ class SlSetlistResource extends Resource
                                             ->label('表示形式')
                                             ->options([
                                                 'guest' => '共演者（feat.表記のまま表示）',
-                                                'artist' => '別名義アーティスト（「 / 」区切りで表示）',
+                                                'artist' => '別名義(オリジナル)アーティスト（「 / 」区切りで表示）',
                                                 // 共演したときだけ、曲のアーティスト欄（credit。例：絢香 × コブクロ）を「曲名 / アーティスト」で出す（ふだんは出さない）
                                                 'credit' => 'アーティスト表記あり',
                                             ])
@@ -1458,7 +1519,7 @@ class SlSetlistResource extends Resource
                                             ->label('本編・アンコール')
                                             ->rows(30)
                                             ->placeholder("曲名を1行ずつ入力\n\n")
-                                            ->helperText('本編とアンコールの間に空行を1行入れてください。')
+                                            ->helperText(new HtmlString('本編とアンコールの間に空行を1行入れてください。<br>共演者は「曲名 #共演者」か「曲名 / アーティスト」。'))
                                             ->dehydrated(false)
                                             ->columnSpanFull(),
                                         // 打つたびに反映すると、曲の行を全部作り直すので入力が止まる。ボタンを押したときだけ反映する
@@ -1482,6 +1543,8 @@ class SlSetlistResource extends Resource
                     ->schema([
                         Forms\Components\Tabs::make('festival_setlist_input_mode')
                             ->contained(false)
+                            // 開いているタブ（通常入力・一括入力）を URL に残し、再読み込みしても同じタブを開く
+                            ->persistTabInQueryString('fes-setlist-tab')
                             ->extraAttributes(['class' => 'setlist-input-tabs'])
                             // 一括入力の「通常入力に反映」が終わったら、通常入力のタブ（最初のタブ）を開く
                             ->extraAlpineAttributes(['x-on:setlist-bulk-applied.window' => 'tab = getTabs()[0]'])
@@ -1666,7 +1729,7 @@ class SlSetlistResource extends Resource
                                                 ->label('表示形式')
                                                 ->options([
                                                     'guest' => '共演者（feat.表記のまま表示）',
-                                                    'artist' => '別名義アーティスト（「 / 」区切りで表示）',
+                                                    'artist' => '別名義(オリジナル)アーティスト（「 / 」区切りで表示）',
                                                     // 共演したときだけ、曲のアーティスト欄（credit。例：絢香 × コブクロ）を「曲名 / アーティスト」で出す（ふだんは出さない）
                                                     'credit' => 'アーティスト表記あり',
                                                 ])
@@ -1906,7 +1969,7 @@ class SlSetlistResource extends Resource
                                                 ->label('表示形式')
                                                 ->options([
                                                     'guest' => '共演者（feat.表記のまま表示）',
-                                                    'artist' => '別名義アーティスト（「 / 」区切りで表示）',
+                                                    'artist' => '別名義(オリジナル)アーティスト（「 / 」区切りで表示）',
                                                     // 共演したときだけ、曲のアーティスト欄（credit。例：絢香 × コブクロ）を「曲名 / アーティスト」で出す（ふだんは出さない）
                                                     'credit' => 'アーティスト表記あり',
                                                 ])
@@ -2004,7 +2067,7 @@ class SlSetlistResource extends Resource
                                             ->label('本編・アンコール')
                                             ->rows(30)
                                             ->placeholder("# アーティスト名\n曲名\n\n# 別のアーティスト\n曲名\n\n\n# アンコールのアーティスト\nアンコール曲名")
-                                            ->helperText('アーティスト間は空行1行、本編とアンコールの間は空行2行にしてください。登録済みのアーティスト名を「# アーティスト名」の形式で入力してください。')
+                                            ->helperText(new HtmlString('アーティスト間は空行1行、本編とアンコールの間は空行2行にしてください。<br>登録済みのアーティスト名を「# アーティスト名」の形式で入力してください。<br>複数アーティストは「#アーティスト1 #アーティスト2」。<br>共演者は「曲名 #共演者」または「曲名 / 別名義(オリジナル)アーティスト」。'))
                                             ->dehydrated(false)
                                             ->columnSpanFull(),
                                         // 打つたびに反映すると、曲の行を全部作り直すので入力が止まる。ボタンを押したときだけ反映する
