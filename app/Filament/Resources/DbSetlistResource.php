@@ -756,7 +756,7 @@ class DbSetlistResource extends Resource
                             Forms\Components\TextInput::make('daily_note')->label('日替わり情報')->maxLength(255),
                             Forms\Components\TextInput::make('alternative_title')->label('別表記')->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSong($get('song')))->maxLength(255),
                             Forms\Components\Select::make('featuring_type')->label('表示形式')->options([
-                                'guest' => 'なし', 'artist' => '別名義アーティスト（「 / 」区切りで表示）', 'credit' => 'アーティスト表記あり',
+                                'guest' => 'なし', 'artist' => '別名義アーティスト', 'credit' => 'アーティスト表記あり',
                             ])->default('guest')->placeholder('なし')->selectablePlaceholder(false),
                             Forms\Components\TextInput::make('featuring')->label('共演者・アーティスト')->maxLength(255),
                         ]),
@@ -1065,7 +1065,7 @@ class DbSetlistResource extends Resource
                                                 ->label('表示形式')
                                                 ->options([
                                                     'guest' => 'なし',
-                                                    'artist' => '別名義アーティスト（「 / 」区切りで表示）',
+                                                    'artist' => '別名義アーティスト',
                                                     // 共演したときだけ、曲のアーティスト欄（credit。例：絢香 × コブクロ）を「曲名 / アーティスト」で出す（ふだんは出さない）
                                                     'credit' => 'アーティスト表記あり',
                                                 ])

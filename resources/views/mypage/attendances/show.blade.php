@@ -111,8 +111,9 @@
                 <style>
                     .same-fes-artists { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 12px; }
                     .same-fes-label { color: #718096; font-size: 0.85rem; margin-right: 2px; }
-                    .same-fes-artist { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 15px; border: 1px solid #764ba2;
-                        background: white; color: #764ba2; font-size: 0.85rem; text-decoration: none; }
+                    /* 名前が長くて折り返すときは、ボタンの高さを文字に合わせて伸ばす（Database のライブのページと同じ） */
+                    .same-fes-artist { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; max-width: 100%; padding: 4px 14px; border-radius: 15px; border: 1px solid #764ba2;
+                        background: white; color: #764ba2; font-size: 0.85rem; line-height: 1.4; text-align: center; text-decoration: none; }
                     .same-fes-add { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
                         border: 1px solid #764ba2; color: #764ba2; font-size: 0.75rem; text-decoration: none; }
                     .same-fes-artist:hover, .same-fes-add:hover { background: #764ba2; color: white; text-decoration: none; }

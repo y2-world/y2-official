@@ -169,8 +169,9 @@
         <style>
             .fes-lineup { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 27px 0 0; }
             .fes-lineup-label { color: #718096; font-size: 0.85rem; margin-right: 2px; }
-            .fes-lineup-artist { display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 15px;
-                border: 1px solid #764ba2; background: white; color: #764ba2; font-size: 0.85rem; text-decoration: none; }
+            /* 名前が長くて折り返すときは、ボタンの高さを文字に合わせて伸ばす（はみ出さないように） */
+            .fes-lineup-artist { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; max-width: 100%; padding: 4px 14px; border-radius: 15px;
+                border: 1px solid #764ba2; background: white; color: #764ba2; font-size: 0.85rem; line-height: 1.4; text-align: center; text-decoration: none; }
             .fes-lineup-artist:hover { background: #764ba2; color: white; text-decoration: none; }
             .fes-lineup-artist--current { background: #764ba2; color: white; }
             .fes-lineup-artist--other-day { border-color: #cbd5e0; color: #718096; }
