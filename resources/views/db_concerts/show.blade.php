@@ -136,7 +136,11 @@
                 : ($hasSetlistTabs ? collect([['name' => $tours instanceof \App\Models\DbConcert ? $tours->stageName() : $artist->name, 'current' => true]]) : collect());
         @endphp
         @if ($lineupRows->isNotEmpty())
-                <div class="fes-lineup fes-lineup--hero">
+                @php
+                    // ボタンが1つだけ（ほかのアーティストもタブも無い）ときは押せないようにする（指のマーク・反転なし）
+                    $lineupPillCount = $lineupRows->sum(fn ($row) => $row['current'] && $hasSetlistTabs ? ($mainEmpty ? 0 : 1) + count($setlistTabs) : 1);
+                @endphp
+                <div class="fes-lineup fes-lineup--hero{{ $lineupPillCount === 1 ? ' fes-lineup--single' : '' }}">
                     @foreach ($lineupRows as $row)
                         @if ($row['current'] && $hasSetlistTabs)
                             @unless ($mainEmpty)
@@ -175,6 +179,8 @@
             .fes-lineup--hero .fes-lineup-artist--current { background: white; border-color: white; color: #764ba2; }
             /* 開いているアーティストも、重ねたら色を反転（白抜き） */
             .fes-lineup--hero .fes-lineup-artist--current:hover { background: transparent; border-color: rgba(255, 255, 255, 0.7); color: white; }
+            /* ボタンが1つだけのときは押せない（指のマークも、重ねたときの反転も出さない） */
+            .fes-lineup--single .fes-lineup-artist { cursor: default; pointer-events: none; }
             .fes-lineup--hero .fes-lineup-artist--other-day { border-color: rgba(255, 255, 255, 0.35); color: rgba(255, 255, 255, 0.6); }
             .fes-lineup--hero .fes-lineup-artist--other-day:hover { background: rgba(255, 255, 255, 0.85); border-color: transparent; color: #764ba2; }
         </style>

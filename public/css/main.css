@@ -6889,6 +6889,18 @@ a[rel="next"][style*="linear-gradient"]:hover {
         content: '\00a0';
     }
 }
+/* 曲の検索がある見出し（Yuki's Setlists の公演ページ）：虫眼鏡のボタンが右下に出るとき（タブレットの幅と、PC で検索窓がタイトルに重なって虫眼鏡になったとき）は、
+   右下の編集ボタンと重なるので、編集ボタンを右上に置く */
+@media (min-width: 769px) and (max-width: 991px) {
+    .database-hero.has-hero-search .hero-edit-actions {
+        top: 10px;
+        bottom: auto;
+    }
+}
+.database-hero.has-hero-search.is-search-collapsed .hero-edit-actions {
+    top: 10px;
+    bottom: auto;
+}
 /* 編集ボタンをペンのアイコンだけの丸いボタンにする（投稿ページ） */
 .hero-edit-btn.hero-edit-btn--icon {
     width: 32px;

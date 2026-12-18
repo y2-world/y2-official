@@ -94,7 +94,8 @@
                  まだ投稿していない出演者がいれば「+」。フェスは1組だけでも出す） --}}
             @if ($showFesArtists)
                 @php $sameFesAttendances = $sameFesAttendances->collect(); @endphp
-                <div class="same-fes-artists same-fes-artists--hero">
+                {{-- アーティストが1つだけのときは押せないようにする（指のマーク・反転なし） --}}
+                <div class="same-fes-artists same-fes-artists--hero{{ $sameFesAttendances->isEmpty() ? ' same-fes-artists--single' : '' }}">
                     {{-- 並びは出演順（Yuki's Setlists のステージの順）。分からないものは投稿した順で後ろに --}}
                     @foreach ($sameFesAttendances->push($attendance)->sortBy(fn ($other) => [($fesStageOrder ?? [])[\App\Support\ArtistLink::normalize((string) $other->attendedTour?->artist?->name)] ?? 9999, $other->id]) as $other)
                         @if ($other->id === $attendance->id)
@@ -123,6 +124,8 @@
                     .same-fes-artists--hero .same-fes-artist:hover, .same-fes-artists--hero .same-fes-add:hover,
                     .same-fes-artists--hero .same-fes-artist--current { background: white; border-color: white; color: #764ba2; }
                     .same-fes-artists--hero .same-fes-artist--current:hover { background: transparent; border-color: rgba(255, 255, 255, 0.7); color: white; }
+                    /* アーティストが1つだけのときは押せない（指のマークも、重ねたときの反転も出さない） */
+                    .same-fes-artists--single .same-fes-artist--current { cursor: default; pointer-events: none; }
                 </style>
             @endif
         </div>

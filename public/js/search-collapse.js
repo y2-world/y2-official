@@ -55,6 +55,9 @@
 
         function collapse() {
             collapsed = true;
+            // 見出しに印を付ける（右下の編集ボタンを右上に移し、虫眼鏡と重ならないようにする）
+            var hero = box.closest('.database-hero');
+            if (hero) hero.classList.add('is-search-collapsed');
             search.style.display = 'none';
             form.classList.remove('sp');
             // 開いた検索窓は、PC では右上のときと同じ幅にして真ん中に出す（スマホ用の窓は幅の上限が無く、横いっぱいに広がるため）
@@ -67,6 +70,8 @@
 
         function expand() {
             collapsed = false;
+            var hero = box.closest('.database-hero');
+            if (hero) hero.classList.remove('is-search-collapsed');
             search.style.display = '';
             form.classList.add('sp');
             form.style.display = 'none';

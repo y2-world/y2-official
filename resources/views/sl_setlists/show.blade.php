@@ -17,7 +17,7 @@
         // 編集ボタン（管理画面のこの公演の編集へ、別タブ）：Yuki でログインしているとき（マイページの Yuki か、管理画面の管理者 yuki。Database のライブのページと同じ）
         $canEditSetlist = $canEditCover || (auth('web')->check() && !auth('web')->user()->external_user_id);
     @endphp
-    <div class="database-hero database-hero--detail{{ $heroCover ? ' has-cover-image cover-zoomable' : '' }}{{ $canEditSetlist ? ' has-hero-edit hero-edit-top' : '' }}" @if ($heroCover) style="--cover-image: url('{{ $heroCover }}');" @endif>
+    <div class="database-hero database-hero--detail{{ $heroCover ? ' has-cover-image cover-zoomable' : '' }}{{ $canEditSetlist ? ' has-hero-edit hero-edit-top has-hero-search' : '' }}" @if ($heroCover) style="--cover-image: url('{{ $heroCover }}');" @endif>
         @if ($canEditSetlist)
             {{-- 写真のアイコンで、カバー写真の欄（投稿の編集と同じ。右上の × で外す）を出す。見出しの角に置く（投稿のページの編集ボタンと同じ。スマホは右上、PC は右下） --}}
             <div class="hero-edit-actions">
