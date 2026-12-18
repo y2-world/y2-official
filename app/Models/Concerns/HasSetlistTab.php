@@ -48,14 +48,14 @@ trait HasSetlistTab
     public static function splitTabs(Collection $setlists): array
     {
         $main = $setlists->reject(fn ($setlist) => $setlist->isTab())->values();
+        // タブはパターンごとに1つ（同じ名前のコーナーが2回あるときも別のタブ）
         $tabs = $setlists->filter(fn ($setlist) => $setlist->isTab())
-            ->groupBy(fn ($setlist) => $setlist->tabName())
-            ->map(fn ($group, $name) => [
+            ->map(fn ($setlist) => [
                 // タブのキーは英小文字だけ（_live_tabs が ?tab= を英小文字で見るため）
-                'key' => 'part' . strtr((string) $group->first()->id, '0123456789', 'abcdefghij'),
-                'name' => (string) $name,
-                'url' => $group->first()->tabArtistUrl(),
-                'setlists' => $group->values(),
+                'key' => 'part' . strtr((string) $setlist->id, '0123456789', 'abcdefghij'),
+                'name' => (string) $setlist->tabName(),
+                'url' => $setlist->tabArtistUrl(),
+                'setlists' => collect([$setlist]),
             ])->values();
 
         return ['main' => $main, 'tabs' => $tabs];

@@ -1272,8 +1272,8 @@ class DbSetlistResource extends Resource
     // 公演日の選択肢。キーは保存する形（「2026-05-30」「2000-04-06 1部」）、表示は「5.30 大阪城ホール 1部」。
     // 選んであるのにスケジュールに無い日（スケジュールを直した・「1部」がスケジュールに書かれていない日）も、消えないように選択肢に入れる
     // $patternId を渡すと、そのツアーのほかのパターンで選んだ公演日を外す（$selected にある日は残す）
-    // $tab：編集中のパターンのタブ（[アーティスト id, 名前]）。本編のパターンは本編のほかのパターンの日を、タブのパターンは同じタブのほかのパターンの日だけを外す
-    // （タブは同じ公演の一部なので、本編と同じ日を選べる）
+    // $tab：編集中のパターンのタブ（[アーティスト id, 名前]）。本編のパターンは本編のほかのパターンの日を外す。
+    // タブのパターンは、パターンごとに別のタブ（同じ名前でも）なので、ほかのパターンの日は外さない（タブは同じ公演の一部なので、本編と同じ日を選べる）
     public static function scheduleOptions($tourId, array $selected = [], $patternId = false, array $tab = [null, null]): array
     {
         $schedule = static::scheduleEntries($tourId);
@@ -1281,7 +1281,7 @@ class DbSetlistResource extends Resource
         if ($patternId !== false && $tourId) {
             $tabKey = fn ($artistId, $label) => filled(trim((string) $label)) ? 'l:' . trim((string) $label) : ($artistId ? 'a:' . $artistId : '');
             $mine = $tabKey(...$tab);
-            $others = AdminData::query('setlist')->ofTour($tourId)->when($patternId, fn ($q) => $q->whereKeyNot($patternId))
+            $others = $mine !== '' ? collect() : AdminData::query('setlist')->ofTour($tourId)->when($patternId, fn ($q) => $q->whereKeyNot($patternId))
                 ->get(['schedule_dates', 'tab_artist_id', 'tab_label'])
                 ->filter(fn ($other) => $tabKey($other->tab_artist_id, $other->tab_label) === $mine)
                 ->pluck('schedule_dates');
