@@ -203,7 +203,8 @@ class DbConcertResource extends Resource
                     ->searchable(),
                 Tables\Filters\SelectFilter::make('type')
                     ->label('タイプ')
-                    ->options([0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント']),
+                    ->options(fn () => static::typeFilterOptions())
+                    ->query(fn ($query, array $data) => static::whereTypeFilter($query, $data['value'] ?? null)),
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
@@ -216,6 +217,28 @@ class DbConcertResource extends Resource
             ])
             // 更新日時の新しい順。PostgreSQL は新しい順だと更新日時が空の行（古いデータ）をいちばん上に出すので、最後に回す
             ->defaultSort(fn ($query) => $query->orderByRaw($query->getModel()->getTable() . '.updated_at desc nulls last'));
+    }
+
+    // 一覧の種別の絞り込みの選択肢。フェス（イベントで「フェス」にチェックがあるもの）はイベントと分ける。
+    // マイページのライブにはフェスのチェックが無いので、フェスは出さない
+    public static function typeFilterOptions(): array
+    {
+        return AdminData::isMember()
+            ? [0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント']
+            : [0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント', 'fes' => 'フェス'];
+    }
+
+    // 種別の絞り込み（ライブのクエリ）。イベントはフェスを除く（マイページは全部のイベント）
+    public static function whereTypeFilter($query, $value)
+    {
+        if (blank($value)) return $query;
+        if ($value === 'fes') return $query->where('type', 2)->where('fes', true);
+        $query->where('type', (int) $value);
+        if ((int) $value === 2 && !AdminData::isMember()) {
+            $query->where(fn ($q) => $q->where('fes', false)->orWhereNull('fes'));
+        }
+
+        return $query;
     }
 
     // タイプの列（ライブ一覧とアーティストごとのライブで同じもの）

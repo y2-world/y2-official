@@ -89,7 +89,8 @@ class ManageArtistConcerts extends ListRecords
                     ->query(fn ($query, array $data) => filled($data['value']) ? $query->ofArtist($data['value']) : $query),
                 Tables\Filters\SelectFilter::make('type')
                     ->label('種別')
-                    ->options([0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント']),
+                    ->options(fn () => \App\Filament\Resources\DbConcertResource::typeFilterOptions())
+                    ->query(fn ($query, array $data) => \App\Filament\Resources\DbConcertResource::whereTypeFilter($query, $data['value'] ?? null)),
                 Tables\Filters\SelectFilter::make('year')
                     ->label('年')
                     ->options(fn () => AdminData::query('concert')

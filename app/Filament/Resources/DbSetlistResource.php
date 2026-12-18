@@ -211,6 +211,24 @@ class DbSetlistResource extends Resource
         return $item;
     }
 
+    // 一括入力の1行を [曲名, 共演者, 表示形式] に分ける。
+    // 「曲名 #共演者」は共演者（そのまま表示）、「曲名 / アーティスト」は別名義アーティスト（「 / 」区切りで表示）。
+    // 「 / 」は前後に空白があるときだけ。行全体がそのアーティストの曲名（「Ride / Reboot」など）なら分けない
+    protected static function splitBulkFeaturing(string $line, $artistId): array
+    {
+        $line = trim($line);
+        if (preg_match('/^(.*?)\\s+#\\s*(.*)$/u', $line, $match)) {
+            $featuring = trim($match[2]);
+
+            return [trim($match[1]), $featuring !== '' ? $featuring : null, 'guest'];
+        }
+        if (preg_match('/^(.+?)\\s+\\/\\s+(.+)$/u', $line, $match) && !is_int(static::bulkSongValue($line, $artistId))) {
+            return [trim($match[1]), trim($match[2]), 'artist'];
+        }
+
+        return [$line, null, 'guest'];
+    }
+
     // 表記ゆれだけ違う曲・別表記でつないだ行（[行の _uuid => [入力した表記, つないだ曲の名前, つないだ曲の id, 別表記か null]]）。bulkItem が足していく
     protected static array $bulkLooseMatches = [];
 
@@ -262,9 +280,17 @@ class DbSetlistResource extends Resource
     {
         $ids = collect(array_merge($setlist, $encore))->pluck('song')->filter(fn ($v) => is_numeric($v))->unique()->all();
         $titles = AdminData::query('song')->whereIn('id', $ids)->pluck('title', 'id');
-        $line = fn ($item) => trim((string) ($item['alternative_title'] ?? '')) !== ''
+        $title = fn ($item) => trim((string) ($item['alternative_title'] ?? '')) !== ''
             ? trim((string) $item['alternative_title'])
             : (is_numeric($item['song'] ?? null) ? (string) ($titles[(int) $item['song']] ?? $item['song']) : trim((string) ($item['song'] ?? '')));
+        // 共演者があれば「曲名 #共演者」、別名義アーティストは「曲名 / アーティスト」
+        $line = function ($item) use ($title) {
+            $text = $title($item);
+            $featuring = trim((string) ($item['featuring'] ?? ''));
+            if ($text === '' || $featuring === '') return $text;
+
+            return $text . (($item['featuring_type'] ?? 'guest') === 'artist' ? ' / ' : ' #') . $featuring;
+        };
         $blocks = [array_map($line, array_values($setlist))];
         foreach (array_values($encore) as $i => $item) {
             if ($i === 0 || !empty($item['encore_block_start'])) {
@@ -544,10 +570,11 @@ class DbSetlistResource extends Resource
         $titles = [];
         $blockStarts = [];
         foreach ($chunks as $chunkIndex => $chunk) {
+            // 1行は [曲名, 共演者, 表示形式]（「曲名 #共演者」「曲名 / アーティスト」）
             $chunkTitles = array_values(array_filter(array_map(
-                fn ($line) => trim(preg_replace('/^\\s*(?:\\d+\\s*[.)．、]\\s*|[-*・]\\s*)/u', '', trim($line))),
+                fn ($line) => static::splitBulkFeaturing(trim(preg_replace('/^\\s*(?:\\d+\\s*[.)．、]\\s*|[-*・]\\s*)/u', '', trim($line))), $artistId),
                 preg_split('/\\R/u', (string) $chunk) ?: []
-            ), fn ($title) => $title !== ''));
+            ), fn ($line) => $line[0] !== ''));
             if ($chunkTitles && $chunkIndex > 0) {
                 $blockStarts[] = count($titles);
             }
@@ -588,7 +615,7 @@ class DbSetlistResource extends Resource
 
         $newItems = [];
         $added = (array) $get('data._bulk_added_uuids', true);
-        foreach ($titles as $index => $title) {
+        foreach ($titles as $index => [$title, $featuring, $featuringType]) {
             if (!empty($preservedByTitle[$title])) {
                 $item = array_shift($preservedByTitle[$title]);
             } else {
@@ -596,6 +623,9 @@ class DbSetlistResource extends Resource
                 $item = static::bulkItem($title, $artistId);
                 $added[] = $item['_uuid'];
             }
+            $item['featuring'] = $featuring;
+            // 共演者を書いた行だけ表示形式を決める（共演者の無い行は、アーティスト表記ありなどの今の設定のまま）
+            if ($featuring !== null) $item['featuring_type'] = $featuringType;
             if (in_array($index, $blockStarts, true)) {
                 $item['encore_block_start'] = true;
             } else {
@@ -723,7 +753,7 @@ class DbSetlistResource extends Resource
                             Forms\Components\TextInput::make('daily_note')->label('日替わり情報')->maxLength(255),
                         ]),
                         Forms\Components\Radio::make('featuring_type')->label('表示形式')->options([
-                            'guest' => '共演者（feat.表記のまま表示）', 'artist' => '別名義アーティスト（「 / 」区切りで表示）', 'credit' => 'アーティスト表記あり',
+                            'guest' => '共演者（feat.表記のまま表示）', 'artist' => '別名義(オリジナル)アーティスト（「 / 」区切りで表示）', 'credit' => 'アーティスト表記あり',
                         ])->default('guest')->inline(),
                         Forms\Components\TextInput::make('featuring')->label('共演者・アーティスト')->maxLength(255),
                         Forms\Components\TextInput::make('alternative_title')->label('別表記')->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSong($get('song')))->maxLength(255),
@@ -936,6 +966,8 @@ class DbSetlistResource extends Resource
 
                 Forms\Components\Tabs::make('setlist_input_mode')
                     ->contained(false)
+                    // 開いているタブ（通常入力・一括入力）を URL に残し、再読み込みしても同じタブを開く
+                    ->persistTabInQueryString('setlist-tab')
                     ->extraAttributes(['class' => 'setlist-input-tabs'])
                     // 一括入力の「通常入力に反映」が終わったら、通常入力のタブ（最初のタブ）を開く
                     ->extraAlpineAttributes(['x-on:setlist-bulk-applied.window' => 'tab = getTabs()[0]'])
@@ -1025,7 +1057,7 @@ class DbSetlistResource extends Resource
                                             ->label('表示形式')
                                             ->options([
                                                 'guest' => '共演者（feat.表記のまま表示）',
-                                                'artist' => '別名義アーティスト（「 / 」区切りで表示）',
+                                                'artist' => '別名義(オリジナル)アーティスト（「 / 」区切りで表示）',
                                                 // 共演したときだけ、曲のアーティスト欄（credit。例：絢香 × コブクロ）を「曲名 / アーティスト」で出す（ふだんは出さない）
                                                 'credit' => 'アーティスト表記あり',
                                             ])
@@ -1091,7 +1123,7 @@ class DbSetlistResource extends Resource
                                     ->label('本編・アンコール')
                                     ->rows(30)
                                     ->placeholder("曲名を1行ずつ入力\n\n")
-                                    ->helperText('本編とアンコールの間に空行を1行入れてください。')
+                                    ->helperText(new HtmlString('本編とアンコールの間に空行を1行入れてください。<br>共演者は「曲名 #共演者」か「曲名 / アーティスト」。'))
                                     ->dehydrated(false)
                                     ->columnSpanFull(),
                                 // 打つたびに反映すると、曲の行を全部作り直すので入力が止まる。ボタンを押したときだけ反映する
@@ -1155,9 +1187,31 @@ class DbSetlistResource extends Resource
                             : $query
                     )
                     ->searchable(),
+                // 種別・年はツアー（ライブ）のもの。年はツアーの初日の年
+                Tables\Filters\SelectFilter::make('type')
+                    ->label('種別')
+                    ->options(fn () => DbConcertResource::typeFilterOptions())
+                    ->query(fn ($query, array $data) => filled($data['value'] ?? null) ? $query->whereHas('tour', fn ($q) => DbConcertResource::whereTypeFilter($q, $data['value'])) : $query),
+                Tables\Filters\SelectFilter::make('year')
+                    ->label('年')
+                    ->options(fn () => AdminData::query('concert')->whereNotNull('date1')->pluck('date1')
+                        ->map(fn ($date) => (int) substr((string) $date, 0, 4))->filter()->unique()->sortDesc()
+                        ->mapWithKeys(fn ($year) => [$year => (string) $year])->all())
+                    ->query(fn ($query, array $data) => filled($data['value']) ? $query->whereHas('tour', fn ($q) => $q->whereYear('date1', (int) $data['value'])) : $query),
                 Tables\Filters\SelectFilter::make('tour')
-                    // 選択肢は読み書きしてよいツアーだけ（マイページの人は自分のツアー）
-                    ->options(fn () => AdminData::query('concert')->orderBy('date1', 'desc')->pluck('title', 'id')->all())
+                    // 選択肢は読み書きしてよいツアーだけ（マイページの人は自分のツアー）。アーティスト・種別（フェスも）・年で絞り込んでいれば、それに合うツアーだけ
+                    ->options(function ($livewire) {
+                        $filters = $livewire->tableFilters ?? [];
+                        $artistId = $filters['artist']['value'] ?? null;
+                        $type = $filters['type']['value'] ?? null;
+                        $year = $filters['year']['value'] ?? null;
+
+                        return AdminData::query('concert')
+                            ->when(filled($artistId), fn ($q) => $q->ofArtist($artistId))
+                            ->when(filled($type), fn ($q) => DbConcertResource::whereTypeFilter($q, $type))
+                            ->when(filled($year), fn ($q) => $q->whereYear('date1', (int) $year))
+                            ->orderBy('date1', 'desc')->pluck('title', 'id')->all();
+                    })
                     ->query(fn ($query, array $data) => filled($data['value']) ? $query->ofTour($data['value']) : $query)
                     ->label('ツアー')
                     ->searchable()
