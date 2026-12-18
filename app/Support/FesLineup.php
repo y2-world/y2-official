@@ -31,9 +31,13 @@ class FesLineup
         $sameDayAs = fn ($list) => $list->contains(fn ($entry) => $mine->contains(
             fn ($own) => $own['date'] === $entry['date'] && static::sameVenue($own['venue'], $entry['venue'])));
 
+        // ゲスト出演はメインアーティストの名前で出すが、メインアーティスト本人のライブも並ぶときは、同じ名前が2つになるのでゲストのアーティスト名で出す
+        $artistNames = $concerts->map(fn ($other) => ArtistLink::normalize((string) $other->artist?->name))->all();
         $rows = $concerts->map(fn ($other) => [
             'artist_id' => (int) $other->artist_id,
-            'name' => $other->stageName(),
+            'name' => filled($other->guest_of) && in_array(ArtistLink::normalize((string) $other->guest_of), $artistNames, true)
+                ? $other->artist?->name
+                : $other->stageName(),
             'url' => route('live.show', $other->id),
             'current' => $other->id === $concert->id,
             'sameDay' => $other->id !== $concert->id && $sameDayAs($entries[$other->id]),
@@ -52,7 +56,7 @@ class FesLineup
 
     public static function key(?string $title): string
     {
-        return preg_replace('/[〜～~’‘`]/u', '~', ArtistLink::normalize((string) $title));
+        return preg_replace('/[〜～~’‘`\']/u', '~', ArtistLink::normalize((string) $title));
     }
 
     // 会場の書き方が違うことがある（「SUMMER SONIC 2019会場 [ZOZOマリンスタジアム / 幕張メッセ]」と「ZOZOマリンスタジアム」など）ので、
