@@ -221,14 +221,24 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
         </div>
         @endif
     </div>
-    <div class="stats-table-container">
-        <table class="stats-table" id="firstListensTable">
-            <thead><tr><th style="width: 80px; white-space: nowrap;">Year</th><th>Songs</th><th class="count-col">Count</th></tr></thead>
+    {{-- 横にはスクロールさせない。曲名は、入らないときは途中でも折り返して表の中に収める --}}
+    <div class="stats-table-container" style="overflow-x: hidden;">
+        {{-- 列の幅は固定（table-layout: fixed）。スマホは Year・Count を細く --}}
+        <style>
+            #firstListensTable th.first-listens-year { width: 80px; }
+            #firstListensTable th.count-col { width: 90px; }
+            @media (max-width: 768px) {
+                #firstListensTable th.first-listens-year { width: 52px; }
+                #firstListensTable th.count-col { width: 50px; }
+            }
+        </style>
+        <table class="stats-table" id="firstListensTable" style="table-layout: fixed;">
+            <thead><tr><th class="first-listens-year" style="white-space: nowrap;">Year</th><th>Songs</th><th class="count-col">Count</th></tr></thead>
             <tbody>
                 @foreach ($topicFirstHeard as $year => $songsOfYear)
                 <tr class="first-listens-row">
                     <td style="white-space: nowrap;">{{ $year }}</td>
-                    <td class="song-title" style="line-height: 1.8;">@foreach ($songsOfYear as $song)<span class="first-listen" style="display: inline;{{ $song['new'] ? '' : ' font-weight: 700;' }}" @if ($song['new']) data-new="1" @endif><span class="first-listen-sep" style="display: inline;">{{ $loop->first ? '' : ' / ' }}</span>{!! $topicSongLink($song) !!}</span>@endforeach</td>
+                    <td class="song-title" style="line-height: 1.8; overflow-wrap: anywhere;">@foreach ($songsOfYear as $song)<span class="first-listen" style="display: inline;{{ $song['new'] ? '' : ' font-weight: 700;' }}" @if ($song['new']) data-new="1" @endif><span class="first-listen-sep" style="display: inline;">{{ $loop->first ? '' : ' / ' }}</span>{!! $topicSongLink($song) !!}</span>@endforeach</td>
                     <td class="count-col"><span class="count-badge first-listens-count">{{ count($songsOfYear) }}</span></td>
                 </tr>
                 @endforeach

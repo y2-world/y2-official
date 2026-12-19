@@ -5,11 +5,24 @@
      最後の演奏が DOUBLE ENCORE だけだった曲には (DOUBLE ENCORE) と付ける --}}
 @php
     $topicNotYetHeard = $topicNotYetHeard ?? [];
-    $notHeardLists = isset($topicNotYetHeardNoDoubleEncore) ? ['exclude' => $topicNotYetHeardNoDoubleEncore, 'include' => $topicNotYetHeard] : ['include' => $topicNotYetHeard];
+    // 一覧は「DOUBLE ENCORE を含めるか（include / exclude）-イベントを数えるか（ev / noev）」ごと
+    $notHeardHasDoubleEncore = isset($topicNotYetHeardNoDoubleEncore);
+    $notHeardHasEvent = isset($topicNotYetHeardNoEvent);
+    $notHeardLists = [];
+    foreach ($notHeardHasDoubleEncore ? ['exclude', 'include'] : ['include'] as $doubleEncoreKind) {
+        foreach ($notHeardHasEvent ? ['ev', 'noev'] : ['ev'] as $eventKind) {
+            $notHeardLists[$doubleEncoreKind . '-' . $eventKind] = $doubleEncoreKind === 'exclude'
+                ? ($eventKind === 'noev' ? ($topicNotYetHeardNoDoubleEncoreNoEvent ?? []) : $topicNotYetHeardNoDoubleEncore)
+                : ($eventKind === 'noev' ? $topicNotYetHeardNoEvent : $topicNotYetHeard);
+        }
+    }
     $notHeardToggle = count($notHeardLists) > 1;
-    $notHeardDefault = $notHeardToggle ? 'exclude' : 'include';
-    $notHeardSongUrl = function ($id) use ($topicSongUrl) {
-        $url = isset($topicSongUrl) ? $topicSongUrl($id) : url('/database/songs/' . $id);
+    // 最初は「イベントを除く」をオン（DOUBLE ENCORE は含めない）
+    $notHeardDefault = ($notHeardHasDoubleEncore ? 'exclude' : 'include') . '-' . ($notHeardHasEvent ? 'noev' : 'ev');
+    // マイページで自分の stats を見ているときは $topicSongUrl が無い（Database の曲のページへ）
+    $notHeardBaseSongUrl = $topicSongUrl ?? null;
+    $notHeardSongUrl = function ($id) use ($notHeardBaseSongUrl) {
+        $url = $notHeardBaseSongUrl ? $notHeardBaseSongUrl($id) : url('/database/songs/' . $id);
         // 参加記録のタブ（tab=mine、ほかの人の stats の user=）を外して、Live Performances のタブで開く
         [$path, $query] = array_pad(explode('?', $url, 2), 2, '');
         parse_str($query, $params);
@@ -28,17 +41,25 @@
             ?? '<span class="rank-number">' . ($index + 1) . '</span>';
     };
 @endphp
-@if (count($topicNotYetHeard) || count($topicNotYetHeardNoDoubleEncore ?? []))
+@if (collect($notHeardLists)->contains(fn ($rows) => count($rows)))
 <div class="stats-section visible">
     <div class="section-title-wrapper" style="flex-direction: column; align-items: center; gap: 10px;">
         <h2 class="section-title" style="text-align: center;"><i class="fas fa-seedling"></i> Yet to Hear
         <span class="section-title-desc">ライブで演奏されているのに、まだ生で聴いていない曲</span></h2>
         @if ($notHeardToggle)
-        <div class="unique-tour-toggle" style="margin-left: 0;">
+        <div class="unique-tour-toggle" style="margin-left: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px;">
+            @if ($notHeardHasDoubleEncore)
             <label class="unique-tour-label">
                 <input type="checkbox" class="unique-tour-checkbox" id="notHeardIncludeDoubleEncore" autocomplete="off">
                 <span class="unique-tour-text">DOUBLE ENCOREを含める</span>
             </label>
+            @endif
+            @if ($notHeardHasEvent)
+            <label class="unique-tour-label">
+                <input type="checkbox" class="unique-tour-checkbox" id="notHeardExcludeEvent" autocomplete="off" checked>
+                <span class="unique-tour-text">イベントを除く</span>
+            </label>
+            @endif
         </div>
         @endif
     </div>
@@ -72,19 +93,23 @@
 </div>
 @if ($notHeardToggle)
 <script>
-// 「DOUBLE ENCOREを含める」の切り替え。PC は一覧ごとの tbody、スマホは1曲ずつの tbody（data-kind）を出し分ける。Show More を開いていれば11曲目以降も出す
+// 「DOUBLE ENCOREを含める」「イベントを除く」の切り替え。PC は一覧ごとの tbody、スマホは1曲ずつの tbody（data-kind）を出し分ける。Show More を開いていれば11曲目以降も出す
 (function () {
-    var checkbox = document.getElementById('notHeardIncludeDoubleEncore');
-    var section = checkbox.closest('.stats-section');
+    var doubleEncore = document.getElementById('notHeardIncludeDoubleEncore');
+    var noEvent = document.getElementById('notHeardExcludeEvent');
+    var section = (doubleEncore || noEvent).closest('.stats-section');
+    var currentKind = function () {
+        return (doubleEncore ? (doubleEncore.checked ? 'include' : 'exclude') : 'include') + '-' + (noEvent && noEvent.checked ? 'noev' : 'ev');
+    };
     var moreButton = function (kind) {
         var container = section.querySelector('.show-more-container');
         if (container) {
             container.style.display = section.querySelector('[data-not-heard="' + kind + '"] [data-more]') ? '' : 'none';
         }
     };
-    moreButton('exclude');
-    checkbox.addEventListener('change', function () {
-        var kind = checkbox.checked ? 'include' : 'exclude';
+    moreButton(currentKind());
+    var update = function () {
+        var kind = currentKind();
         var expanded = !!section.querySelector('.show-more-btn.expanded');
         section.querySelectorAll('[data-not-heard], .topic-sp [data-kind]').forEach(function (body) {
             var shown = (body.dataset.notHeard || body.dataset.kind) === kind;
@@ -97,7 +122,8 @@
             }
         });
         moreButton(kind);
-    });
+    };
+    [doubleEncore, noEvent].forEach(function (box) { if (box) box.addEventListener('change', update); });
 })();
 </script>
 @endif

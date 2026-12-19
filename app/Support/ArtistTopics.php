@@ -837,7 +837,8 @@ class ArtistTopics
     // 演奏されたツアーの数が多い順（同じなら最後に演奏されたのが新しい順）。全曲。
     // $excludeDoubleEncore = true（福山雅治）のときは、DOUBLE ENCORE（弾き語り）だけで演奏したツアーを数えない（聴いたかどうかは $heard のまま）。
     // false のときは、最後の演奏が DOUBLE ENCORE だけだった曲に印（last_double_encore）を付ける（福山雅治だけ）
-    public function notYetHeard(array $heard, bool $excludeDoubleEncore = false): array
+    // $excludeEvents：種類が「イベント」（type 2）のライブを数えない（イベントでだけ演奏した曲は出さない）
+    public function notYetHeard(array $heard, bool $excludeDoubleEncore = false, bool $excludeEvents = false): array
     {
         $heardIds = [];
         foreach ($heard as $show) {
@@ -864,6 +865,12 @@ class ArtistTopics
                 continue;
             }
             $ids = $this->sortedTours($songId);
+            if ($excludeEvents) {
+                $ids = array_values(array_filter($ids, fn ($id) => (int) $this->tours[$id]->type !== 2));
+                if (!$ids) {
+                    continue;
+                }
+            }
             if ($excludeDoubleEncore && $normalTours) {
                 $ids = array_values(array_filter($ids, fn ($id) => isset($normalTours[$songId][$id])));
                 if (!$ids) {

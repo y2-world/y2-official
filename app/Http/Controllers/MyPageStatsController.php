@@ -258,6 +258,10 @@ class MyPageStatsController extends Controller
         $topicNotYetHeard = $topics->notYetHeard($heard);
         $topicNotYetHeardNoDoubleEncore = (int) $artist->id === \App\Support\EncoreBlocks::HIKIGATARI_ARTIST_ID
             ? $topics->notYetHeard($heard, true) : null;
+        // 「イベントを除く」にチェックを付けたときの一覧
+        $topicNotYetHeardNoEvent = $topics->notYetHeard($heard, false, true);
+        $topicNotYetHeardNoDoubleEncoreNoEvent = (int) $artist->id === \App\Support\EncoreBlocks::HIKIGATARI_ARTIST_ID
+            ? $topics->notYetHeard($heard, true, true) : null;
 
         return view('mypage.stats.artist', compact(
             'artist',
@@ -280,7 +284,9 @@ class MyPageStatsController extends Controller
             'topicRecentFirstAll',
             'topicAlbumProgress',
             'topicNotYetHeard',
-            'topicNotYetHeardNoDoubleEncore'
+            'topicNotYetHeardNoDoubleEncore',
+            'topicNotYetHeardNoEvent',
+            'topicNotYetHeardNoDoubleEncoreNoEvent'
         ));
     }
 
@@ -394,6 +400,7 @@ class MyPageStatsController extends Controller
         $topicAlbumProgress = $topics->albumProgress($heard);
         // Yet to Hear：ライブで演奏されたことがあるのに、まだ聴いていない曲（Yuki's Stats と同じ）
         $topicNotYetHeard = $topics->notYetHeard($heard);
+        $topicNotYetHeardNoEvent = $topics->notYetHeard($heard, false, true);
         // トピックスの曲・ツアーのリンク先はマイページのページ
         // ほかの人の stats を見ているときは、その人の参加記録のタブ（?user=）で開く
         $topicSongUrl = fn ($songId) => route('mypage.user_songs.show', ['id' => $songId] + ($isOwner ? [] : ['tab' => 'mine', 'user' => $this->statsUser->id]));
@@ -420,6 +427,7 @@ class MyPageStatsController extends Controller
             'topicRecentFirstAll',
             'topicAlbumProgress',
             'topicNotYetHeard',
+            'topicNotYetHeardNoEvent',
             'topicSongUrl',
             'topicTourUrl'
         ));

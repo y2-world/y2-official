@@ -1257,6 +1257,9 @@ class StatsController extends Controller
         // 福山雅治は、DOUBLE ENCORE（弾き語り）だけで演奏したツアーを数えない一覧（最初に出す）と、数える一覧（チェックで切り替える）
         $topicNotYetHeard = $topics->notYetHeard($heard);
         $topicNotYetHeardNoDoubleEncore = $isHikigatariArtist ? $topics->notYetHeard($heard, true) : null;
+        // 「イベントを除く」にチェックを付けたときの一覧
+        $topicNotYetHeardNoEvent = $topics->notYetHeard($heard, false, true);
+        $topicNotYetHeardNoDoubleEncoreNoEvent = $isHikigatariArtist ? $topics->notYetHeard($heard, true, true) : null;
 
         // タブの「Artists」：参加したアーティストに切り替える（今のアーティストを選んだ状態）
         // 初めてライブに行った順
@@ -1295,6 +1298,8 @@ class StatsController extends Controller
             'topicAlbumProgress',
             'topicNotYetHeard',
             'topicNotYetHeardNoDoubleEncore',
+            'topicNotYetHeardNoEvent',
+            'topicNotYetHeardNoDoubleEncoreNoEvent',
             'allSongsNoDoubleEncore',
             'allSongsUniqueNoDoubleEncore',
             'doubleEncoreSongs',
