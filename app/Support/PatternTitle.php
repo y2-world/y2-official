@@ -121,6 +121,11 @@ class PatternTitle
         }
         // タブのパターンは、コーナー名（タブの名前）も
         $tabName = $pattern && method_exists($pattern, 'tabName') ? trim((string) $pattern->tabName()) : '';
+        // タブでないパターン（アーティスト未入力）も、同じライブにタブのパターンがあれば、このライブのアーティスト名を出す（どのアーティストのセトリかわかるように）
+        if ($tabName === '' && $pattern && method_exists($pattern, 'isTab') && $pattern->tour
+            && $pattern::query()->where($pattern->tour()->getForeignKeyName(), $pattern->tour->getKey())->where('id', '!=', $pattern->id)->get()->contains(fn ($other) => $other->isTab())) {
+            $tabName = trim((string) ($pattern->tour instanceof \App\Models\DbConcert ? $pattern->tour->stageName() : $pattern->tour->artist?->name));
+        }
         if ($tabName !== '') {
             $lines[] = e($tabName);
         }

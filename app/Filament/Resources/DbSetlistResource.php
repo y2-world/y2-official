@@ -626,8 +626,13 @@ class DbSetlistResource extends Resource
                 $added[] = $item['_uuid'];
             }
             $item['featuring'] = $featuring;
-            // 共演者を書いた行だけ表示形式を決める（共演者の無い行は、アーティスト表記ありなどの今の設定のまま）
-            if ($featuring !== null) $item['featuring_type'] = $featuringType;
+            // 共演者を書いた行だけ表示形式を決める（共演者の無い行は、アーティスト表記ありなどの今の設定のまま）。
+            // 「/ アーティスト」を消した行は、別名義アーティストのままにせず「なし」に戻す
+            if ($featuring !== null) {
+                $item['featuring_type'] = $featuringType;
+            } elseif (($item['featuring_type'] ?? 'guest') === 'artist') {
+                $item['featuring_type'] = 'guest';
+            }
             if (in_array($index, $blockStarts, true)) {
                 $item['encore_block_start'] = true;
             } else {

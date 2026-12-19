@@ -142,7 +142,7 @@
         @if ($lineupRows->isNotEmpty())
                 @php
                     // ボタンが1つだけ（ほかのアーティストもタブも無い）ときは押せないようにする（指のマーク・反転なし）
-                    $lineupPillCount = $lineupRows->sum(fn ($row) => $row['current'] && $hasSetlistTabs ? ($mainEmpty ? 0 : 1) + count($setlistTabs) : 1);
+                    $lineupPillCount = $lineupRows->sum(fn ($row) => $row['current'] && $hasSetlistTabs ? ($mainEmpty ? 0 : 1) + count($setlistTabs) : 1 + count($row['tabs'] ?? []));
                 @endphp
                 <div class="fes-lineup fes-lineup--hero{{ $lineupPillCount === 1 ? ' fes-lineup--single' : '' }}">
                     @foreach ($lineupRows as $row)
@@ -158,6 +158,10 @@
                         @else
                             <a href="{{ $row['url'] }}" class="fes-lineup-artist{{ $row['sameDay'] ? '' : ' fes-lineup-artist--other-day' }}"
                                title="{{ $row['sameDay'] ? '同じ日に出演' : '別の日に出演' }}">{{ $row['name'] }}</a>
+                            @foreach ($row['tabs'] ?? [] as $otherTab)
+                                <a href="{{ $otherTab['url'] }}" class="fes-lineup-artist{{ $row['sameDay'] ? '' : ' fes-lineup-artist--other-day' }}"
+                                   title="{{ $row['sameDay'] ? '同じ日に出演' : '別の日に出演' }}">{{ $otherTab['name'] }}</a>
+                            @endforeach
                         @endif
                     @endforeach
                 </div>

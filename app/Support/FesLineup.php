@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\DbConcert;
+use App\Models\DbSetlist;
 use Illuminate\Support\Collection;
 
 // Database のフェス・イベント：同じ名前のライブを持っているアーティストを、同じフェスの出演者としてまとめる。
@@ -35,6 +36,15 @@ class FesLineup
             fn ($own) => $own['date'] === $entry['date'] && static::sameVenue($own['venue'], $entry['venue'])));
 
         // ゲスト出演はメインアーティストの名前で出すが、メインアーティスト本人のライブも並ぶときは、同じ名前が2つになるのでゲストのアーティスト名で出す
+        // ほかのアーティストのライブにタブのパターン（共演コーナーなど）があれば、そのアーティストの右隣にタブも並べる（押すとそのライブのそのタブへ）
+        $tabsByConcert = DbSetlist::with('tabArtist')->whereIn('tour_id', $concerts->pluck('id')->reject(fn ($id) => $id === $concert->id))
+            ->orderBy('order_no')->orderBy('row')->get()
+            ->groupBy('tour_id')
+            ->map(fn ($setlists, $tourId) => DbSetlist::splitTabs($setlists)['tabs']
+                ->filter(fn ($tab) => $tab['setlists']->contains(fn ($model) => !empty($model->setlist) || !empty($model->encore)))
+                ->map(fn ($tab) => ['name' => $tab['name'], 'url' => route('live.show', $tourId) . '?part=' . $tab['key']])
+                ->values()->all());
+
         $artistNames = $concerts->map(fn ($other) => ArtistLink::normalize((string) $other->artist?->name))->all();
         $rows = $concerts->map(fn ($other) => [
             'artist_id' => (int) $other->artist_id,
@@ -46,6 +56,7 @@ class FesLineup
             'sameDay' => $other->id !== $concert->id && $sameDayAs($entries[$other->id]),
             'dates' => static::dateLabel($entries[$other->id]->pluck('date')->all()),
             'first' => $entries[$other->id]->first()['date'] ?? substr((string) $other->date1, 0, 10),
+            'tabs' => $tabsByConcert[$other->id] ?? [],
         ])->values();
         // フェス・ゲスト出演のイベント（type 2）は1組だけでも出す。フェスのチェックなしのイベントは出さない。ほかのライブは2組以上いるときだけ。
         // ゲスト出演でメインアーティストの名前が空なら出さない
@@ -73,11 +84,21 @@ class FesLineup
     // 会場の書き方が違うことがある（「SUMMER SONIC 2019会場 [ZOZOマリンスタジアム / 幕張メッセ]」と「ZOZOマリンスタジアム」など）ので、
     // どちらかがもう一方を含んでいれば同じ会場。会場が無いときは日付だけで決める。
     // 最後のホールの番号（「1～4ホール」「1・2・3・4ホール」など）は書き方がまちまちなので外して比べる
+    // 1つのフェスの会場の中の別々の場所（ap bank fes のつま恋は「多目的広場・スポーツ広場」の両方）。どちらで書いても同じ会場にする
+    private const SAME_SITE = [
+        'つま恋' => ['つま恋多目的広場', 'つま恋スポーツ広場'],
+    ];
+
     private static function sameVenue(string $a, string $b): bool
     {
         $hall = '/[0-9・～〜~\-,、]+ホール$/u';
         $a = preg_replace($hall, '', ArtistLink::normalize($a));
         $b = preg_replace($hall, '', ArtistLink::normalize($b));
+        foreach (static::SAME_SITE as $site => $places) {
+            $places = array_map(fn ($place) => ArtistLink::normalize($place), $places);
+            $a = in_array(str_replace(' ', '', $a), $places, true) ? ArtistLink::normalize($site) : $a;
+            $b = in_array(str_replace(' ', '', $b), $places, true) ? ArtistLink::normalize($site) : $b;
+        }
 
         return $a === '' || $b === '' || str_contains($a, $b) || str_contains($b, $a);
     }

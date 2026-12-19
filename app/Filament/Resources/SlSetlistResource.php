@@ -143,8 +143,13 @@ class SlSetlistResource extends Resource
                 $added[] = $item['_uuid'];
             }
             $item['featuring'] = $featuring;
-            // 共演者を書いた行だけ表示形式を決める（共演者の無い行は、アーティスト表記ありなどの今の設定のまま）
-            if ($featuring !== null) $item['featuring_type'] = $featuringType;
+            // 共演者を書いた行だけ表示形式を決める（共演者の無い行は、アーティスト表記ありなどの今の設定のまま）。
+            // 「/ アーティスト」を消した行は、別名義アーティストのままにせず「なし」に戻す
+            if ($featuring !== null) {
+                $item['featuring_type'] = $featuringType;
+            } elseif (($item['featuring_type'] ?? 'guest') === 'artist') {
+                $item['featuring_type'] = 'guest';
+            }
 
             if (in_array($index, $blockStarts, true)) {
                 $item['encore_block_start'] = true;
@@ -1097,7 +1102,12 @@ class SlSetlistResource extends Resource
                 if (!empty($preservedSongs[$songTitle])) {
                     $preserved = array_shift($preservedSongs[$songTitle]);
                     $preserved['featuring'] = $songItem['featuring'] ?? null;
-                    if ($preserved['featuring'] !== null) $preserved['featuring_type'] = $songItem['featuring_type'] ?? 'guest';
+                    if ($preserved['featuring'] !== null) {
+                        $preserved['featuring_type'] = $songItem['featuring_type'] ?? 'guest';
+                    } elseif (($preserved['featuring_type'] ?? 'guest') === 'artist') {
+                        // 「/ アーティスト」を消した曲は「なし」に戻す
+                        $preserved['featuring_type'] = 'guest';
+                    }
                     $songs[] = $preserved;
                 } else {
                     // 一括入力で新しく入った曲（確認のダイアログと新しい曲の登録は、この曲だけを見る）
