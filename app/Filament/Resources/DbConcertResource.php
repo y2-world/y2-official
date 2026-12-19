@@ -86,7 +86,7 @@ class DbConcertResource extends Resource
 
                         // ゲスト出演：ほかのアーティストのステージに出たライブ。メインのアーティスト名を入れると、フェスのアーティストのタブにその名前で出す（空でもよい）
                         Forms\Components\Checkbox::make('is_guest')
-                            ->label('ゲスト出演・混合フェス')
+                            ->label('混合フェス・ゲスト出演')
                             ->live()
                             ->afterStateUpdated(fn ($state, Forms\Set $set) => $state ? null : $set('guest_of', null))
                             ->visible(fn (Forms\Get $get) => !AdminData::isMember() && (string) $get('type') === '2')
