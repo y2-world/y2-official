@@ -44,16 +44,26 @@ class PartialPatterns
         $key = $isUser ? 'user_concert_id' : 'tour_id';
         $tourIds = $played->pluck($key)->unique();
         $patternsByTour = ($isUser ? UserSetlist::query() : DbSetlist::query())->whereIn($key, $tourIds)
-            ->get(['id', $key, 'order_no', 'row', 'subtitle', 'schedule_dates'])->groupBy($key);
+            ->get(['id', $key, 'order_no', 'row', 'subtitle', 'schedule_dates', 'tab_artist_id', 'tab_label'])->groupBy($key);
         $groupTitlesByTour = $isUser ? collect() : DbSetlistRow::whereIn('tour_id', $tourIds)->get()->groupBy('tour_id');
 
         $result = [];
         foreach ($played->groupBy($key) as $tourId => $playedInTour) {
-            $all = ($patternsByTour[$tourId] ?? collect())->sortBy(fn ($p) => [$p->row ?? 1, $p->order_no])->values();
-            if ($playedInTour->count() >= $all->count()) {
+            // タブのパターン（共演コーナーなど、同じ公演の一部）は公演の違いではないので、タブでないパターンだけで比べる。
+            // タブのパターンでやった曲は、タブの名前（「コブクロ×絢香」）を出す
+            $patterns = ($patternsByTour[$tourId] ?? collect())->sortBy(fn ($p) => [$p->row ?? 1, $p->order_no])->values();
+            $all = $patterns->reject(fn ($p) => $p->isTab())->values();
+            $tabIds = $patterns->filter(fn ($p) => $p->isTab())->pluck('id')->all();
+            $playedTabs = $patterns->filter(fn ($p) => $p->isTab() && $playedInTour->contains('id', $p->id))->values();
+            $playedMain = $playedInTour->reject(fn ($p) => in_array($p->id, $tabIds, true))->unique('id');
+            $tabNames = $playedTabs->map(fn ($p) => (string) $p->tabName())->filter()->values()->all();
+            if ($playedMain->count() >= $all->count()) {
+                if ($tabNames && $playedMain->isEmpty()) {
+                    $result[$tourId] = $tabNames;
+                }
                 continue;
             }
-            $playedIds = $playedInTour->pluck('id')->all();
+            $playedIds = $playedMain->pluck('id')->all();
             // 公演日（「5.30 大阪城ホール」1公演1行）とタイトル。どちらも無ければ「パターンN」
             $label = fn ($p) => \App\Support\PatternTitle::textLines($p, $withVenue) ?: ['パターン' . ($all->search(fn ($x) => $x->id === $p->id) + 1)];
             $titles = ($groupTitlesByTour[$tourId] ?? collect())->groupBy('row')->map(fn ($rows) => $rows->pluck('title', 'order_no'));
@@ -96,7 +106,7 @@ class PartialPatterns
                 uksort($datedLines, fn ($a, $b) => strcmp($sortKey($a), $sortKey($b)));
                 $names = array_values($datedLines);
             }
-            $result[$tourId] = $names;
+            $result[$tourId] = array_merge($names, $tabNames);
         }
 
         return $result;
