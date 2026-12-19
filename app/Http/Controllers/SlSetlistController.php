@@ -221,7 +221,7 @@ class SlSetlistController extends Controller
 
         // タイトルのリンク先（Database のライブ）。フェスでも、ソロプロジェクトのアーティスト（桜井和寿など）が出ていて
         // その日に Database でそのアーティストのライブが1つだけあれば、そのライブへ
-        $titleConcertId = $setlists->db_concert_id ?: $this->soloConcertIdFor($setlists);
+        $titleConcertId = $setlists->db_concert_id ?: ($this->soloConcertIdFor($setlists) ?: $this->fesConcertIdFor($setlists));
 
         return view('sl_setlists.show', compact('artists', 'setlists', 'previous', 'next', 'from', 'liveStatsByArtist', 'titleConcertId'));
     }
@@ -249,6 +249,29 @@ class SlSetlistController extends Controller
         }
 
         return $heard;
+    }
+
+    // フェス：その日を含む、同じ名前（FesLineup::key の比べ方）の Database のライブ。
+    // 同じフェスはアーティストごとに別のライブなので、出演したアーティストのライブ（出た順の最初）、無ければ id のいちばん小さいもの
+    private function fesConcertIdFor(SlSetlist $setlist): ?int
+    {
+        if (!$setlist->fes || $setlist->date === null || blank($setlist->title)) {
+            return null;
+        }
+        $date = substr((string) $setlist->date, 0, 10);
+        $key = \App\Support\FesLineup::key($setlist->title);
+        $concerts = \App\Models\DbConcert::whereDate('date1', '<=', $date)
+            ->where(fn ($q) => $q->whereDate('date2', '>=', $date)->orWhere(fn ($q2) => $q2->whereNull('date2')->whereDate('date1', $date)))
+            ->orderBy('id')->get(['id', 'artist_id', 'title'])
+            ->filter(fn ($concert) => \App\Support\FesLineup::key($concert->title) === $key)->values();
+        if ($concerts->isEmpty()) {
+            return null;
+        }
+        $performerIds = collect(array_merge((array) ($setlist->fes_setlist ?? []), (array) ($setlist->fes_encore ?? [])))
+            ->flatMap(fn ($item) => \App\Support\Performers::ids($item))->unique()->values();
+        $byPerformer = $performerIds->map(fn ($id) => $concerts->firstWhere('artist_id', (int) $id))->filter()->first();
+
+        return (int) ($byPerformer ?? $concerts->first())->id;
     }
 
     private function soloConcertIdFor(SlSetlist $setlist): ?int

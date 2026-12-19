@@ -62,11 +62,17 @@ class VenueSearch extends Component
 
         return \App\Models\VenueAlias::countByVenue($rows)
             ->filter(fn ($venue) => $search === '' || ($namesByVenue[\App\Models\VenueAlias::resolve($venue->venue)] ?? collect([$venue->venue]))
-                ->contains(fn ($name) => mb_stripos($name, $search) === 0))
+                // 頭に都道府県名の付いた書き方（「愛知・名古屋国際会議場センチュリーホール」）は、それを外した名前でも見る
+                ->contains(fn ($name) => mb_stripos($name, $search) === 0 || mb_stripos(static::withoutPrefecture($name), $search) === 0))
             ->pluck('venue')
             ->sort()
             ->values()
             ->take(10);
+    }
+
+    private static function withoutPrefecture(string $name): string
+    {
+        return preg_replace('/^' . \App\Models\VenueAlias::PREFECTURES . '[・･]/u', '', $name);
     }
 
     private function toVenues($names): array

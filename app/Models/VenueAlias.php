@@ -9,6 +9,9 @@ class VenueAlias extends Model
 {
     protected $fillable = ['alias', 'venue'];
 
+    // 都道府県名（「県」などは付いていても無くても）
+    public const PREFECTURES = '(?:北海道|東京都?|大阪府?|京都府?|(?:青森|岩手|宮城|秋田|山形|福島|茨城|栃木|群馬|埼玉|千葉|神奈川|新潟|富山|石川|福井|山梨|長野|岐阜|静岡|愛知|三重|滋賀|兵庫|奈良|和歌山|鳥取|島根|岡山|広島|山口|徳島|香川|愛媛|高知|福岡|佐賀|長崎|熊本|大分|宮崎|鹿児島|沖縄)県?)';
+
     // [別名 => 今の会場名]。1回のページ表示の間は覚えておく
     public static function map(): array
     {
@@ -42,6 +45,8 @@ class VenueAlias extends Model
         $key = \Normalizer::normalize($venue, \Normalizer::FORM_KC) ?: $venue;
         $key = preg_replace('/《[^》]*》|<[^>]*>|＜[^＞]*＞/u', '', $key);
         $key = preg_replace('/\((?:北海道|東京都|大阪府|京都府|\S{2,3}県)\)/u', '', $key);
+        // 頭の「愛知・」のような都道府県名も外す（「・」でつないだときだけ。空白の区切りは会場名の一部のことがある）
+        $key = preg_replace('/^' . static::PREFECTURES . '・/u', '', $key);
         $key = preg_replace('/[\s・･]/u', '', $key);
 
         return mb_strtolower(str_replace('＆', '&', $key));
