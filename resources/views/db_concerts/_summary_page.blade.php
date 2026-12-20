@@ -210,6 +210,8 @@
                                     .setlist-summary-tabbed { justify-content: center !important; }
                                     .setlist-summary-tabbed .setlist-summary-wrap:not(.is-active) { display: none; }
                                     .setlist-summary-tabbed .setlist-subtitle-area { height: auto !important; }
+                                    /* 段のタイトルの見出しはタブの名前と同じなので出さない（公演日の見出しは残す） */
+                                    .setlist-summary-tabbed .setlist-subtitle-area:has(.setlist-summary-group-title) { display: none; }
                                 }
                             </style>
                             <script>
