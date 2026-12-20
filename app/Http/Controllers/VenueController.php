@@ -27,7 +27,8 @@ class VenueController extends Controller
         $artists = Artist::orderBy('id', 'asc')->get();
 
         \App\Support\YukiSetlistRows::filterPosted($query);
-        $data = $query->chronological('desc')->get()
+        // 古い順（年・アーティストの一覧と同じ）
+        $data = $query->chronological('asc')->get()
             ->map(fn ($setlist) => (object) [
                 'kind' => 'official',
                 'setlist_id' => $setlist->id,
@@ -38,7 +39,11 @@ class VenueController extends Controller
                 'url' => route('setlists.show', $setlist->id) . '?from=venue',
             ]);
 
-        return view('venue', compact('artists', 'data', 'keyword'));
+        // 見出しのプルダウン（Yuki's Setlists の一覧と同じ選択肢）
+        $artistGroups = \App\Support\SetlistArtistGroups::groups();
+        $years = SlSetlist::whereNotNull('year')->distinct()->orderBy('year', 'asc')->pluck('year');
+
+        return view('venue', compact('artists', 'data', 'keyword', 'artistGroups', 'years'));
     }
 
     /**

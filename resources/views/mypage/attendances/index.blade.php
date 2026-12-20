@@ -146,7 +146,8 @@
                             <p class="database-subtitle" style="margin: 4px 0 0;">{{ $viewerLabelWithYear }}</p>
                         @elseif ($venue)
                             <h1 class="database-title" style="white-space: nowrap;">{{ $venue }}</h1>
-                            <p class="database-subtitle" style="margin: 4px 0 0;">{{ $viewerLabel }}</p>
+                            {{-- 件数も出す（Yuki's Setlists の会場のページと同じ） --}}
+                            <p class="database-subtitle" style="margin: 4px 0 0;">{{ $viewerLabel }}・全{{ $attendances->count() }}件</p>
                         @else
                             {{-- 絞り込みなし：本家の Setlists と同じ作りの「My Setlists」。本人には参加記録の追加ボタンを出す --}}
                             <h1 class="database-title" style="white-space: nowrap;">{{ $isSelf ? 'My Setlists' : ($targetUser->name ?: 'ゲスト') . "'s Setlists" }}</h1>
@@ -369,7 +370,7 @@
         @endif
         @if (!$attendances->isEmpty() && !$song)
             {{-- 一覧のカード（Yuki's Setlists の一覧と同じ sl_setlists._card）。全件はこれからのライブと今までのライブ（新しい順）に分ける。
-                 会場で絞り込んだ一覧も新しい順、アーティスト・年で絞り込んだ一覧は古い順。# は全件の Past Shows は大きい数から、アーティスト・会場の一覧は上から数える。
+                 アーティスト・年・会場で絞り込んだ一覧は古い順。# は全件の Past Shows は大きい数から、アーティスト・会場の一覧は上から数える。
                  アーティストはフェスと、アーティストで絞り込んだ一覧では出さない。会場は会場で絞り込んだ一覧では出さない --}}
             @php
                 $today = now()->toDateString();
@@ -378,10 +379,8 @@
                     ? [$artistId
                         // アーティストの一覧は古い順（Yuki's Setlists のアーティストのページ・ツアーごとのまとめ表示と同じ）
                         ? ['label' => null, 'rows' => $attendances->values(), 'countDown' => false]
-                        // 会場は新しい順で、# は上から（Yuki's Setlists の会場のページと同じ）
-                        : ($venue && !$year
-                            ? ['label' => null, 'rows' => $attendances->reverse()->values(), 'countDown' => false]
-                            : ['label' => null, 'rows' => $attendances, 'countDown' => false])]
+                        // 会場・年も古い順で、# は上から（Yuki's Setlists の会場のページと同じ）
+                        : ['label' => null, 'rows' => $attendances->values(), 'countDown' => false]]
                     : array_values(array_filter([
                         $attendances->filter($isUpcoming)->isNotEmpty() ? ['label' => 'Upcoming Shows', 'rows' => $attendances->filter($isUpcoming)->values(), 'countDown' => false] : null,
                         ['label' => 'Past Shows', 'rows' => $attendances->reject($isUpcoming)->reverse()->values(), 'countDown' => true],

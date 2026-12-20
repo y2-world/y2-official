@@ -18,29 +18,52 @@
                         @endif
                     </p>
                 </div>
-                @include('sl_setlists._posted_filter')
+                {{-- 見出しのアイコンとプルダウン：マイページの会場の一覧と同じ並び（虫眼鏡（スマホ）・Stats・スタンプ帳・地図・表示の切り替え・Live Type・All Artists・All Years）。
+                     プルダウンを選ぶと、マイページと同じく Yuki's Setlists のその一覧（すべて・アーティスト・年）へ --}}
+                <div class="header-selects" style="display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%;">
+                    <button type="button" id="spSearchButtonVenue" class="sp" onclick="var form = document.getElementById('spSearchFormVenue'); var icon = this.querySelector('i'); if (form.style.display === 'none' || form.style.display === '') { form.style.display='block'; icon.className='fa-solid fa-xmark'; } else { form.style.display='none'; icon.className='fa-solid fa-magnifying-glass'; }" style="background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                        <i class="fa-solid fa-magnifying-glass" style="font-size: 14px;"></i>
+                    </button>
+                    @include('sl_setlists._stats_icons', ['statsUrl' => route('stats.index', ['tab' => 'personal']), 'stampsUrl' => route('stats.index', ['tab' => 'personal', 'stats_tab' => 'stamps', 'only' => 'stamps'])])
+                    @include('sl_setlists._view_toggle', ['order' => 'old', 'defaultOrder' => 'old'])
+                    <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
+                        <option value="" disabled>Live Type</option>
+                        @php $postedSelected = \App\Support\YukiSetlistRows::postedOnly(); @endphp
+                        <option value="{{ url('/setlists') }}" data-no-posted {{ $postedSelected ? '' : 'selected' }}>All</option>
+                        <option value="{{ url('/setlists?type=1') }}" data-no-posted>Live</option>
+                        <option value="{{ url('/setlists?type=2') }}" data-no-posted>Fes</option>
+                        @if (\App\Support\YukiSetlistRows::viewerIsYuki())
+                            <option value="{{ url('/setlists?posted=1') }}" {{ $postedSelected ? 'selected' : '' }}>Posted</option>
+                        @endif
+                    </select>
+                    <select class="year-select" name="select" onChange="if (this.value) location.href=value;">
+                        <option value="" selected>All Artists</option>
+                        @foreach ($artistGroups as $groupLabel => $groupArtists)
+                            @if ($groupArtists->isNotEmpty())
+                                <optgroup label="{{ $groupLabel }}">
+                                    @foreach ($groupArtists as $artist)
+                                        <option value="{{ url('/setlists/artists', $artist->id) }}">{{ $artist->name }}</option>
+                                    @endforeach
+                                </optgroup>
+                            @endif
+                        @endforeach
+                    </select>
+                    <select class="year-select" name="select" onChange="if (this.value) location.href=value;">
+                        <option value="" selected>All Years</option>
+                        @foreach ($years as $year)
+                            <option value="{{ url('/setlists/years', $year) }}">{{ $year }}</option>
+                        @endforeach
+                    </select>
+                    @include('sl_setlists._posted_filter')
+                </div>
                 <div class="setlists-search-pc" style="min-width: 320px; position: relative; overflow: visible; flex-shrink: 0; display: none;">
                     @livewire('venue-search')
                 </div>
             </div>
 
-            {{-- 虫眼鏡アイコン（SP表示のみ、見出しブロックの右下）：押すとフォームが開き、ボタン自体は隠れる（曲のページと同じ） --}}
-            <button type="button" id="spSearchButtonVenue" class="sp" onclick="document.getElementById('spSearchButtonVenue').style.display='none'; document.getElementById('spSearchFormVenue').style.display='block';" style="position: absolute; bottom: -14px; right: 8px; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
-                <i class="fa-solid fa-magnifying-glass" style="font-size: 14px;"></i>
-            </button>
-
-
             {{-- 検索フォーム（SP表示） --}}
-            <div class="sp" id="spSearchFormVenue" style="margin-top: 10px; display: none;">
-                <div>
-                    @livewire('venue-search')
-                    {{-- 閉じるボタン --}}
-                    <div style="text-align: center; margin-top: 15px;">
-                        <button type="button" onclick="document.getElementById('spSearchFormVenue').style.display='none'; document.getElementById('spSearchButtonVenue').style.display='flex';" style="background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;">
-                            <i class="fa-solid fa-xmark" style="font-size: 16px;"></i>
-                        </button>
-                    </div>
-                </div>
+            <div class="sp" id="spSearchFormVenue" style="margin-top: 15px; display: none;">
+                @livewire('venue-search')
             </div>
         </div>
     </div>
