@@ -215,14 +215,25 @@
                                 }
                             </style>
                             <script>
-                            document.addEventListener('click', function (e) {
-                                var btn = e.target.closest('[data-summary-row-tab]');
-                                if (!btn) return;
-                                var key = btn.getAttribute('data-summary-row-tab');
-                                var box = btn.closest('.setlist');
-                                box.querySelectorAll('[data-summary-row-tab]').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
-                                box.querySelectorAll('[data-summary-row-panel]').forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-summary-row-panel') === key); });
-                            });
+                            (function () {
+                                function openSummaryRow(btn) {
+                                    var key = btn.getAttribute('data-summary-row-tab');
+                                    var box = btn.closest('.setlist');
+                                    box.querySelectorAll('[data-summary-row-tab]').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+                                    box.querySelectorAll('[data-summary-row-panel]').forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-summary-row-panel') === key); });
+                                }
+                                document.addEventListener('click', function (e) {
+                                    var btn = e.target.closest('[data-summary-row-tab]');
+                                    if (btn) openSummaryRow(btn);
+                                });
+                                // Setlists で開いていた段のまま Summary を開く（その段の Summary が無ければ今のまま）
+                                document.addEventListener('live-tab-opened', function (e) {
+                                    if (e.detail !== 'summary') return;
+                                    var setlistBtn = document.querySelector('.setlist-row-tab-btn.is-active');
+                                    var btn = setlistBtn && document.querySelector('[data-summary-row-tab="' + setlistBtn.getAttribute('data-setlist-row-tab') + '"]');
+                                    if (btn) openSummaryRow(btn);
+                                });
+                            })();
                             </script>
                         @endif
                     @else
