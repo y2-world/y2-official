@@ -65,6 +65,12 @@ class SlSetlist extends Model
                     $setlist->{$field} = static::resolveSongReferences($items, $setlist->artist_id);
                 }
             }
+            // 共演者・アーティストが空の曲は、表示形式を「なし」にする
+            foreach (['setlist', 'encore', 'fes_setlist', 'fes_encore'] as $field) {
+                if (is_array($setlist->{$field})) {
+                    $setlist->{$field} = \App\Support\FeaturingType::normalize($setlist->{$field});
+                }
+            }
 
             foreach (['fes_setlist', 'fes_encore'] as $field) {
                 $items = $setlist->{$field};

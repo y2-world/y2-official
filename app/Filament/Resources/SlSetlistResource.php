@@ -935,7 +935,7 @@ class SlSetlistResource extends Resource
                             Forms\Components\Grid::make(2)->schema([
                                 Forms\Components\Select::make('featuring_type')->label('表示形式')->options([
                                     'guest' => 'なし',
-                                    'artist' => '別名義アーティスト',
+                                    'artist' => '歌唱アーティスト',
                                     'credit' => 'アーティスト表記あり',
                                 ])->default('guest')->placeholder('なし')->selectablePlaceholder(false),
                                 Forms\Components\TextInput::make('featuring')->label('共演者・アーティスト')->maxLength(255),
@@ -1476,7 +1476,7 @@ class SlSetlistResource extends Resource
                                                 ->label('表示形式')
                                                 ->options([
                                                     'guest' => 'なし',
-                                                    'artist' => '別名義アーティスト',
+                                                    'artist' => '歌唱アーティスト',
                                                     // 共演したときだけ、曲のアーティスト欄（credit。例：絢香 × コブクロ）を「曲名 / アーティスト」で出す（ふだんは出さない）
                                                     'credit' => 'アーティスト表記あり',
                                                 ])
@@ -1753,7 +1753,7 @@ class SlSetlistResource extends Resource
                                                     ->label('表示形式')
                                                     ->options([
                                                         'guest' => 'なし',
-                                                        'artist' => '別名義アーティスト',
+                                                        'artist' => '歌唱アーティスト',
                                                         // 共演したときだけ、曲のアーティスト欄（credit。例：絢香 × コブクロ）を「曲名 / アーティスト」で出す（ふだんは出さない）
                                                         'credit' => 'アーティスト表記あり',
                                                     ])
@@ -1999,7 +1999,7 @@ class SlSetlistResource extends Resource
                                                     ->label('表示形式')
                                                     ->options([
                                                         'guest' => 'なし',
-                                                        'artist' => '別名義アーティスト',
+                                                        'artist' => '歌唱アーティスト',
                                                         // 共演したときだけ、曲のアーティスト欄（credit。例：絢香 × コブクロ）を「曲名 / アーティスト」で出す（ふだんは出さない）
                                                         'credit' => 'アーティスト表記あり',
                                                     ])

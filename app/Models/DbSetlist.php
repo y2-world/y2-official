@@ -30,6 +30,18 @@ class DbSetlist extends Model
         'tab_label',
     ];
 
+    protected static function booted()
+    {
+        // 共演者・アーティストが空の曲は、表示形式を「なし」にする（1曲ずつの入力欄で名前だけ消したときも）
+        static::saving(function (DbSetlist $setlist) {
+            foreach (['setlist', 'encore'] as $field) {
+                if (is_array($setlist->{$field})) {
+                    $setlist->{$field} = \App\Support\FeaturingType::normalize($setlist->{$field});
+                }
+            }
+        });
+    }
+
     // 管理画面（AdminData）で、マイページの UserSetlist と同じ書き方で絞り込むためのスコープ
     public function scopeOfTour($query, $tourId)
     {
