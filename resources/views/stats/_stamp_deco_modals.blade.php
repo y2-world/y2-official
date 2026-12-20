@@ -8,7 +8,7 @@
     <div class="stamp-deco-modal" id="stampDecoEditModal" hidden>
         <div class="stamp-deco-dialog" role="dialog" aria-modal="true" aria-labelledby="stampDecoEditTitle">
             <button type="button" class="stamp-deco-close js-stamp-deco-close" aria-label="閉じる"><i class="fa-solid fa-xmark"></i></button>
-            <h2 class="stamp-deco-heading" id="stampDecoEditTitle">テーマのタイトルとスタンプの枠の色</h2>
+            <h2 class="stamp-deco-heading" id="stampDecoEditTitle">テーマを追加</h2>
             <p class="stamp-deco-note">スタンプを長押しすると枠の色を選べます。</p>
             <form method="POST" action="{{ $decoColorsUrl }}" id="stampDecoEditForm">
                 @csrf

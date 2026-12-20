@@ -65,14 +65,14 @@
     </div>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
-            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Last Performed</th><th class="count-col">Tours</th></tr></thead>
+            <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th class="topic-tour-col">Last Performed</th><th class="count-col">Tours</th></tr></thead>
             @foreach ($notHeardLists as $kind => $rows)
             <tbody data-not-heard="{{ $kind }}" @if ($kind !== $notHeardDefault) style="display: none;" data-kind-hidden="1" @endif>
                 @foreach ($rows as $index => $row)
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
                     <td class="rank-col">{!! $notHeardRank($rows, $index) !!}</td>
                     <td class="song-title">{!! $notHeardSong($row) !!}</td>
-                    <td style="font-size: 0.85em;">{!! $notHeardLast($row) !!}</td>
+                    <td style="font-size: 0.75em;">{!! $notHeardLast($row) !!}</td>
                     <td class="count-col"><span class="count-badge">{{ $row['count'] }}</span></td>
                 </tr>
                 @endforeach

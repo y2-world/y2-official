@@ -9,7 +9,8 @@
         <div class="row justify-content-center">
             <div class="col-xl-10">
                 <div class="element js-fadein">
-                    <h1 class="stats-title">{{ $artist->name }}</h1>
+                    {{-- 見出しのアーティスト名から、そのアーティストの Yuki's Setlists へ（Stamp Book と同じ） --}}
+                    <h1 class="stats-title"><a href="{{ url('/setlists/artists/' . $artist->id) }}" class="header-link">{{ $artist->name }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a></h1>
                     <p class="stats-subtitle">Artist Analytics</p>
 
                     {{-- スタンプ帳と、このアーティストの Database（公式の演奏記録）の stats へのリンク --}}

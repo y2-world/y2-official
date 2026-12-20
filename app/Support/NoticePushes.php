@@ -100,15 +100,18 @@ class NoticePushes
     public static function sendTodayPlans(): int
     {
         $sent = 0;
-        $attendances = ExternalUserAttendance::with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist', 'slSetlist', 'slArtist'])
-            ->whereDate('attended_date', now()->toDateString())->orderBy('id')->get();
-        foreach ($attendances as $attendance) {
-            $tour = $attendance->attendedTour;
-            if (!$tour?->artist || !Cache::add('push_sent:today:' . $attendance->id, true, now()->addDays(2))) {
-                continue;
+        // ベルの一覧（MyPageNotices::todayPlans）と同じものを送る。押したら一覧の方も読んだにする（noticeKey）
+        $userIds = ExternalUserAttendance::whereDate('attended_date', now()->toDateString())->distinct()->pluck('external_user_id');
+        if ($yukiId = ExternalUser::where('is_yuki', true)->value('id')) {
+            $userIds->push($yukiId);
+        }
+        foreach (ExternalUser::whereIn('id', $userIds->unique())->orderBy('id')->get() as $user) {
+            foreach (MyPageNotices::todayPlans($user) as $row) {
+                if (!Cache::add('push_sent:' . $row['key'], true, now()->addDays(2))) {
+                    continue;
+                }
+                $sent += PushNotifier::send([$user->id], $row['title'], $row['body'], $row['url'], type: 'today', noticeKey: $row['key']);
             }
-            $sent += PushNotifier::send([$attendance->external_user_id], '本日は' . $tour->artist->name . 'の公演に参加予定です',
-                trim($tour->title . ($attendance->venue ? "\n" . $attendance->venue : '')), route('mypage.attendances.show', $attendance), type: 'today');
         }
 
         return $sent;

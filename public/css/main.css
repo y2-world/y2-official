@@ -1748,8 +1748,8 @@ body:has(.popup.open) .navbar.fixed-top {
     margin: 0 0 4px;
     letter-spacing: -0.5px;
     line-height: 1.4;
-    /* 見出しのタイトルは単語の途中で折り返さない（日本語は続いた文字を1つの語として扱い、空白・記号のところで折り返す）。1語が長すぎて1行に入らないときだけ途中で折り返す */
-    word-break: keep-all;
+    /* 英語の単語は途中で折り返さない。日本語は空白が無いことが多いので、途中で折り返してよい（keep-all だと日本語のかたまりごと次の行に送られて変なところで改行される） */
+    word-break: normal;
     overflow-wrap: break-word;
 }
 /* stats の表の中身（曲名・ツアー名）も、見出しのタイトルと同じく単語の途中で折り返さない（単語の切れ目は layouts/app の <wbr>）。1語が長すぎるときだけ途中で折り返す */
@@ -2654,6 +2654,11 @@ h5.setlist-subtitle-heading {
 /* SP表示で入力フィールドのズームを防ぐ */
 /* viewport metaタグでmaximum-scale=1, user-scalable=noを設定しているため、
    入力フィールドのフォントサイズは14pxのままでもズームが発生しません */
+
+/* ダブルタップでズームしない（iOS の Safari は user-scalable=no を無視するので、こちらで止める） */
+html {
+    touch-action: manipulation;
+}
 
 @media (min-width: 769px) {
     .database-title.sp {
@@ -4492,8 +4497,8 @@ h5.setlist-subtitle-heading {
 
 .stamp-deco-edit-button {
     position: absolute;
-    /* 台紙の上の「〇/〇 songs」の枠の右下 */
-    bottom: 16px;
+    /* 台紙の上の「〇/〇 songs」の枠の右上（右下だと、絞り込みのプルダウンと重なることがある） */
+    top: 16px;
     right: 16px;
     width: 34px;
     height: 34px;

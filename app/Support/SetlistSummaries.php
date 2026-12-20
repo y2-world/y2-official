@@ -5,7 +5,7 @@ namespace App\Support;
 use Illuminate\Support\Collection;
 
 // ライブのページの Summary（公式の Database とマイページで共通）。パターンを段（row）ごとに比べて、
-// 差のある段は位置を合わせてまとめ、曲目は同じで順番だけ違う段は最後のパターンを使い、そのパターンを見出しにする
+// 差のある段は位置を合わせてまとめ、曲目は同じで順番だけ違う段は最後のパターンの曲順を使う（見出しは段の全公演）
 class SetlistSummaries
 {
     /**
@@ -65,10 +65,8 @@ class SetlistSummaries
 
                 // 全パターンが同じ曲順・曲目の場合は、同じ行を再マージせず、
                 // 指定公演についてはorder_noが最後のパターンをそのままSummaryに使う。
+                // 曲目は同じなので、見出しは使ったパターンだけにせず、ほかの段と同じく段の全公演（段のタイトル）にする
                 $finalPattern = $rowSetlists->sortBy('order_no')->last();
-                if ($onlyOrderDiffers) {
-                    $summaryPickedPatterns[$rowNum] = $finalPattern;
-                }
                 return buildSetlistPatternSummary(collect([$finalPattern]), $songs);
             })
             ->filter();

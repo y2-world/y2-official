@@ -5,6 +5,7 @@
      海外は国の名前を入れて保存。
      comments：自分の投稿への、ほかの人のコメント。
      posts：ほかの人の新しい投稿。
+     today：今日の公演（朝のブラウザの通知と同じ。その日のあいだだけ）。
      live：最近登録したライブでできたこと（First Listens・Complete。MyPageNotices::liveEvents）。押すとその公演のページへ。
      ふつうのアプリと同じ：ベルを開くと件数が消える（一覧には残る）。まだ押して開いていないお知らせは背景に色を付け、押したら色を消して残す（ブラウザの通知を押して開いたときも）。
      × を押したものは一覧から消える。30日（期間はお知らせの種類ごと）を過ぎたものは出なくなる --}}
@@ -77,6 +78,7 @@
     .hub-notice-icon.is-post { background: #f3e8fb; color: #805ad5; }
     .hub-notice-icon.is-first { background: #e6f6ec; color: #2f855a; }
     .hub-notice-icon.is-complete { background: #fdf3d4; color: #a67c00; }
+    .hub-notice-icon.is-today { background: #fde8ec; color: #c53059; }
     .hub-notice-icon.is-welcome { background: #e6f0fb; color: #2b6cb0; }
     .hub-notice-songs.is-welcome { color: #2b6cb0; }
     .hub-notice-icon.is-venue { background: #fdeaea; color: #e53e3e; }

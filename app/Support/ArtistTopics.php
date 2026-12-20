@@ -159,7 +159,12 @@ class ArtistTopics
                 continue;
             }
             $last = $this->tourInfo(end($ids));
-            $rows[] = ['song_id' => $songId, 'title' => $this->songs[$songId], 'tours' => $series, 'last' => $last, 'years' => self::years($last['date'], $today)];
+            $years = self::years($last['date'], $today);
+            // 最近演奏された曲（表示が 0.0年 になる）は入れない
+            if ($years < 0.05) {
+                continue;
+            }
+            $rows[] = ['song_id' => $songId, 'title' => $this->songs[$songId], 'tours' => $series, 'last' => $last, 'years' => $years];
         }
         usort($rows, fn ($a, $b) => $b['years'] <=> $a['years']);
 
@@ -720,7 +725,12 @@ class ArtistTopics
         }
         $rows = [];
         foreach ($last as $songId => $show) {
-            $rows[] = ['song_id' => $songId] + $show['song'] + ['last' => $show, 'years' => self::years($show['date'], $today)];
+            $years = self::years($show['date'], $today);
+            // 最近聴いた曲（表示が 0.0年 になる）は入れない
+            if ($years < 0.05) {
+                continue;
+            }
+            $rows[] = ['song_id' => $songId] + $show['song'] + ['last' => $show, 'years' => $years];
         }
         usort($rows, fn ($a, $b) => $b['years'] <=> $a['years']);
 

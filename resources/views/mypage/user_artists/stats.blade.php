@@ -10,7 +10,8 @@
         <div class="row justify-content-center">
             <div class="col-xl-10">
                 <div class="element js-fadein">
-                    <h1 class="stats-title">{{ $artist->name }}</h1>
+                    {{-- 見出しのアーティスト名から、そのアーティストのページへ --}}
+                    <h1 class="stats-title"><a href="{{ route('mypage.user_artists.show', $artist->id) }}" class="header-link">{{ $artist->name }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a></h1>
                     <p class="stats-subtitle">セットリスト統計</p>
 
                     {{-- 自分の参加記録の stats へのリンク（参加記録があるときだけ） --}}

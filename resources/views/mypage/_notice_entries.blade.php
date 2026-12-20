@@ -1,9 +1,17 @@
 {{-- ベルの一覧の中身（「お知らせはありません」とお知らせ1件ずつ）。My Page を開いたときと、開いたままで取り直すとき（mypage.notices）に使う --}}
     <p class="hub-notice-empty"{{ \App\Support\MyPageNotices::keys($notices) ? ' hidden' : '' }}>お知らせはありません</p>
     @php
-        // 並び：コメント・投稿・ライブ・都道府県が未設定の会場
-        $order = ['comments' => 0, 'posts' => 1, 'live' => 2, 'venue_prefecture' => 3];
-        $sorted = collect($notices)->sortBy(fn ($n) => $order[$n['type']] ?? 9);
+        // 並び：コメント・投稿・ライブ・今日の公演は種類をまぜて新しい順（コメント・投稿は書いた日時、ライブは登録した日時、今日の公演はその日の9時）。都道府県が未設定の会場はいちばん下。
+        // 1件ずつに分けて、下の @switch はその1件だけを持つ形（['type' => …, 'comments' => [1件]] など）で出す
+        $sorted = collect($notices)->flatMap(function ($n) {
+            return match ($n['type']) {
+                'comments' => collect($n['comments'])->map(fn ($c) => ['type' => 'comments', 'comments' => [$c], 'time' => $c->created_at]),
+                'posts' => collect($n['posts'])->map(fn ($p) => ['type' => 'posts', 'posts' => [$p], 'time' => $p->created_at]),
+                'today' => collect($n['todays'])->map(fn ($row) => ['type' => 'today', 'todays' => [$row], 'time' => $row['time']]),
+                'live' => collect($n['lives'])->map(fn ($row) => ['type' => 'live', 'lives' => [$row], 'time' => $row['time'] ?? null]),
+                default => [$n + ['time' => null]],
+            };
+        })->sortByDesc(fn ($n) => $n['time'] ? $n['time']->getTimestamp() : -1)->values();
     @endphp
     @foreach ($sorted as $notice)
         @switch($notice['type'])
@@ -21,13 +29,25 @@
                     </div>
                 @endforeach
                 @break
+            @case('today')
+                @foreach ($notice['todays'] as $row)
+                    <div class="hub-notice-entry{{ \App\Support\MyPageNotices::isRead($row['key']) ? ' is-read' : '' }}" data-key="{{ $row['key'] }}">
+                        <span class="hub-notice-icon is-today"><i class="fa-solid fa-ticket"></i></span>
+                        <a class="hub-notice-main" href="{{ $row['url'] }}">
+                            <span class="hub-notice-msg">{{ $row['title'] }}</span>
+                            @if ($row['body'] !== '')<span class="hub-notice-sub" style="white-space: pre-line;">{{ $row['body'] }}</span>@endif
+                        </a>
+                        <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                @endforeach
+                @break
             @case('posts')
                 @foreach ($notice['posts'] as $post)
                     @php $t = $post->attendedTour; @endphp
                     <div class="hub-notice-entry{{ \App\Support\MyPageNotices::isRead('post:' . $post->id) ? ' is-read' : '' }}" data-key="post:{{ $post->id }}">
                         <span class="hub-notice-icon is-post"><i class="fa-solid fa-pen"></i></span>
                         <a class="hub-notice-main" href="{{ route('mypage.attendances.show', ['attendance' => $post, 'from' => 'timeline']) }}">
-                            <span class="hub-notice-msg"><b>{{ $post->externalUser?->name ?: 'ゲスト' }}</b>さんが投稿しました</span>
+                            <span class="hub-notice-msg"><b>{{ $post->externalUser?->name ?: 'ゲスト' }}</b>さんが{{ $post->notice_same_show ? '同じ公演に参加しました' : '投稿しました' }}</span>
                             <span class="hub-notice-sub">{{ $t?->artist?->name }} {{ $t?->title }}</span>
                             <span class="hub-notice-meta">{{ $post->created_at?->diffForHumans() }}</span>
                         </a>

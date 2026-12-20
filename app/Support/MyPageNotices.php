@@ -53,6 +53,10 @@ class MyPageNotices
         if ($comments = static::comments($user)) {
             $notices[] = ['type' => 'comments', 'comments' => $comments];
         }
+        // 今日の公演（朝のブラウザの通知と同じ。その日のあいだだけ、× で消すまで出す）
+        if ($todays = static::todayPlans($user)) {
+            $notices[] = ['type' => 'today', 'todays' => $todays];
+        }
         // ほかの人の投稿（× で消すまで出す）
         if ($posts = static::posts($user)) {
             $notices[] = ['type' => 'posts', 'posts' => $posts];
@@ -71,6 +75,9 @@ class MyPageNotices
             }
             foreach ($n['posts'] ?? [] as $post) {
                 $keys[] = 'post:' . $post->id;
+            }
+            foreach ($n['todays'] ?? [] as $today) {
+                $keys[] = $today['key'];
             }
             foreach ($n['lives'] ?? [] as $row) {
                 if ($row['first']) {
@@ -103,6 +110,41 @@ class MyPageNotices
         return isset(static::$readKeys[$key]);
     }
 
+    // 今日の公演（NoticePushes::sendTodayPlans と同じ）。Yuki は Yuki's Setlists の今日の公演、ほかの人は今日の参加記録。× で消したものは出さない
+    // [['key' => 'today:ID' か 'today:sl:ID', 'title' => …, 'body' => …, 'url' => …, 'time' => その日の9時], …]
+    public static function todayPlans(ExternalUser $user): array
+    {
+        $today = now()->toDateString();
+        $dismissed = MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'like', 'today:%')->pluck('key')->flip();
+        $time = now()->startOfDay()->setTime(9, 0);
+        $rows = [];
+        if ($user->is_yuki) {
+            foreach (SlSetlist::with('artist')->whereDate('date', $today)->orderBy('id')->get() as $setlist) {
+                $rows[] = ['key' => 'today:sl:' . $setlist->id] + static::todayText($setlist->fes ? null : $setlist->artist?->name, $setlist->title, $setlist->venue)
+                    + ['url' => route('setlists.show', $setlist->id), 'time' => $time];
+            }
+        } else {
+            $attendances = $user->attendances()->whereDate('attended_date', $today)
+                ->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist', 'slSetlist', 'slArtist'])->orderBy('id')->get();
+            foreach ($attendances as $attendance) {
+                $tour = $attendance->attendedTour;
+                if ($tour?->artist) {
+                    $rows[] = ['key' => 'today:' . $attendance->id] + static::todayText($tour->artist->name, $tour->title, $attendance->venue)
+                        + ['url' => route('mypage.attendances.show', $attendance), 'time' => $time];
+                }
+            }
+        }
+
+        return array_values(array_filter($rows, fn ($row) => !isset($dismissed[$row['key']])));
+    }
+
+    // 今日の公演の通知の文（ブラウザの通知とベルの一覧で同じ）。アーティストが無い（フェス）ときはタイトルを名前の代わりに
+    public static function todayText(?string $artist, ?string $title, ?string $venue): array
+    {
+        return ['title' => '本日は' . ($artist ?? $title) . 'の公演に参加予定です',
+            'body' => trim(($artist ? (string) $title : '') . ($venue ? "\n" . $venue : ''))];
+    }
+
     // ほかの人の投稿を出す期間（ほかのお知らせと同じ30日）
     const POSTS_DAYS = 30;
 
@@ -116,6 +158,8 @@ class MyPageNotices
             ->orderByDesc('created_at')->orderByDesc('id')->limit(20)->get()
             // ツアーが消えている記録は出さない（開いても 404 なので。Timeline と同じ）
             ->filter(fn ($a) => $a->attendedTour?->artist && !isset($dismissed['post:' . $a->id]))
+            // 自分も同じ公演に参加した（参加予定も）投稿は「同じ公演に参加しました」（ブラウザの通知と同じ）
+            ->each(fn ($a) => $a->notice_same_show = $a->sameShowOthers()->contains('external_user_id', $user->id))
             ->values()->all();
     }
 
@@ -227,7 +271,7 @@ class MyPageNotices
         });
 
         return $row + ['key' => $key, 'url' => route('setlists.show', $setlist->id), 'date' => substr((string) $setlist->date, 0, 10),
-            'artist' => $setlist->fes ? null : $setlist->artist?->name, 'title' => $setlist->title];
+            'artist' => $setlist->fes ? null : $setlist->artist?->name, 'title' => $setlist->title, 'time' => static::noticeTime($setlist)];
     }
 
     // マイページの参加記録1つのお知らせ（liveEvents の1行。ブラウザの通知でも使う）
@@ -254,7 +298,15 @@ class MyPageNotices
         });
 
         return $row + ['key' => $key, 'url' => route('mypage.attendances.show', $attendance), 'date' => $attendance->attended_date?->format('Y-m-d'),
-            'artist' => $tour?->artist?->name, 'title' => $tour?->title];
+            'artist' => $tour?->artist?->name, 'title' => $tour?->title, 'time' => static::noticeTime($attendance)];
+    }
+
+    // ライブのお知らせの日時（一覧を新しい順に並べるのに使う）：登録した日時。期間より前に登録して最近セトリを直したものは、直した日時
+    private static function noticeTime($model): ?\Illuminate\Support\Carbon
+    {
+        $since = now()->subDays(static::LIVE_DAYS);
+
+        return $model->created_at && $model->created_at->gte($since) ? $model->created_at : ($model->updated_at ?? $model->created_at);
     }
 
     // Welcome Back のお知らせに出す、あいた年数（この年数以上振りに聴いた曲だけ）

@@ -10,7 +10,8 @@
         <div class="row justify-content-center">
             <div class="col-xl-10">
                 <div class="element js-fadein">
-                    <h1 class="stats-title">{{ isset($artist) ? $artist->name : 'Statistics' }}</h1>
+                    {{-- アーティストの stats は、見出しのアーティスト名から Database のそのアーティストのページへ --}}
+                    <h1 class="stats-title">@isset($artist)<a href="{{ route('database.artist', $artist->id) }}" class="header-link">{{ $artist->name }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a>@else Statistics @endisset</h1>
                     <p class="stats-subtitle">{{ isset($artist) ? 'セットリスト統計' : 'ライブ演奏履歴とデータ分析' }}</p>
 
                     @isset($artist)

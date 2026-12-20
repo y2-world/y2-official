@@ -29,7 +29,7 @@ class MyPageHubController extends Controller
 
     // お知らせの箱（都道府県が未設定の会場）：会場の都道府県を決める（自分の記録の会場で、まだ都道府県が決まっていないものだけ。決まっているものは変えない）
     // お知らせの key（お知らせの一覧に書いてあるもの）
-    private const NOTICE_KEY = '/^((live|complete|welcome):(sl:)?\d+|post:\d+|comment:\d+|venue:[0-9a-f]{40})$/';
+    private const NOTICE_KEY = '/^((live|complete|welcome|today):(sl:)?\d+|post:\d+|comment:\d+|venue:[0-9a-f]{40})$/';
 
     // お知らせの × ：そのお知らせを一覧から消す
     public function dismissNotice(Request $request)

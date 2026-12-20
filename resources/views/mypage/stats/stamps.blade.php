@@ -26,7 +26,7 @@
                         data-performed-percentage="{{ $performedPercentage }}">
                             @if ($canEditDeco)
                                 {{-- テーマ（枠の色とタイトル）の編集は、この枠の右下（自分のスタンプ帳だけ） --}}
-                                <button type="button" class="stamp-deco-edit-button" id="stampDecoEditButton" title="テーマのタイトルとスタンプの枠の色を編集" aria-label="テーマのタイトルとスタンプの枠の色を編集">
+                                <button type="button" class="stamp-deco-edit-button" id="stampDecoEditButton" title="テーマを追加" aria-label="テーマを追加">
                                     <i class="fa-solid fa-palette"></i>
                                 </button>
                             @endif

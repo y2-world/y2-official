@@ -69,8 +69,9 @@
                                             {{-- 段のタイトルは、Setlists のパターンの見出しと同じ灰色の小さい1行 --}}
                                             <h5 class="setlist-subtitle-heading setlist-summary-group-title"><span class="setlist-schedule-date-line" style="display: block; font-size: 0.5em; line-height: 1.5; color: #999; font-weight: normal;">{{ $rowTitleList->first() }}</span></h5>
                                         </div>
-                                    @elseif ($rowTitleList->count() >= 2)
-                                        {{-- rowの途中でグループタイトルが切り替わる場合（例:
+                                    @elseif ($rowTitleList->count() >= 2 && $summaryRows->count() > 1)
+                                        {{-- 段が1つのときは Summary が1つなので出さない（ほかの見出しと同じ）。
+                                             rowの途中でグループタイトルが切り替わる場合（例:
                                              「アリーナ公演」→「ドーム・スタジアム公演」）、代表の
                                              1つだけを見出しにすると残りのグループの存在が分からなく
                                              なるため、全タイトルを列挙する。 --}}
@@ -216,8 +217,12 @@
                             </style>
                             <script>
                             (function () {
+                                // Summary で開いている段（押した・Setlists から引き継いだ）。Setlists に戻るときにその段を開く
+                                var summaryRowKey = null;
+                                var summaryOpen = false;
                                 function openSummaryRow(btn) {
                                     var key = btn.getAttribute('data-summary-row-tab');
+                                    summaryRowKey = key;
                                     var box = btn.closest('.setlist');
                                     box.querySelectorAll('[data-summary-row-tab]').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
                                     box.querySelectorAll('[data-summary-row-panel]').forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-summary-row-panel') === key); });
@@ -228,6 +233,14 @@
                                 });
                                 // Setlists で開いていた段のまま Summary を開く（その段の Summary が無ければ今のまま）
                                 document.addEventListener('live-tab-opened', function (e) {
+                                    // Summary から Setlists に移ったときだけ（Setlists の中で段を替えたときも同じ知らせが来るので、それは除く）
+                                    if (e.detail === 'setlist') {
+                                        var fromSummary = summaryOpen;
+                                        summaryOpen = false;
+                                        if (fromSummary && summaryRowKey !== null && typeof openSetlistRow === 'function') openSetlistRow(summaryRowKey);
+                                        return;
+                                    }
+                                    summaryOpen = e.detail === 'summary';
                                     if (e.detail !== 'summary') return;
                                     var setlistBtn = document.querySelector('.setlist-row-tab-btn.is-active');
                                     var btn = setlistBtn && document.querySelector('[data-summary-row-tab="' + setlistBtn.getAttribute('data-setlist-row-tab') + '"]');
