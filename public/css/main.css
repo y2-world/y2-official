@@ -1757,9 +1757,13 @@ body:has(.popup.open) .navbar.fixed-top {
     word-break: keep-all;
     overflow-wrap: break-word;
 }
-/* タイトルのカギカッコ（「…」『…』）：中をひとかたまりにする（1行に入らないときは中でも折り返す） */
+/* 一覧の会場名の、空白で区切られたまとまり：ひとかたまりにする（1行に入らないときは中でも折り返す）。
+   見出し・stats の表のカギカッコ（「…」『…』）はひとかたまりにしない（前の行に「LIVE」だけが残っていた。2026-12-21 ユーザー）。
+   span はサイト全体で inline-block なので、ここは inline に戻す */
 .database-title .title-bracket,
-.stats-table td .title-bracket,
+.stats-table td .title-bracket {
+    display: inline;
+}
 .live-list-card-venue .title-bracket,
 .live-list-tour-venue .title-bracket {
     display: inline-block;
@@ -7084,13 +7088,10 @@ tr.table-empty-row > td {
     }
 }
 
-/* ライブのページの Analyze の Yet to Hear（スマホ）：曲名の列は曲名の長さに合わせ、残りを Last Performed の列にする
-   （Last Performed の列に幅を取られ、「アーセンの憂鬱」が2行になっていた）。
+/* ライブのページの Analyze の Yet to Hear（スマホ）：曲名は1行に収める（Last Performed の列に幅を取られ、「アーセンの憂鬱」が2行になっていた）。
+   曲名の列を曲名の長さぎりぎりまで細くはしない（曲名が短いと Last Performed の列が左に寄りすぎ、右が余っていた。2026-12-21 ユーザー）。
    曲名の列は画面の幅の 55% まで。それより長い曲名だけ折り返す（1行に固定すると、長い曲名で表が横にはみ出す） */
 @media (max-width: 768px) {
-    .stats-table.yet-to-hear-table td.song-title {
-        width: 1%;
-    }
     .stats-table.yet-to-hear-table td.song-title > a {
         display: inline-block;
         width: max-content;
@@ -7099,9 +7100,9 @@ tr.table-empty-row > td {
     .stats-table.yet-to-hear-table td.song-title wbr {
         display: none;
     }
-    /* ツアー名は Long-Awaited Returns などのスマホの段（.topic-tour）と同じ大きさ */
+    /* ツアー名は 0.5rem（2026-12-21 ユーザー） */
     .stats-table.yet-to-hear-table td:not(.song-title) {
-        font-size: 0.6rem !important;
+        font-size: 0.5rem !important;
     }
 }
 

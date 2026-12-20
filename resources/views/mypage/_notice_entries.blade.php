@@ -1,17 +1,8 @@
 {{-- ベルの一覧の中身（「お知らせはありません」とお知らせ1件ずつ）。My Page を開いたときと、開いたままで取り直すとき（mypage.notices）に使う --}}
     <p class="hub-notice-empty"{{ \App\Support\MyPageNotices::keys($notices) ? ' hidden' : '' }}>お知らせはありません</p>
     @php
-        // 並び：コメント・投稿・ライブ・今日の公演は種類をまぜて新しい順（コメント・投稿は書いた日時、ライブは登録した日時、今日の公演はその日の9時）。都道府県が未設定の会場はいちばん下。
-        // 1件ずつに分けて、下の @switch はその1件だけを持つ形（['type' => …, 'comments' => [1件]] など）で出す
-        $sorted = collect($notices)->flatMap(function ($n) {
-            return match ($n['type']) {
-                'comments' => collect($n['comments'])->map(fn ($c) => ['type' => 'comments', 'comments' => [$c], 'time' => $c->created_at]),
-                'posts' => collect($n['posts'])->map(fn ($p) => ['type' => 'posts', 'posts' => [$p], 'time' => $p->created_at]),
-                'today' => collect($n['todays'])->map(fn ($row) => ['type' => 'today', 'todays' => [$row], 'time' => $row['time']]),
-                'live' => collect($n['lives'])->map(fn ($row) => ['type' => 'live', 'lives' => [$row], 'time' => $row['time'] ?? null]),
-                default => [$n + ['time' => null]],
-            };
-        })->sortByDesc(fn ($n) => $n['time'] ? $n['time']->getTimestamp() : -1)->values();
+        // 並び：全部の種類をまぜて新しい順に LIMIT 件（MyPageNotices::entries）。下の @switch は、その1件だけを持つ形で出す
+        $sorted = \App\Support\MyPageNotices::entries($notices);
     @endphp
     @foreach ($sorted as $notice)
         @switch($notice['type'])

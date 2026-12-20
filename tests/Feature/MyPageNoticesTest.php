@@ -160,11 +160,11 @@ class MyPageNoticesTest extends TestCase
         $row = collect(MyPageNotices::liveEvents($user->fresh()))->firstWhere('key', 'live:' . $attendance->id);
         $this->assertTrue(!$row || !$row['first'], '× で消した First Listens が出ている');
 
-        // 30日より前の登録は出ない
+        // 通知は履歴なので、古い登録でも期限で消えない（× を消すとまた出る）
         MyPageNoticeRead::where('external_user_id', $user->id)->delete();
-        ExternalUserAttendance::whereKey($attendance->id)->update(['created_at' => now()->subDays(31), 'updated_at' => now()->subDays(31)]);
+        ExternalUserAttendance::whereKey($attendance->id)->update(['created_at' => now()->subDays(60), 'updated_at' => now()->subDays(60)]);
         $this->resetNoticeCache();
-        $this->assertNull(collect(MyPageNotices::liveEvents($user->fresh()))->firstWhere('key', 'live:' . $attendance->id));
+        $this->assertNotNull(collect(MyPageNotices::liveEvents($user->fresh()))->firstWhere('key', 'live:' . $attendance->id));
     }
 
     // 4b. ほかの人の投稿：出る。自分の投稿は出ない。投稿や Timeline を開いても消えず、× で消える

@@ -504,7 +504,7 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
 // ブラウザの単語の区切り（Intl.Segmenter）で単語と単語の間にだけ改行してよい印（<wbr>）を入れる。
 // 単語の前に付いた記号（「～」「-」「→」「'」「「」など）は単語とつなげ（改行しない span）、改行するときは記号の前で改行する。
 // 閉じる記号（「!」「」」「”」など）と、間をつなぐ記号（「☆」「・」など）は今までどおり（閉じる記号だけが次の行に行かないように）。
-// カギカッコ（「…」『…』）は中をひとかたまりにし、1行に入るならカッコの前後だけで改行する（入らないときは中でも改行する）。
+// カギカッコ（「…」『…』）の前後にも改行してよい印を入れる（中をひとかたまりにはしない。CSS の .title-bracket は一覧の会場名だけ）。
 // 一覧の表示の会場名は、空白で区切られたまとまりをひとかたまりにする
 (function () {
     if (!window.Intl || !Intl.Segmenter) return;
@@ -533,9 +533,16 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
                         k++;
                         continue;
                     }
+                    // 「・」などでつないだ語（「デラックス・ドラゴン」）も1語にする（「・」で行が始まらないように）
+                    if (joining.test(all[k].segment) && last && last.isWordLike && following && following.isWordLike) {
+                        last.segment += all[k].segment + following.segment;
+                        last.joined = true;
+                        k++;
+                        continue;
+                    }
                     segments.push({ segment: all[k].segment, isWordLike: all[k].isWordLike });
                 }
-                var hold = null;
+                var hold = null, lastWord = null;
                 segments.forEach(function (segment, i) {
                     var prev = segments[i - 1], next = segments[i + 1];
                     // まっすぐな引用符（" '）は、同じ引用符がそれまでに偶数個なら開き（単語の前）、奇数個なら閉じ
@@ -554,13 +561,27 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
                         return;
                     }
                     var text = document.createTextNode(segment.segment);
-                    if (segment.joined) {
+                    // 日本語の単語（「デラックス」など）は途中で折り返さない（「デラック／ス」にならないように）。長すぎる語（13文字から）は今までどおり
+                    var japaneseWord = segment.isWordLike && /[^\x00-\x7F]/.test(segment.segment) && Array.from(segment.segment).length > 1 && Array.from(segment.segment).length <= 12;
+                    if (segment.joined || japaneseWord) {
                         var box = document.createElement('span');
                         box.style.whiteSpace = 'nowrap';
                         box.appendChild(text);
                         text = box;
                     }
+                    // 単語のすぐ後ろに付いた記号（「-HINOTORI-」の最後の「-」など）は、前の単語と一緒に改行しないかたまりにする（記号だけが次の行に残らないように）
+                    var trailing = !segment.isWordLike && !/\s/.test(segment.segment) && !isClosing && !joining.test(segment.segment) && prev && prev.isWordLike && lastWord && lastWord.parentNode === into;
+                    if (trailing) {
+                        var tail = document.createElement('span');
+                        tail.style.whiteSpace = 'nowrap';
+                        into.insertBefore(tail, lastWord);
+                        tail.appendChild(lastWord);
+                        tail.appendChild(text);
+                        lastWord = tail;
+                        return;
+                    }
                     (hold || into).appendChild(text);
+                    lastWord = hold || text;
                     hold = null;
                 });
             };

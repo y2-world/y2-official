@@ -5,10 +5,10 @@
      海外は国の名前を入れて保存。
      comments：自分の投稿への、ほかの人のコメント。
      posts：ほかの人の新しい投稿。
-     today：今日の公演（朝のブラウザの通知と同じ。その日のあいだだけ）。
+     today：今日の公演（朝のブラウザの通知と同じ文）。
      live：最近登録したライブでできたこと（First Listens・Complete。MyPageNotices::liveEvents）。押すとその公演のページへ。
      ふつうのアプリと同じ：ベルを開くと件数が消える（一覧には残る）。まだ押して開いていないお知らせは背景に色を付け、押したら色を消して残す（ブラウザの通知を押して開いたときも）。
-     × を押したものは一覧から消える。30日（期間はお知らせの種類ごと）を過ぎたものは出なくなる --}}
+     × を押したものは一覧から消える。通知の履歴なので期限で消さず、新しい方から通知 MyPageNotices::LIMIT 件 --}}
 @php $noticeCount = \App\Support\MyPageNotices::count($notices); @endphp
 <div class="hub-notice" id="hubNotice">
     <button type="button" class="hub-notice-bell" id="hubNoticeToggle" aria-label="Notifications" aria-expanded="false" aria-controls="hubNoticeList">

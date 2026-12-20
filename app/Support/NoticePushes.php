@@ -106,7 +106,7 @@ class NoticePushes
             $userIds->push($yukiId);
         }
         foreach (ExternalUser::whereIn('id', $userIds->unique())->orderBy('id')->get() as $user) {
-            foreach (MyPageNotices::todayPlans($user) as $row) {
+            foreach (MyPageNotices::todayPlans($user, true) as $row) {
                 if (!Cache::add('push_sent:' . $row['key'], true, now()->addDays(2))) {
                     continue;
                 }

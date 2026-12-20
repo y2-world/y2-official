@@ -22,8 +22,13 @@ class MyPageNotices
     private static array $readKeys = [];
     private static array $seenKeys = [];
 
-    // ライブ・コメントのお知らせを出す期間（セトリの登録・コメントから）。全ユーザー、この期間のものは出す
+    // ブラウザの通知を送る範囲（登録・公演日がこの日数以内のライブ。NoticePushes）
     const LIVE_DAYS = 30;
+
+    // ベルは通知の履歴なので期限で消さず、種類をまぜて新しい方から通知 LIMIT 件。
+    // 今日の公演のお知らせは、朝の通知を始めた 12/15 から
+    const TODAY_START = '2026-12-15';
+    const LIMIT = 50;
 
     // [['type' => 種類, …], …]
     public static function for(ExternalUser $user): array
@@ -53,7 +58,7 @@ class MyPageNotices
         if ($comments = static::comments($user)) {
             $notices[] = ['type' => 'comments', 'comments' => $comments];
         }
-        // 今日の公演（朝のブラウザの通知と同じ。その日のあいだだけ、× で消すまで出す）
+        // 今日の公演（朝のブラウザの通知と同じ。× で消すまで出す）
         if ($todays = static::todayPlans($user)) {
             $notices[] = ['type' => 'today', 'todays' => $todays];
         }
@@ -65,37 +70,31 @@ class MyPageNotices
         return static::$cache[$user->id] = $notices;
     }
 
-    // 一覧に出すお知らせの key（一覧の data-key と同じ。ライブは First Listens・Welcome Back・Complete を別に）
+    // ベルの一覧に出す通知を1件ずつ（['type' => 種類, 'key' => …, 'time' => …, 種類の中身 => [その1件]]）。
+    // 通知の履歴なので、全部の種類をまぜて新しい順に LIMIT 件（日時の無い、都道府県が未設定の会場はいちばん下）。
+    // ライブ1公演の First Listens・Welcome Back・Complete は、それぞれ1件（その部分だけを残した行にする）
+    public static function entries(array $notices): \Illuminate\Support\Collection
+    {
+        return collect($notices)->flatMap(function ($n) {
+            return match ($n['type']) {
+                'comments' => collect($n['comments'])->map(fn ($c) => ['type' => 'comments', 'key' => 'comment:' . $c->id, 'comments' => [$c], 'time' => $c->created_at]),
+                'posts' => collect($n['posts'])->map(fn ($p) => ['type' => 'posts', 'key' => 'post:' . $p->id, 'posts' => [$p], 'time' => $p->created_at]),
+                'today' => collect($n['todays'])->map(fn ($row) => ['type' => 'today', 'key' => $row['key'], 'todays' => [$row], 'time' => $row['time']]),
+                'live' => collect($n['lives'])->flatMap(fn ($row) => array_filter([
+                    $row['first'] ? ['type' => 'live', 'key' => $row['key'], 'lives' => [['welcome' => [], 'completes' => []] + $row], 'time' => $row['time'] ?? null] : null,
+                    !empty($row['welcome']) ? ['type' => 'live', 'key' => static::welcomeKey($row['key']), 'lives' => [['first' => 0, 'completes' => []] + $row], 'time' => $row['time'] ?? null] : null,
+                    $row['completes'] ? ['type' => 'live', 'key' => static::completeKey($row['key']), 'lives' => [['first' => 0, 'welcome' => []] + $row], 'time' => $row['time'] ?? null] : null,
+                ])),
+                'venue_prefecture' => collect($n['venues'])->map(fn ($v) => ['type' => 'venue_prefecture', 'key' => static::venueKey($v['venue']), 'venues' => [$v], 'time' => null]),
+                default => [],
+            };
+        })->sortByDesc(fn ($n) => $n['time'] ? $n['time']->getTimestamp() : -1)->values()->take(static::LIMIT)->values();
+    }
+
+    // 一覧に出すお知らせの key（一覧の data-key と同じ。ライブは First Listens・Welcome Back・Complete を別に）。一覧に出る LIMIT 件だけ
     public static function keys(array $notices): array
     {
-        $keys = [];
-        foreach ($notices as $n) {
-            foreach ($n['comments'] ?? [] as $comment) {
-                $keys[] = 'comment:' . $comment->id;
-            }
-            foreach ($n['posts'] ?? [] as $post) {
-                $keys[] = 'post:' . $post->id;
-            }
-            foreach ($n['todays'] ?? [] as $today) {
-                $keys[] = $today['key'];
-            }
-            foreach ($n['lives'] ?? [] as $row) {
-                if ($row['first']) {
-                    $keys[] = $row['key'];
-                }
-                if (!empty($row['welcome'])) {
-                    $keys[] = static::welcomeKey($row['key']);
-                }
-                if ($row['completes']) {
-                    $keys[] = static::completeKey($row['key']);
-                }
-            }
-            foreach ($n['venues'] ?? [] as $v) {
-                $keys[] = static::venueKey($v['venue']);
-            }
-        }
-
-        return $keys;
+        return static::entries($notices)->pluck('key')->all();
     }
 
     // ベルの件数：まだ見ていない（ベルを開いていない）お知らせの数。読んだもの・見たものは一覧に残すが数えない
@@ -110,27 +109,29 @@ class MyPageNotices
         return isset(static::$readKeys[$key]);
     }
 
-    // 今日の公演（NoticePushes::sendTodayPlans と同じ）。Yuki は Yuki's Setlists の今日の公演、ほかの人は今日の参加記録。× で消したものは出さない
-    // [['key' => 'today:ID' か 'today:sl:ID', 'title' => …, 'body' => …, 'url' => …, 'time' => その日の9時], …]
-    public static function todayPlans(ExternalUser $user): array
+    // 今日の公演のお知らせ（朝のブラウザの通知と同じもの）。ベルは通知の履歴なので、期限で消さず同じ文のまま残す（TODAY_START からの公演）。
+    // Yuki は Yuki's Setlists の公演、ほかの人は参加記録。× で消したものは出さない。$onlyToday なら今日の公演だけ（朝に送るとき）
+    // [['key' => 'today:ID' か 'today:sl:ID', 'title' => …, 'body' => …, 'url' => …, 'time' => 公演日の9時], …]
+    public static function todayPlans(ExternalUser $user, bool $onlyToday = false): array
     {
         $today = now()->toDateString();
+        $from = $onlyToday ? $today : static::TODAY_START;
         $dismissed = MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'like', 'today:%')->pluck('key')->flip();
-        $time = now()->startOfDay()->setTime(9, 0);
+        $nineOf = fn ($date) => \Illuminate\Support\Carbon::parse(substr((string) $date, 0, 10))->setTime(9, 0);
         $rows = [];
         if ($user->is_yuki) {
-            foreach (SlSetlist::with('artist')->whereDate('date', $today)->orderBy('id')->get() as $setlist) {
+            foreach (SlSetlist::with('artist')->whereDate('date', '>=', $from)->whereDate('date', '<=', $today)->orderByDesc('date')->orderBy('id')->limit(static::LIMIT)->get() as $setlist) {
                 $rows[] = ['key' => 'today:sl:' . $setlist->id] + static::todayText($setlist->fes ? null : $setlist->artist?->name, $setlist->title, $setlist->venue)
-                    + ['url' => route('setlists.show', $setlist->id), 'time' => $time];
+                    + ['url' => route('setlists.show', $setlist->id), 'time' => $nineOf($setlist->date)];
             }
         } else {
-            $attendances = $user->attendances()->whereDate('attended_date', $today)
-                ->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist', 'slSetlist', 'slArtist'])->orderBy('id')->get();
+            $attendances = $user->attendances()->whereDate('attended_date', '>=', $from)->whereDate('attended_date', '<=', $today)
+                ->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist', 'slSetlist', 'slArtist'])->orderByDesc('attended_date')->orderBy('id')->limit(static::LIMIT)->get();
             foreach ($attendances as $attendance) {
                 $tour = $attendance->attendedTour;
                 if ($tour?->artist) {
                     $rows[] = ['key' => 'today:' . $attendance->id] + static::todayText($tour->artist->name, $tour->title, $attendance->venue)
-                        + ['url' => route('mypage.attendances.show', $attendance), 'time' => $time];
+                        + ['url' => route('mypage.attendances.show', $attendance), 'time' => $nineOf($attendance->attended_date)];
                 }
             }
         }
@@ -145,17 +146,14 @@ class MyPageNotices
             'body' => trim(($artist ? (string) $title : '') . ($venue ? "\n" . $venue : ''))];
     }
 
-    // ほかの人の投稿を出す期間（ほかのお知らせと同じ30日）
-    const POSTS_DAYS = 30;
-
     // ほかの人が最近投稿した参加記録（参加予定も。Timeline と同じ）のうち、× で消していないもの（'post:ID'）。新しい順
     public static function posts(ExternalUser $user): array
     {
         $dismissed = MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'like', 'post:%')->pluck('key')->flip();
 
         return ExternalUserAttendance::with(['externalUser', 'dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist'])
-            ->where('external_user_id', '!=', $user->id)->where('created_at', '>', now()->subDays(static::POSTS_DAYS))
-            ->orderByDesc('created_at')->orderByDesc('id')->limit(20)->get()
+            ->where('external_user_id', '!=', $user->id)
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(static::LIMIT)->get()
             // ツアーが消えている記録は出さない（開いても 404 なので。Timeline と同じ）
             ->filter(fn ($a) => $a->attendedTour?->artist && !isset($dismissed['post:' . $a->id]))
             // 自分も同じ公演に参加した（参加予定も）投稿は「同じ公演に参加しました」（ブラウザの通知と同じ）
@@ -170,8 +168,8 @@ class MyPageNotices
 
         return TimelineComment::with(['externalUser', 'attendance.dbSetlist.tour.artist', 'attendance.userSetlist.concert.artist', 'attendance.dbConcert.artist', 'attendance.userConcert.artist'])
             ->whereHas('attendance', fn ($q) => $q->where('external_user_id', $user->id))
-            ->where('external_user_id', '!=', $user->id)->where('created_at', '>', now()->subDays(static::LIVE_DAYS))
-            ->orderByDesc('created_at')->orderByDesc('id')->limit(20)->get()
+            ->where('external_user_id', '!=', $user->id)
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(static::LIMIT)->get()
             ->filter(fn ($comment) => $comment->attendance?->attendedTour?->artist && !isset($dismissed['comment:' . $comment->id]))
             ->values()->all();
     }
@@ -187,7 +185,6 @@ class MyPageNotices
     // Yuki は Yuki's Setlists の公演（Yuki's Setlists に登録したとき）、ほかの人はマイページの参加記録。中身は1時間覚えておく
     public static function liveEvents(ExternalUser $user): array
     {
-        $since = now()->subDays(static::LIVE_DAYS)->toDateTimeString();
         // First Listens（'live:…'）・Complete（'complete:…'）・Welcome Back（'welcome:…'）は別のお知らせ。見た印も別
         $read = MyPageNoticeRead::where('external_user_id', $user->id)->where(fn ($q) => $q->where('key', 'like', 'live:%')->orWhere('key', 'like', 'complete:%')->orWhere('key', 'like', 'welcome:%'))->pluck('key')->flip();
         $rows = [];
@@ -206,24 +203,26 @@ class MyPageNotices
         };
 
         if ($user->is_yuki) {
-            // 新しく登録した公演と、最近の公演（30日以内）でセトリを直したもの。昔の公演をまとめて直したもの（取り込み・表記の直し）は出さない
+            // 登録した新しい順。1公演ずつ計算が重いので、新しい方から計算して、通知が LIMIT 件そろったら止める
             $setlists = SlSetlist::with('artist')->where('date', '<=', now()->toDateString())
-                ->where(fn ($q) => $q->where('created_at', '>=', $since)
-                    ->orWhere(fn ($q2) => $q2->where('updated_at', '>=', $since)->where('date', '>=', now()->subDays(static::LIVE_DAYS)->toDateString())))
-                ->orderByDesc('date')->get();
+                ->orderByDesc('created_at')->orderByDesc('id')->get();
             foreach ($setlists as $setlist) {
                 $rows[] = $unread(static::liveRowForSetlist($setlist));
+                if (static::liveNoticeCount($rows) >= static::LIMIT) {
+                    break;
+                }
             }
         } else {
-            // 新しく登録した参加記録と、最近の公演（30日以内）でセトリを足した・直したもの
+            // 登録した新しい順（通知が LIMIT 件そろったら止める）
             $attendances = $user->attendances()
-                ->where(fn ($q) => $q->where('created_at', '>=', $since)
-                    ->orWhere(fn ($q2) => $q2->where('updated_at', '>=', $since)->where('attended_date', '>=', now()->subDays(static::LIVE_DAYS)->toDateString())))
                 ->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist', 'slSetlist', 'externalUser'])
-                ->orderByDesc('attended_date')->get();
+                ->orderByDesc('created_at')->orderByDesc('id')->get();
             foreach ($attendances as $attendance) {
                 if (!$attendance->is_planned) {
                     $rows[] = $unread(static::liveRowForAttendance($attendance));
+                    if (static::liveNoticeCount($rows) >= static::LIMIT) {
+                        break;
+                    }
                 }
             }
         }
@@ -301,12 +300,16 @@ class MyPageNotices
             'artist' => $tour?->artist?->name, 'title' => $tour?->title, 'time' => static::noticeTime($attendance)];
     }
 
-    // ライブのお知らせの日時（一覧を新しい順に並べるのに使う）：登録した日時。期間より前に登録して最近セトリを直したものは、直した日時
+    // ライブの行から出る通知の数（First Listens・Welcome Back・Complete はそれぞれ1件）
+    private static function liveNoticeCount(array $rows): int
+    {
+        return array_sum(array_map(fn ($row) => (int) (bool) $row['first'] + (int) !empty($row['welcome']) + (int) (bool) $row['completes'], $rows));
+    }
+
+    // ライブのお知らせの日時（一覧を新しい順に並べるのに使う）：登録した日時
     private static function noticeTime($model): ?\Illuminate\Support\Carbon
     {
-        $since = now()->subDays(static::LIVE_DAYS);
-
-        return $model->created_at && $model->created_at->gte($since) ? $model->created_at : ($model->updated_at ?? $model->created_at);
+        return $model->created_at;
     }
 
     // Welcome Back のお知らせに出す、あいた年数（この年数以上振りに聴いた曲だけ）
