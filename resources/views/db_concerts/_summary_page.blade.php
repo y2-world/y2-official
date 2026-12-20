@@ -202,7 +202,8 @@
                                 .summary-row-tabs { display: none; }
                                 @media (max-width: 767px) {
                                     /* 形・色は Setlists の段のタブ（.setlist-row-tab-btn）と同じ */
-                                    .summary-row-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+                                    /* 上下の間隔も Setlists の段のタブと同じ所に来るようにする（Summary は中身の上の余白が違うので、その分を差し引く） */
+                                    .summary-row-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: -6px 0 -4px; }
                                     .summary-row-tab { padding: 5px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 500; font-family: inherit; cursor: pointer; border: 1px solid #c3cbf3; background: white; color: #667eea; }
                                     .summary-row-tab.is-active { border-color: #667eea; background: #eef0fd; }
                                     /* 1段ずつ見せる。段の見出しの高さは段ごと（ほかの段に合わせない） */
