@@ -2,7 +2,33 @@
             <div class="row justify-content-center">
                 <div class="{{ $colClass }} setlist">
                     @if ($setlistSummaries->count())
-                        <div class="setlist-row" style="justify-content: safe center;">
+                        @php
+                            // スマホは段（row）ごとのタブにして、1段ずつ見せる。タブの名前・形は Setlists の段のタブと同じ
+                            // （段のタイトル。無ければ段のパターンの公演日の最初と最後「9.26 - 10.26」、それも無ければ Row N）
+                            $summaryRowTabs = $summaryRows->count() > 1
+                                ? $summaryRows->keys()->mapWithKeys(function ($rowNum) use ($summaryRowTitles, $tourSetlists) {
+                                    $titles = collect($summaryRowTitles[$rowNum] ?? [])->filter();
+                                    if ($titles->count()) return [$rowNum => $titles->implode(' / ')];
+                                    $dates = $tourSetlists->filter(fn ($m) => ($m->row ?? 1) == $rowNum)
+                                        ->flatMap(fn ($p) => (array) ($p->schedule_dates ?? []))
+                                        ->map(fn ($key) => substr((string) $key, 0, 10))
+                                        ->filter(fn ($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d))
+                                        ->sort()->values();
+                                    if ($dates->isEmpty()) return [$rowNum => 'Row ' . $rowNum];
+                                    $first = \Illuminate\Support\Carbon::parse($dates->first())->format('n.j');
+                                    $last = \Illuminate\Support\Carbon::parse($dates->last())->format('n.j');
+                                    return [$rowNum => $first === $last ? $first : $first . ' - ' . $last];
+                                })
+                                : collect();
+                        @endphp
+                        @if ($summaryRowTabs->isNotEmpty())
+                            <div class="summary-row-tabs" role="tablist">
+                                @foreach ($summaryRowTabs as $rowNum => $label)
+                                    <button type="button" class="summary-row-tab{{ $loop->first ? ' is-active' : '' }}" data-summary-row-tab="{{ $rowNum }}">{{ $label }}</button>
+                                @endforeach
+                            </div>
+                        @endif
+                        <div class="setlist-row{{ $summaryRowTabs->isNotEmpty() ? ' setlist-summary-tabbed' : '' }}" style="justify-content: safe center;">
                             @foreach ($summaryRows as $rowNum => $summary)
                                 @php
                                     // rowが変わったら（=横並びの別グループに移ったら）曲番を1から
@@ -12,7 +38,7 @@
                                     // Row1「ドーム公演」からの続き番号になってしまっていた）。
                                     $summaryNumber = 0;
                                 @endphp
-                                <div class="live-column-wrap setlist-summary-wrap" style="max-width: min(450px, 80vw);">
+                                <div class="live-column-wrap setlist-summary-wrap{{ $summaryRowTabs->keys()->first() == $rowNum ? ' is-active' : '' }}" data-summary-row-panel="{{ $rowNum }}" style="max-width: min(450px, 80vw);">
                                     @php
                                         $rowTitleList = $summaryRowTitles[$rowNum] ?? collect();
                                     @endphp
@@ -171,6 +197,31 @@
                                 </div>
                             @endforeach
                         </div>
+                        @if ($summaryRowTabs->isNotEmpty())
+                            <style>
+                                .summary-row-tabs { display: none; }
+                                @media (max-width: 767px) {
+                                    /* 形・色は Setlists の段のタブ（.setlist-row-tab-btn）と同じ */
+                                    .summary-row-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+                                    .summary-row-tab { padding: 5px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 500; font-family: inherit; cursor: pointer; border: 1px solid #c3cbf3; background: white; color: #667eea; }
+                                    .summary-row-tab.is-active { border-color: #667eea; background: #eef0fd; }
+                                    /* 1段ずつ見せる。段の見出しの高さは段ごと（ほかの段に合わせない） */
+                                    .setlist-summary-tabbed { justify-content: center !important; }
+                                    .setlist-summary-tabbed .setlist-summary-wrap:not(.is-active) { display: none; }
+                                    .setlist-summary-tabbed .setlist-subtitle-area { height: auto !important; }
+                                }
+                            </style>
+                            <script>
+                            document.addEventListener('click', function (e) {
+                                var btn = e.target.closest('[data-summary-row-tab]');
+                                if (!btn) return;
+                                var key = btn.getAttribute('data-summary-row-tab');
+                                var box = btn.closest('.setlist');
+                                box.querySelectorAll('[data-summary-row-tab]').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+                                box.querySelectorAll('[data-summary-row-panel]').forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-summary-row-panel') === key); });
+                            });
+                            </script>
+                        @endif
                     @else
                         <p>このライブにはSummaryがありません。</p>
                     @endif
