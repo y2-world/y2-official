@@ -859,7 +859,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (rowChanged || groupChanged) {
                 currentGroupTitle = groupTitle;
 
-                var label = groupTitle ? groupTitle : (hasMultipleRows ? 'Row ' + rowNum : '');
+                // グループ名が無い段は、段のタブと同じ名前（タブが無ければ Row N）
+                var rowTabBtn = document.querySelector('.setlist-row-tab-btn[data-setlist-row-tab="' + rowNum + '"]');
+                var label = groupTitle ? groupTitle : (hasMultipleRows ? (rowTabBtn ? rowTabBtn.textContent.trim() : 'Row ' + rowNum) : '');
 
                 if (label) {
                     var rowOptgroup = document.createElement('optgroup');
