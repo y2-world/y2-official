@@ -23,7 +23,9 @@
         $breadcrumbs ??= [
             ['label' => 'Database', 'url' => '/database'],
             ['label' => $artist->name, 'url' => route('database.artist', $artist->id)],
-            ['label' => 'Live', 'url' => route('database.live', $artist->id)],
+            // 絞り込んだ一覧から来たときは、その絞り込みの名前（Fes・Events など）と、絞り込んだ一覧へのリンク
+            ['label' => \App\Http\Controllers\DbConcertController::listLabel($fromListType = \App\Http\Controllers\DbConcertController::fromListType($from)),
+                'url' => route('database.live', $artist->id) . ($fromListType ? '?type=' . $fromListType : '')],
             ['label' => $tours->title],
         ];
         // 曲のリンク（Summary）。$songLinkResolver はセットリスト（_setlist_rows）の曲のリンク

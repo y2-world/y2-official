@@ -110,7 +110,9 @@ class UserConcertController extends Controller
             'breadcrumbs' => [
                 ['label' => 'My Page', 'url' => route('mypage.index')],
                 ['label' => $artist->name, 'url' => route('mypage.user_artists.show', $artist->id)],
-                ['label' => 'Live', 'url' => route('mypage.user_artists.live', $artist->id)],
+                // 絞り込んだ一覧から来たときは、その絞り込みの名前（Events など）と、絞り込んだ一覧へのリンク（公式と同じ）
+                ['label' => DbConcertController::listLabel($fromListType = DbConcertController::fromListType($from)),
+                    'url' => route('mypage.user_artists.live', array_filter([$artist->id, 'type' => $fromListType]))],
                 ['label' => $tours->title],
             ],
             'songLinkResolver' => fn ($song, $alternativeTitle = '') => $songUrl($song->id, $alternativeTitle),

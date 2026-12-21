@@ -26,6 +26,25 @@ class DbConcertController extends Controller
         };
     }
 
+    // 絞り込みの名前（一覧のプルダウンと同じ）。ライブのページのパンくずに使う。絞り込みなしは Live
+    public static function listLabel($type): string
+    {
+        return match ((string) $type) {
+            '6' => 'Tours',
+            '5' => '単発ライブ',
+            '2' => 'Events',
+            '7' => 'Fes',
+            '8' => 'Others',
+            default => 'Live',
+        };
+    }
+
+    // 一覧から来たとき（from=type-N）の絞り込みの type。それ以外は null
+    public static function fromListType($from): ?string
+    {
+        return preg_match('/^type-(\d+)$/', (string) $from, $m) && self::listTypes($m[1]) !== null ? $m[1] : null;
+    }
+
     // イベントのフェスのスイッチで絞る：?type=7（Fes）はオン、?type=8（Others）はオフ。ほかは絞らない（null）
     public static function listFes($type): ?bool
     {
