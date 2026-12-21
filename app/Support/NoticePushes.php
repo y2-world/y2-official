@@ -47,7 +47,10 @@ class NoticePushes
                 // ほかの人の投稿。同じ公演に参加した・参加予定の人には「同じ公演に参加しました」（「投稿しました」は送らない）
                 if ($created && $tour?->artist) {
                     $name = $attendance->externalUser?->name ?: 'ゲスト';
-                    $body = trim($tour->artist->name . ' ' . $tour->title);
+                    // ベルの一覧と同じく、ライブ名の下に日付・会場
+                    $date = $attendance->attended_date?->format('Y.m.d') ?? ($tour->date1 ? str_replace('-', '.', substr((string) $tour->date1, 0, 10)) : null);
+                    $place = implode(' ・ ', array_filter([$date, $attendance->venue ?: $tour->venue]));
+                    $body = trim($tour->artist->name . ' ' . $tour->title) . ($place !== '' ? "\n" . $place : '');
                     $url = route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'timeline']);
                     $sameShow = $attendance->sameShowOthers()->pluck('external_user_id')->all();
                     $others = PushSubscription::where('external_user_id', '!=', $attendance->external_user_id)
