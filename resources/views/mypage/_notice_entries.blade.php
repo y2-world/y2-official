@@ -34,12 +34,19 @@
                 @break
             @case('posts')
                 @foreach ($notice['posts'] as $post)
-                    @php $t = $post->attendedTour; @endphp
+                    @php
+                        $t = $post->attendedTour;
+                        $postDate = $post->attended_date?->format('Y.m.d') ?? ($t?->date1 ? str_replace('-', '.', substr((string) $t->date1, 0, 10)) : null);
+                        $postVenue = $post->venue ?: $t?->venue;
+                    @endphp
                     <div class="hub-notice-entry{{ \App\Support\MyPageNotices::isRead('post:' . $post->id) ? ' is-read' : '' }}" data-key="post:{{ $post->id }}">
                         <span class="hub-notice-icon is-post"><i class="fa-solid fa-pen"></i></span>
                         <a class="hub-notice-main" href="{{ route('mypage.attendances.show', ['attendance' => $post, 'from' => 'timeline']) }}">
                             <span class="hub-notice-msg"><b>{{ $post->externalUser?->name ?: 'ゲスト' }}</b>さんが{{ $post->notice_same_show ? '同じ公演に参加しました' : '投稿しました' }}</span>
                             <span class="hub-notice-sub">{{ $t?->artist?->name }} {{ $t?->title }}</span>
+                            @if ($postDate || $postVenue)
+                                <span class="hub-notice-sub">{{ implode(' ・ ', array_filter([$postDate, $postVenue])) }}</span>
+                            @endif
                             <span class="hub-notice-meta">{{ $post->created_at?->diffForHumans() }}</span>
                         </a>
                         <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>

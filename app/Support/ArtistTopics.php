@@ -160,8 +160,8 @@ class ArtistTopics
             }
             $last = $this->tourInfo(end($ids));
             $years = self::years($last['date'], $today);
-            // 最近演奏された曲（表示が 0.0年 になる）は入れない
-            if ($years < 0.05) {
+            // 1年以上演奏されていない曲だけ出す
+            if ($years < 1) {
                 continue;
             }
             $rows[] = ['song_id' => $songId, 'title' => $this->songs[$songId], 'tours' => $series, 'last' => $last, 'years' => $years];
@@ -670,8 +670,8 @@ class ArtistTopics
                 }
                 $prevTour = $this->tours[$prev];
                 $years = self::years(substr($prevTour->date2 ?? $prevTour->date1, 0, 10), $show['date']);
-                // 1年未満でも、前の演奏から間が空いていれば出す（空いた年数の長い順に上位だけ出すので、長いものが先に並ぶ）
-                if ($years > 0 && (!isset($rows[$songId]) || $years > $rows[$songId]['years'])) {
+                // 1年以上空いたものだけ出す（Welcome Back などと同じ）
+                if ($years >= 1 && (!isset($rows[$songId]) || $years > $rows[$songId]['years'])) {
                     $rows[$songId] = ['song_id' => $songId] + $this->heardTitle($show, $songId) + ['years' => $years, 'date' => $show['date'], 'show' => $show['title'] ?? '', 'show_url' => $show['url'] ?? null, 'previous' => $this->tourInfo($prev)];
                 }
             }
@@ -726,8 +726,8 @@ class ArtistTopics
         $rows = [];
         foreach ($last as $songId => $show) {
             $years = self::years($show['date'], $today);
-            // 最近聴いた曲（表示が 0.0年 になる）は入れない
-            if ($years < 0.05) {
+            // 1年以上聴いていない曲だけ出す
+            if ($years < 1) {
                 continue;
             }
             $rows[] = ['song_id' => $songId] + $show['song'] + ['last' => $show, 'years' => $years];
