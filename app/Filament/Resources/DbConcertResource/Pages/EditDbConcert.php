@@ -128,6 +128,15 @@ class EditDbConcert extends EditRecord
                         ->searchable()
                         ->native(false)
                         ->live()
+                        // 消した会場のまとまりは、残った会場が1つならその会場に、2つ以上なら空に（選び直す）
+                        ->afterStateUpdated(function ($state) {
+                            $venues = array_values(array_filter((array) $state));
+                            foreach ($this->fesLineup as $i => $group) {
+                                if (filled($group['venue']) && !in_array($group['venue'], $venues, true)) {
+                                    $this->fesLineup[$i]['venue'] = count($venues) === 1 ? $venues[0] : '';
+                                }
+                            }
+                        })
                         ->options(fn (Forms\Get $get) => collect((array) $get('fes_venues'))
                             ->merge(\App\Models\SlSetlist::query()->whereNotNull('venue')->where('venue', '!=', '')->distinct()->pluck('venue'))
                             ->merge(AdminData::query('concert')->whereNotNull('venue')->where('venue', '!=', '')->distinct()->pluck('venue'))
@@ -148,6 +157,12 @@ class EditDbConcert extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        // 会場を消して空になったまとまりがあれば、選び直すまで保存しない
+        if ($this->isFesMode() && array_filter((array) ($data['fes_venues'] ?? [])) !== []
+            && collect($this->fesLineup)->contains(fn ($group) => blank($group['venue']))) {
+            Notification::make()->title('会場が空の日があります')->danger()->send();
+            $this->halt();
+        }
         unset($data['fes_venues'], $data['date1'], $data['date2']);
 
         return $data;
