@@ -11,12 +11,17 @@
         <div wire:key="fes-day-{{ $dayIndex }}-{{ $day['date'] }}">
             <div class="mb-2 flex flex-wrap items-center gap-3">
                 <span class="text-base font-semibold">{{ \Carbon\Carbon::parse($day['date'])->format('Y.m.d') }}</span>
-                <select wire:model="fesLineup.{{ $dayIndex }}.venue" class="rounded-lg border-gray-300 text-sm dark:border-white/10 dark:bg-white/5">
-                    <option value=""></option>
-                    @foreach ($options as $venue)
-                        <option value="{{ $venue }}">{{ $venue }}</option>
-                    @endforeach
-                </select>
+                {{-- 会場が1つしか登録されていなくて、その日もその会場なら、選ばせずに文字だけ。違う書き方なら揃えられるように選ぶ欄 --}}
+                @if (count($fesVenues) <= 1 && $options->count() <= 1)
+                    <span class="text-sm text-gray-600 dark:text-gray-300">{{ $day['venue'] }}</span>
+                @else
+                    <select wire:model="fesLineup.{{ $dayIndex }}.venue" class="rounded-lg border-gray-300 text-sm dark:border-white/10 dark:bg-white/5">
+                        <option value=""></option>
+                        @foreach ($options as $venue)
+                            <option value="{{ $venue }}">{{ $venue }}</option>
+                        @endforeach
+                    </select>
+                @endif
                 <x-filament::button tag="a" size="sm" color="gray" icon="heroicon-o-plus" class="ms-auto"
                     :href="\App\Filament\Resources\DbConcertResource::getUrl('create', ['fes_from' => $livewire->record->getKey(), 'date' => $day['date'], 'venue' => $day['venue'], 'continue_to_setlist' => 1])">
                     出演者を追加
