@@ -33,8 +33,8 @@
                             <x-filament::badge color="danger">セトリなし</x-filament::badge>
                         @endunless
                         <span class="ms-auto flex gap-3 text-sm">
-                            {{-- その日のパターンの編集 --}}
-                            <x-filament::link :href="$row['setlistUrl']" icon="heroicon-o-pencil-square">編集</x-filament::link>
+                            {{-- そのライブのライブ情報（1組分の編集画面） --}}
+                            <x-filament::link :href="$row['editUrl']" icon="heroicon-o-pencil-square">編集</x-filament::link>
                         </span>
                     </li>
                 @endforeach

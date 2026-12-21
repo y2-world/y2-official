@@ -56,10 +56,15 @@ class EditDbConcert extends EditRecord
     // 出演者の「ライブ情報を編集」から開いたとき（?single=1）は、1組分の元の編集画面
     public bool $singleMode = false;
 
-    // 公式のイベントでフェスのチェックがあるライブは、イベント全体（基本情報）と出演者を編集する画面にする
+    private ?bool $fesModeCache = null;
+
+    // 公式のイベントでフェスのチェックがあり、同じイベントに2組以上出ているライブは、イベント全体（基本情報）と出演者を編集する画面にする。
+    // 1組だけのときは元の編集画面
     public function isFesMode(): bool
     {
-        return !$this->singleMode && !AdminData::isMember() && $this->record instanceof DbConcert && (int) $this->record->type === 2 && $this->record->fes;
+        return $this->fesModeCache ??= !$this->singleMode && !AdminData::isMember() && $this->record instanceof DbConcert
+            && (int) $this->record->type === 2 && $this->record->fes
+            && FesLineup::members($this->record)->count() >= 2;
     }
 
     private function fesLoaded(): array

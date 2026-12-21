@@ -56,14 +56,15 @@ class ManageTourSetlists extends ListRecords
                 ->label('ツアー・ライブ情報を編集')
                 ->icon('heroicon-o-pencil-square')
                 ->url(DbConcertResource::getUrl('edit', ['record' => $this->tourId])),
-            // イベントを管理：イベント全体と出演者はライブの編集画面で（公式のフェスのライブだけ）
+            // イベントを管理：イベント全体と出演者はライブの編集画面で（公式のフェスのライブで、2組以上出ているときだけ）
             Actions\Action::make('fesLineupOrder')
                 ->label('イベントを管理')
                 ->icon('heroicon-o-cog-6-tooth')
                 ->visible(function () {
                     $tour = AdminData::query('concert')->find($this->tourId);
 
-                    return !AdminData::isMember() && $tour instanceof \App\Models\DbConcert && (int) $tour->type === 2 && $tour->fes;
+                    return !AdminData::isMember() && $tour instanceof \App\Models\DbConcert && (int) $tour->type === 2 && $tour->fes
+                        && \App\Support\FesLineup::members($tour)->count() >= 2;
                 })
                 ->url(fn () => DbConcertResource::getUrl('edit', ['record' => $this->tourId])),
             // 公開側のライブのページ（マイページの人はマイページのライブのページ）
