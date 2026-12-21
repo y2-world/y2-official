@@ -24,7 +24,8 @@
             </div>
             <ul x-sortable x-on:end.stop="$wire.reorderFesDay({{ $dayIndex }}, $event.target.sortable.toArray())" class="space-y-2">
                 @foreach ($day['concerts'] as $row)
-                    <li x-sortable-item="{{ $row['id'] }}" wire:key="fes-row-{{ $day['date'] }}-{{ $row['id'] }}"
+                    {{-- 行はアーティストか、タブのパターン（絢香×コブクロ など）。どちらも1行ずつドラッグで出演順を並べる --}}
+                    <li x-sortable-item="{{ $row['key'] }}" wire:key="fes-row-{{ $day['date'] }}-{{ $row['key'] }}"
                         class="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white px-4 py-2 dark:border-white/10 dark:bg-white/5">
                         <span x-sortable-handle class="cursor-move"><x-filament::icon icon="heroicon-m-bars-2" class="h-5 w-5 text-gray-400" /></span>
                         <span class="font-medium">{{ $row['name'] }}</span>
@@ -32,8 +33,8 @@
                             <x-filament::badge color="danger">セトリなし</x-filament::badge>
                         @endunless
                         <span class="ms-auto flex gap-3 text-sm">
-                            <x-filament::link :href="$row['editUrl']" icon="heroicon-o-pencil-square">ライブ情報を編集</x-filament::link>
-                            <x-filament::link :href="$row['setlistUrl']" icon="heroicon-o-queue-list">セットリストを管理</x-filament::link>
+                            {{-- その日のパターンの編集 --}}
+                            <x-filament::link :href="$row['setlistUrl']" icon="heroicon-o-pencil-square">編集</x-filament::link>
                         </span>
                     </li>
                 @endforeach

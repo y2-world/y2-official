@@ -73,6 +73,8 @@ Route::prefix('database')->group(function () {
     Route::get('singles/{id}', [DbSingleController::class, 'show'])->name('singles.show');
     Route::get('albums/{id}', [DbAlbumController::class, 'show'])->name('albums.show');
     Route::get('live/{id}', [DbConcertController::class, 'show'])->name('live.show');
+    // イベント全体のページ（出演者を日付・会場ごとに）
+    Route::get('events/{id}', [DbConcertController::class, 'event'])->name('database.event');
 
     // 旧URL → Mr.Children のアーティストIDへリダイレクト（後方互換）
     Route::get('songs', function () {

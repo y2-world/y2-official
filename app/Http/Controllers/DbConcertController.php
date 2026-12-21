@@ -143,6 +143,32 @@ class DbConcertController extends Controller
         });
     }
 
+    // イベント全体のページ：同じ名前のイベントのライブ（アーティストごと）を、日付・会場ごとに出演順で並べる。出演者からそのアーティストのライブへ
+    public function event($id)
+    {
+        $concert = DbConcert::with('artist')->findOrFail($id);
+        abort_unless((int) $concert->type === 2, 404);
+        $groups = \App\Support\FesLineup::groups($concert);
+        $dates = collect($groups)->pluck('date');
+        // 行（アーティストか、タブのパターン）ごとのセトリ（アコーディオンで出す）。どのパターンを出すかは FesLineup::groups の patternIds
+        $patterns = DbSetlist::whereIn('id', collect($groups)->flatMap(fn ($group) => collect($group['concerts'])->flatMap(fn ($row) => $row['patternIds'])))
+            ->orderBy('row')->orderBy('order_no')->get()->keyBy('id');
+        $setlistsFor = fn (array $row) => collect($row['patternIds'])->map(fn ($id) => $patterns->get($id))->filter()
+            ->filter(fn ($model) => !empty($model->setlist) || !empty($model->encore))->values();
+        // 会場が1つだけなら、会場はタイトルの下（ライブのページと同じ）。2つ以上なら日付のあとに
+        $venues = collect($groups)->pluck('venue')->filter()->unique()->values();
+
+        return view('db_concerts.event', [
+            'concert' => $concert,
+            'groups' => $groups,
+            'firstDate' => $dates->first(),
+            'lastDate' => $dates->last(),
+            'setlistsFor' => $setlistsFor,
+            'singleVenue' => $venues->count() === 1 ? $venues->first() : null,
+            'songs' => DbSong::orderBy('sort_order', 'asc')->get(),
+        ]);
+    }
+
     public function show(Request $request, $id)
     {
         $tours = DbConcert::findOrFail($id);

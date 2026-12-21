@@ -63,7 +63,7 @@ class FesLineup
         }
 
         // 出た日 → その日の出演順（「出演順を並べ替え」で入れたもの。入れていなければ後ろ）→ 登録順。何日か出た人は最初の日の出演順
-        return $rows->sortBy(fn ($row) => [$row['first'], $positions[$row['concert_id']][$row['first']] ?? PHP_INT_MAX, $row['artist_id']])
+        return $rows->sortBy(fn ($row) => [$row['first'], $positions['c' . $row['concert_id']][$row['first']] ?? PHP_INT_MAX, $row['artist_id']])
             ->map(fn ($row) => collect($row)->except('concert_id')->all())->values();
     }
 
@@ -91,27 +91,94 @@ class FesLineup
             ->unique('date')->sortBy('date')->values()]);
     }
 
-    // [ライブ id => [日付 => 出演順]]
+    // [出演順の行のキー => [日付 => 出演順]]。行のキーは、アーティスト（ライブ）なら「c ライブ id」、タブのパターンなら「s パターン id」
     public static function positions(string $key): array
     {
         $positions = [];
         foreach (DB::table('fes_lineup_orders')->where('fes_key', $key)->get() as $order) {
-            $positions[$order->db_concert_id][substr((string) $order->date, 0, 10)] = (int) $order->position;
+            $rowKey = $order->db_setlist_id ? 's' . $order->db_setlist_id : 'c' . $order->db_concert_id;
+            $positions[$rowKey][substr((string) $order->date, 0, 10)] = (int) $order->position;
         }
 
         return $positions;
     }
 
-    // その日の出演順を保存する（$concertIds：上から順）
-    public static function saveDay(DbConcert $concert, string $date, array $concertIds): void
+    // 日付・会場ごとのまとまり（[['date', 'venue', 'concerts' => [['key', 'id', 'setlistId', 'artist_id', 'name', 'venue', 'patternIds'], …]], …]）。
+    // 行はアーティスト（タブでないパターン。key は「c ライブ id」）と、タブのパターン（絢香×コブクロ など。key は「s パターン id」、setlistId あり）。
+    // パターンの公演日（schedule_dates）があれば、その日のパターンだけ。タブでないパターンが無ければ、タブがあってもアーティストの行は出さない（パターンが1つも無ければ出す）。
+    // 同じ日に別の会場でやるイベントがある（東京と大阪など）。会場の書き方が違えば別のまとまり。
+    // まとまりの中は出演順（saveDay で入れたもの）→ 登録順 → パターン番号の順。まとまりは日付 → その日の出演順で最初の行の順。イベントのページと、管理画面のイベントの編集で使う
+    public static function groups(DbConcert $concert): array
+    {
+        $members = static::members($concert)->keyBy('id');
+        $positions = static::positions(static::key($concert->title));
+        $artistNames = $members->map(fn ($other) => ArtistLink::normalize((string) $other->artist?->name))->all();
+        $patterns = DbSetlist::with('tabArtist')->whereIn('tour_id', $members->keys())->orderBy('row')->orderBy('order_no')->get()->groupBy('tour_id');
+
+        $days = [];
+        foreach ($members as $id => $member) {
+            // ライブのページのボタンと同じ名前（ゲスト出演はメインアーティストの名前。メインアーティストも並ぶときはゲストの名前）
+            $name = filled($member->guest_of) && in_array(ArtistLink::normalize((string) $member->guest_of), $artistNames, true)
+                ? (string) $member->artist?->name
+                : (string) $member->stageName();
+            foreach (collect($member->parseScheduleEntries())->filter(fn ($entry) => !empty($entry['date']))->groupBy(fn ($entry) => substr((string) $entry['date'], 0, 10)) as $date => $entries) {
+                $venue = (string) ($entries->first()['venue'] ?? '');
+                $split = DbSetlist::splitTabs(($patterns[$id] ?? collect())->filter(function ($model) use ($date) {
+                    $days = array_filter((array) ($model->schedule_dates ?? []));
+                    return $days === [] || collect($days)->contains(fn ($day) => str_starts_with((string) $day, $date));
+                })->values());
+                $base = ['id' => (int) $id, 'artist_id' => (int) $member->artist_id, 'venue' => $venue];
+                if ($split['main']->isNotEmpty() || $split['tabs']->isEmpty()) {
+                    $days[$date][] = $base + ['key' => 'c' . $id, 'setlistId' => null, 'name' => $name,
+                        'patternIds' => $split['main']->pluck('id')->map(fn ($v) => (int) $v)->all(), 'patternPosition' => $split['mainPosition'] ?? -1];
+                }
+                foreach ($split['tabs'] as $tab) {
+                    $setlistId = (int) $tab['setlists']->first()->id;
+                    $days[$date][] = $base + ['key' => 's' . $setlistId, 'setlistId' => $setlistId, 'name' => (string) $tab['name'],
+                        'patternIds' => [$setlistId], 'patternPosition' => $tab['position']];
+                }
+            }
+        }
+        ksort($days);
+
+        // 出演順が入っていないタブのパターンは、そのアーティストの行の位置に（その中はパターン番号の順）
+        $position = fn ($row, $date) => $positions[$row['key']][$date] ?? $positions['c' . $row['id']][$date] ?? PHP_INT_MAX;
+        $order = fn ($row, $date) => [$position($row, $date), $row['artist_id'], $row['patternPosition']];
+        $groups = [];
+        foreach ($days as $date => $rows) {
+            foreach (collect($rows)->groupBy('venue') as $venue => $venueRows) {
+                $groups[] = [
+                    'date' => $date,
+                    'venue' => (string) $venue,
+                    'concerts' => $venueRows->sortBy(fn ($row) => $order($row, $date))->map(fn ($row) => collect($row)->except('patternPosition')->all())->values()->all(),
+                ];
+            }
+        }
+        usort($groups, fn ($a, $b) => [$a['date'], $position($a['concerts'][0], $a['date']), $a['venue']]
+            <=> [$b['date'], $position($b['concerts'][0], $b['date']), $b['venue']]);
+
+        return $groups;
+    }
+
+    // その日の出演順を保存する（$rowKeys：上から順。「c ライブ id」か「s タブのパターン id」）
+    public static function saveDay(DbConcert $concert, string $date, array $rowKeys): void
     {
         $key = static::key($concert->title);
-        $allowed = static::members($concert)->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $concertIds = array_values(array_filter(array_map('intval', $concertIds), fn ($id) => in_array($id, $allowed, true)));
-        DB::transaction(function () use ($key, $date, $concertIds) {
+        $memberIds = static::members($concert)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $tabConcert = DbSetlist::whereIn('tour_id', $memberIds)->get()->filter(fn ($model) => $model->isTab())
+            ->mapWithKeys(fn ($model) => [(int) $model->id => (int) $model->tour_id]);
+        $rows = [];
+        foreach ($rowKeys as $rowKey) {
+            if (preg_match('/^c(\d+)$/', (string) $rowKey, $m) && in_array((int) $m[1], $memberIds, true)) {
+                $rows[] = ['db_concert_id' => (int) $m[1], 'db_setlist_id' => null];
+            } elseif (preg_match('/^s(\d+)$/', (string) $rowKey, $m) && $tabConcert->has((int) $m[1])) {
+                $rows[] = ['db_concert_id' => $tabConcert[(int) $m[1]], 'db_setlist_id' => (int) $m[1]];
+            }
+        }
+        DB::transaction(function () use ($key, $date, $rows) {
             DB::table('fes_lineup_orders')->where('fes_key', $key)->where('date', $date)->delete();
-            foreach ($concertIds as $index => $id) {
-                DB::table('fes_lineup_orders')->insert(['fes_key' => $key, 'date' => $date, 'db_concert_id' => $id, 'position' => $index + 1, 'created_at' => now(), 'updated_at' => now()]);
+            foreach ($rows as $index => $row) {
+                DB::table('fes_lineup_orders')->insert($row + ['fes_key' => $key, 'date' => $date, 'position' => $index + 1, 'created_at' => now(), 'updated_at' => now()]);
             }
         });
     }

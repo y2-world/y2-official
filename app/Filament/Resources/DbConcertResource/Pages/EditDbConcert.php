@@ -38,6 +38,17 @@ class EditDbConcert extends EditRecord
                     'tour_id' => $this->record->getKey(),
                     'return_to_tour' => 1,
                 ])),
+            // 公開側のページ：イベント全体の編集はイベントのページ、ほかはそのライブのページ（マイページの人はマイページのライブのページ）
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => match (true) {
+                    $this->isFesMode() => route('database.event', $this->record->getKey()),
+                    $this->record instanceof DbConcert => route('live.show', $this->record->getKey()),
+                    default => route('mypage.user_concerts.show', $this->record->getKey()),
+                })
+                ->openUrlInNewTab(),
             Actions\DeleteAction::make(),
         ];
     }
@@ -160,19 +171,19 @@ class EditDbConcert extends EditRecord
         }
     }
 
-    // 出演順：ドラッグを離したらその日の順をすぐ保存する（同じ日のほかの会場のまとまりも含めて、上から順に）
-    public function reorderFesDay(int $groupIndex, array $concertIds): void
+    // 出演順：ドラッグを離したらその日の順をすぐ保存する（同じ日のほかの会場のまとまりも含めて、上から順に）。行のキーは「c ライブ id」か「s タブのパターン id」
+    public function reorderFesDay(int $groupIndex, array $rowKeys): void
     {
         $group = $this->fesLineup[$groupIndex] ?? null;
         if (!$this->isFesMode() || !$group) {
             return;
         }
-        $rows = collect($group['concerts'])->keyBy('id');
-        $wanted = array_map('intval', $concertIds);
-        $this->fesLineup[$groupIndex]['concerts'] = collect($wanted)->map(fn ($id) => $rows->get($id))->filter()
-            ->merge($rows->reject(fn ($row, $id) => in_array((int) $id, $wanted, true)))
+        $rows = collect($group['concerts'])->keyBy('key');
+        $wanted = array_map('strval', $rowKeys);
+        $this->fesLineup[$groupIndex]['concerts'] = collect($wanted)->map(fn ($key) => $rows->get($key))->filter()
+            ->merge($rows->reject(fn ($row, $key) => in_array((string) $key, $wanted, true)))
             ->values()->all();
-        $dayOrder = collect($this->fesLineup)->where('date', $group['date'])->flatMap(fn ($g) => array_column($g['concerts'], 'id'))->unique()->values()->all();
+        $dayOrder = collect($this->fesLineup)->where('date', $group['date'])->flatMap(fn ($g) => array_column($g['concerts'], 'key'))->unique()->values()->all();
         FesLineup::saveDay($this->record, $group['date'], $dayOrder);
         Notification::make()->title('出演順を保存しました')->success()->send();
     }

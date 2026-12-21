@@ -32,6 +32,21 @@ class EditDbSetlist extends EditRecord
                 ->label('セットリストを管理')
                 ->icon('heroicon-o-queue-list')
                 ->url(fn () => DbSetlistResource::getUrl('manage-tour', ['tourId' => $this->record->tour_id])),
+            // 公開側のライブのページのこのパターン（タブのパターンはそのタブ）。マイページの人はマイページのライブのページ
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(function () {
+                    $query = $this->record->isTab()
+                        ? ['part' => 'part' . strtr((string) $this->record->id, '0123456789', 'abcdefghij')]
+                        : ['view' => 'standard', 'pattern' => 'setlist-pattern-' . $this->record->id];
+
+                    return $this->record instanceof \App\Models\DbSetlist
+                        ? route('live.show', ['id' => $this->record->tour_id] + $query)
+                        : route('mypage.user_concerts.show', ['id' => $this->record->user_concert_id] + $query);
+                })
+                ->openUrlInNewTab(),
             Actions\DeleteAction::make(),
         ];
     }

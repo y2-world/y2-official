@@ -11,55 +11,32 @@ use Illuminate\Support\Facades\DB;
 // 出演者のライブは FesLineup::members（ライブのページのボタンに並ぶライブ。アーティストごとに1つ）
 class FesEditor
 {
-    // 画面に出す形：['venues' => [会場, …], 'days' => [['date', 'venue', 'concerts' => [['id', 'name', 'venue', 'hasSetlist', 'editUrl', 'setlistUrl'], …]], …]]（days は日付・会場ごとのまとまり）
+    // 画面に出す形：['venues' => [会場, …], 'days' => [['date', 'venue', 'concerts' => [FesLineup::groups の行 + 'hasSetlist', 'editUrl', 'setlistUrl'], …]], …]（days は日付・会場ごとのまとまり）
     // 日ごとの並びは出演順（FesLineup::saveDay で入れたもの）→ 登録順
     public static function load(DbConcert $concert): array
     {
-        $members = FesLineup::members($concert)->keyBy('id');
-        $positions = FesLineup::positions(FesLineup::key($concert->title));
-        $withSongs = DbSetlist::whereIn('tour_id', $members->keys())->get(['tour_id', 'setlist', 'encore'])
+        $groups = FesLineup::groups($concert);
+        $patternIds = collect($groups)->flatMap(fn ($group) => collect($group['concerts'])->flatMap(fn ($row) => $row['patternIds']))->unique()->values();
+        $withSongs = DbSetlist::whereIn('id', $patternIds)->get(['id', 'setlist', 'encore'])
             ->filter(fn ($model) => !empty($model->setlist) || !empty($model->encore))
-            ->pluck('tour_id')->map(fn ($id) => (int) $id)->unique()->all();
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
 
-        $days = [];
-        $venues = [];
-        foreach ($members as $id => $member) {
-            foreach (collect($member->parseScheduleEntries())->filter(fn ($entry) => !empty($entry['date']))->groupBy(fn ($entry) => substr((string) $entry['date'], 0, 10)) as $date => $entries) {
-                $venue = (string) ($entries->first()['venue'] ?? '');
-                $days[$date][] = [
-                    'id' => (int) $id,
-                    'name' => (string) $member->artist?->name,
-                    'venue' => $venue,
-                    'hasSetlist' => in_array((int) $id, $withSongs, true),
-                    // 出演者ごとのライブ情報（アーティスト・ゲスト出演・テキストなど）は、1組分の元の編集画面で
-                    'editUrl' => \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $id, 'single' => 1]),
-                    'setlistUrl' => \App\Filament\Resources\DbSetlistResource::getUrl('manage-tour', ['tourId' => $id]),
-                ];
-                if ($venue !== '') {
-                    $venues[$venue] = true;
-                }
-            }
-        }
-        ksort($days);
+        return [
+            'venues' => collect($groups)->pluck('venue')->filter()->unique()->values()->all(),
+            'days' => collect($groups)->map(function ($group) use ($withSongs) {
+                $group['concerts'] = array_map(fn ($row) => $row + [
+                    'hasSetlist' => array_intersect($row['patternIds'], $withSongs) !== [],
+                    // アーティストの行：ライブ情報（アーティスト・ゲスト出演・テキストなど）は1組分の元の編集画面
+                    'editUrl' => $row['setlistId'] ? null : \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $row['id'], 'single' => 1]),
+                    // その日のパターンの編集（行は1日ごとなので、パターンの一覧ではなくその日のパターン）。パターンが無ければ追加の画面
+                    'setlistUrl' => ($row['setlistId'] ?? $row['patternIds'][0] ?? null)
+                        ? \App\Filament\Resources\DbSetlistResource::getUrl('edit', ['record' => $row['setlistId'] ?? $row['patternIds'][0]])
+                        : \App\Filament\Resources\DbSetlistResource::getUrl('create', ['tour_id' => $row['id'], 'return_to_tour' => 1]),
+                ], $group['concerts']);
 
-        // 日付・会場ごとのまとまり（同じ日に別の会場でやるイベントがある。東京と大阪など）。会場の書き方が違えば別のまとまりになる
-        $groups = [];
-        foreach ($days as $date => $rows) {
-            foreach (collect($rows)->groupBy('venue') as $venue => $venueRows) {
-                $groups[] = [
-                    'date' => $date,
-                    'venue' => (string) $venue,
-                    'concerts' => $venueRows
-                        ->sortBy(fn ($row) => [$positions[$row['id']][$date] ?? PHP_INT_MAX, (int) $members[$row['id']]->artist_id])
-                        ->values()->all(),
-                ];
-            }
-        }
-        // 日付 → その日の出演順で最初の出演者の順
-        usort($groups, fn ($a, $b) => [$a['date'], $positions[$a['concerts'][0]['id']][$a['date']] ?? PHP_INT_MAX, $a['venue']]
-            <=> [$b['date'], $positions[$b['concerts'][0]['id']][$b['date']] ?? PHP_INT_MAX, $b['venue']]);
-
-        return ['venues' => array_keys($venues), 'days' => $groups];
+                return $group;
+            })->all(),
+        ];
     }
 
     // 保存：タイトル・タイプ・フェスを全員に、出演者ごとの出た日と会場から日付・会場・スケジュールを作って書き込む（変わったライブだけ）。
@@ -74,7 +51,9 @@ class FesEditor
         foreach ($days as $day) {
             foreach ($day['concerts'] ?? [] as $row) {
                 $id = (int) ($row['id'] ?? 0);
-                if ($members->has($id) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($day['date'] ?? ''))) {
+                // タブのパターンの行もそのライブの出た日。同じ日にアーティストの行があれば、その会場
+                if ($members->has($id) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($day['date'] ?? ''))
+                    && (empty($row['setlistId']) || !isset($appearances[$id][$day['date']]))) {
                     $appearances[$id][$day['date']] = trim((string) ($day['venue'] ?? ''));
                 }
             }

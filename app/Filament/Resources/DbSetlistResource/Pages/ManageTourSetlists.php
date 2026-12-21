@@ -66,6 +66,15 @@ class ManageTourSetlists extends ListRecords
                     return !AdminData::isMember() && $tour instanceof \App\Models\DbConcert && (int) $tour->type === 2 && $tour->fes;
                 })
                 ->url(fn () => DbConcertResource::getUrl('edit', ['record' => $this->tourId])),
+            // 公開側のライブのページ（マイページの人はマイページのライブのページ）
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => AdminData::isMember()
+                    ? route('mypage.user_concerts.show', $this->tourId)
+                    : route('live.show', $this->tourId))
+                ->openUrlInNewTab(),
             Actions\Action::make('createSetlist')
                 ->label('セットリストを追加')
                 ->icon('heroicon-o-plus')
