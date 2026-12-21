@@ -32,10 +32,15 @@
     <div class="container database-content">
         <div class="row justify-content-center">
             <div class="col-lg-8">
+                {{-- 日付が1つなら見出しに日付を出さない（会場も1つなら見出しなし。会場が分かれていれば会場だけ） --}}
+                @php $singleDate = collect($groups)->pluck('date')->unique()->count() === 1; @endphp
                 @foreach ($groups as $group)
+                    @php $heading = implode('　', array_filter([$singleDate ? null : date('Y.m.d', strtotime($group['date'])), $singleVenue ? null : $group['venue']], 'filled')); @endphp
+                    @if ($heading !== '')
                     <h4 class="setlist-pick-group-title" style="text-align: center; font-size: 1rem; margin: {{ $loop->first ? '0 0 10px' : '24px 0 10px' }};">
-                        {{ date('Y.m.d', strtotime($group['date'])) }}@if (!$singleVenue && filled($group['venue']))　{{ $group['venue'] }}@endif
+                        {{ $heading }}
                     </h4>
+                    @endif
                     @foreach ($group['concerts'] as $row)
                         @php
                             // 行はアーティストか、タブのパターン（絢香×コブクロ など。押すとライブのページのそのタブ）
