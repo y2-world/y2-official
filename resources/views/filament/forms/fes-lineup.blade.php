@@ -38,8 +38,9 @@
                             <x-filament::badge color="danger">セトリなし</x-filament::badge>
                         @endunless
                         <span class="ms-auto flex gap-3 text-sm">
-                            {{-- そのライブのライブ情報（1組分の編集画面） --}}
-                            <x-filament::link :href="$row['editUrl']" icon="heroicon-o-pencil-square">編集</x-filament::link>
+                            {{-- そのライブのライブ情報（1組分の編集画面）と、その日のセットリスト（無ければ追加） --}}
+                            <x-filament::link :href="$row['editUrl']" icon="heroicon-o-pencil-square">ライブ情報を編集</x-filament::link>
+                            <x-filament::link :href="$row['setlistUrl']" icon="heroicon-o-queue-list">セットリストを編集</x-filament::link>
                         </span>
                     </li>
                 @endforeach
