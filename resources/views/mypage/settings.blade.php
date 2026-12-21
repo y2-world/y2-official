@@ -86,7 +86,8 @@
                 </div>
                 <div class="settings-push-note" id="settingsPushNote" hidden></div>
 
-                <form method="POST" action="{{ route('mypage.settings.notifications') }}">
+                {{-- 「このブラウザで受け取る」がオフの間は、種類ごとのスイッチを薄くして押せないようにする（保存されている設定は変えない） --}}
+                <form method="POST" action="{{ route('mypage.settings.notifications') }}" id="settingsPushTypes" class="is-off">
                     @csrf
                     @method('PUT')
                     <div class="settings-types">
@@ -97,7 +98,7 @@
                             </label>
                         @endforeach
                     </div>
-                    <button type="submit" class="settings-submit">保存</button>
+                    <button type="submit" class="settings-submit" disabled>保存</button>
                 </form>
             </section>
             @endif
@@ -191,6 +192,10 @@
         .settings-push-label { font-size: 0.95rem; color: #333; }
         .settings-push-note { font-size: 0.75rem; color: #999; margin: -2px 0 10px; }
         .settings-types { margin-bottom: 16px; }
+        #settingsPushTypes.is-off .settings-types, #settingsPushTypes.is-off .settings-submit { opacity: 0.4; pointer-events: none; }
+        /* オフの間は、保存されている設定に関係なくスイッチもオフの見た目にする */
+        #settingsPushTypes.is-off .settings-switch-input:checked { background: #dcdfee; }
+        #settingsPushTypes.is-off .settings-switch-input:checked::after { transform: none; }
         .settings-type { padding: 10px 0; margin: 0; font-size: 0.9rem; color: #444; cursor: pointer; }
         .settings-type + .settings-type { border-top: 1px solid #f3f4fb; }
         .settings-switch, .settings-switch-input { flex: none; position: relative; width: 46px; height: 28px; border-radius: 999px; border: none; background: #dcdfee; transition: background 0.2s ease; cursor: pointer; padding: 0; margin: 0; }
@@ -211,6 +216,7 @@
         var button = document.getElementById('settingsPush');
         if (!button) return;
         var note = document.getElementById('settingsPushNote');
+        var types = document.getElementById('settingsPushTypes');
         var publicKey = @json(config('services.webpush.public_key'));
         var token = document.querySelector('meta[name="csrf-token"]').content;
         var isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -233,6 +239,8 @@
         function show(on) {
             button.setAttribute('aria-checked', on ? 'true' : 'false');
             button.disabled = false;
+            types.classList.toggle('is-off', !on);
+            types.querySelector('.settings-submit').disabled = !on;
         }
         navigator.serviceWorker.register('/sw.js').then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
             reg.pushManager.getSubscription().then(function (sub) { show(!!sub && Notification.permission === 'granted'); });
