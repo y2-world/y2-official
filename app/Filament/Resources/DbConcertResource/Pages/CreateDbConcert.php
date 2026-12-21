@@ -17,6 +17,20 @@ class CreateDbConcert extends CreateRecord
         $this->continueToSetlist = request()->boolean('continue_to_setlist');
 
         parent::mount();
+
+        // イベントの編集画面の「この日に出演者を追加」：フェス名・イベント・フェス・その日・会場を入れておく（アーティストは選ぶ）
+        $fes = request()->filled('fes_from') && !\App\Support\AdminData::isMember()
+            ? \App\Models\DbConcert::find(request()->integer('fes_from'))
+            : null;
+        if ($fes) {
+            $this->form->fill([
+                'title' => $fes->title,
+                'type' => '2',
+                'fes' => (bool) $fes->fes,
+                'date1' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) request()->query('date')) ? request()->query('date') : null,
+                'venue' => (string) request()->query('venue') ?: null,
+            ]);
+        }
     }
 
     // マイページの人が作るツアーは、その人のもの

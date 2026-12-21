@@ -68,7 +68,7 @@ class FesLineup
     }
 
     // 同じフェスのライブ（アーティストごとに1つ）
-    private static function members(DbConcert $concert): Collection
+    public static function members(DbConcert $concert): Collection
     {
         $key = static::key($concert->title);
 
@@ -92,7 +92,7 @@ class FesLineup
     }
 
     // [ライブ id => [日付 => 出演順]]
-    private static function positions(string $key): array
+    public static function positions(string $key): array
     {
         $positions = [];
         foreach (DB::table('fes_lineup_orders')->where('fes_key', $key)->get() as $order) {
@@ -100,29 +100,6 @@ class FesLineup
         }
 
         return $positions;
-    }
-
-    // 「出演順を並べ替え」の画面：日ごとの出演者（[['date', 'concerts' => [['id', 'name'], …]], …]。いまの出演順の順）
-    public static function days(DbConcert $concert): array
-    {
-        $concerts = static::members($concert)->keyBy('id');
-        $entries = static::entries($concerts);
-        $positions = static::positions(static::key($concert->title));
-        $days = [];
-        foreach ($entries as $concertId => $list) {
-            foreach ($list as $entry) {
-                $days[$entry['date']][] = $concertId;
-            }
-        }
-        ksort($days);
-
-        return collect($days)->map(fn ($ids, $date) => [
-            'date' => $date,
-            'concerts' => collect($ids)
-                ->sortBy(fn ($id) => [$positions[$id][$date] ?? PHP_INT_MAX, (int) $concerts[$id]->artist_id])
-                ->map(fn ($id) => ['id' => (int) $id, 'name' => (string) $concerts[$id]->artist?->name])
-                ->values()->all(),
-        ])->values()->all();
     }
 
     // その日の出演順を保存する（$concertIds：上から順）

@@ -56,16 +56,16 @@ class ManageTourSetlists extends ListRecords
                 ->label('ツアー・ライブ情報を編集')
                 ->icon('heroicon-o-pencil-square')
                 ->url(DbConcertResource::getUrl('edit', ['record' => $this->tourId])),
-            // フェスの出演順（日ごと）。公式のフェスのライブだけ（ライブの編集画面と同じ）
+            // イベントを管理：イベント全体と出演者はライブの編集画面で（公式のフェスのライブだけ）
             Actions\Action::make('fesLineupOrder')
-                ->label('出演順を並べ替え')
-                ->icon('heroicon-o-arrows-up-down')
+                ->label('イベントを管理')
+                ->icon('heroicon-o-cog-6-tooth')
                 ->visible(function () {
                     $tour = AdminData::query('concert')->find($this->tourId);
 
                     return !AdminData::isMember() && $tour instanceof \App\Models\DbConcert && (int) $tour->type === 2 && $tour->fes;
                 })
-                ->url(fn () => DbConcertResource::getUrl('fes-order', ['record' => $this->tourId])),
+                ->url(fn () => DbConcertResource::getUrl('edit', ['record' => $this->tourId])),
             Actions\Action::make('createSetlist')
                 ->label('セットリストを追加')
                 ->icon('heroicon-o-plus')

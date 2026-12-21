@@ -4,12 +4,25 @@ namespace App\Filament\Resources\DbConcertResource\Pages;
 
 use App\Filament\Resources\DbConcertResource;
 use App\Filament\Resources\DbSetlistResource;
+use App\Models\DbConcert;
+use App\Support\AdminData;
+use App\Support\FesEditor;
+use App\Support\FesLineup;
 use Filament\Actions;
+use Filament\Forms;
+use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Database\Eloquent\Model;
 
 class EditDbConcert extends EditRecord
 {
     protected static string $resource = DbConcertResource::class;
+
+    // イベント（フェス）のときの出演者：[['date', 'concerts' => [['id', 'name', 'venue', 'hasSetlist', 'editUrl', 'setlistUrl'], …]], …]（FesEditor::load）
+    public array $fesLineup = [];
+
+    private ?array $fesLoaded = null;
 
     protected function getHeaderActions(): array
     {
@@ -25,13 +38,142 @@ class EditDbConcert extends EditRecord
                     'tour_id' => $this->record->getKey(),
                     'return_to_tour' => 1,
                 ])),
-            // フェスの出演順（日ごと）。公式のフェスのライブだけ
-            Actions\Action::make('fesLineupOrder')
-                ->label('出演順を並べ替え')
-                ->icon('heroicon-o-arrows-up-down')
-                ->visible(fn () => !\App\Support\AdminData::isMember() && $this->record instanceof \App\Models\DbConcert && (int) $this->record->type === 2 && $this->record->fes)
-                ->url(fn () => DbConcertResource::getUrl('fes-order', ['record' => $this->record->getKey()])),
             Actions\DeleteAction::make(),
         ];
+    }
+
+    // 出演者の「ライブ情報を編集」から開いたとき（?single=1）は、1組分の元の編集画面
+    public bool $singleMode = false;
+
+    // 公式のイベントでフェスのチェックがあるライブは、イベント全体（基本情報）と出演者を編集する画面にする
+    public function isFesMode(): bool
+    {
+        return !$this->singleMode && !AdminData::isMember() && $this->record instanceof DbConcert && (int) $this->record->type === 2 && $this->record->fes;
+    }
+
+    private function fesLoaded(): array
+    {
+        return $this->fesLoaded ??= FesEditor::load($this->record);
+    }
+
+    public function mount(int | string $record): void
+    {
+        $this->singleMode = request()->boolean('single');
+
+        parent::mount($record);
+
+        if ($this->isFesMode()) {
+            $this->fesLineup = $this->fesLoaded()['days'];
+        }
+    }
+
+    // イベントの開始日・終了日は、全出演者の最初の日〜最後の日
+    protected function mutateFormDataBeforeFill(array $data): array
+    {
+        if ($this->isFesMode()) {
+            $dates = array_column($this->fesLoaded()['days'], 'date');
+            $data['fes_venues'] = $this->fesLoaded()['venues'];
+            $data['date1'] = $dates[0] ?? $data['date1'] ?? null;
+            $data['date2'] = count($dates) > 1 ? end($dates) : null;
+        }
+
+        return $data;
+    }
+
+    public function form(Form $form): Form
+    {
+        if (!$this->isFesMode()) {
+            return parent::form($form);
+        }
+
+        // 元の編集画面と同じ形。アーティストの欄は出演者に、日付はイベント全体（出演者の日から作る）
+        return $form->schema([
+            Forms\Components\Section::make('基本情報')
+                ->schema([
+                    Forms\Components\TextInput::make('title')
+                        ->label('タイトル')
+                        ->required()
+                        ->maxLength(255)
+                        ->columnSpanFull(),
+                    Forms\Components\Radio::make('type')
+                        ->label('タイプ')
+                        ->options([0 => 'ツアー', 1 => '単発ライブ', 2 => 'イベント'])
+                        ->required()
+                        ->columnSpanFull(),
+                    Forms\Components\Checkbox::make('fes')
+                        ->label('フェス')
+                        ->columnSpanFull(),
+                    \App\Filament\Forms\TypedDate::make('date1', '開始日')->disabled()->dehydrated(false),
+                    \App\Filament\Forms\TypedDate::make('date2', '終了日')->disabled()->dehydrated(false),
+                    // イベントの会場（複数）。出演者の日ごとの会場はこの中から選ぶ
+                    Forms\Components\Select::make('fes_venues')
+                        ->label('会場')
+                        ->multiple()
+                        ->searchable()
+                        ->native(false)
+                        ->live()
+                        ->options(fn (Forms\Get $get) => collect((array) $get('fes_venues'))
+                            ->merge(\App\Models\SlSetlist::query()->whereNotNull('venue')->where('venue', '!=', '')->distinct()->pluck('venue'))
+                            ->merge(AdminData::query('concert')->whereNotNull('venue')->where('venue', '!=', '')->distinct()->pluck('venue'))
+                            ->unique()->sort()->mapWithKeys(fn ($v) => [$v => $v]))
+                        ->createOptionForm([
+                            Forms\Components\TextInput::make('venue')->label('新しい会場名')->required()->maxLength(255),
+                        ])
+                        ->createOptionUsing(fn (array $data): string => $data['venue'])
+                        ->columnSpanFull(),
+                ])
+                ->columns(2),
+            Forms\Components\Section::make('出演者')
+                ->schema([
+                    Forms\Components\View::make('filament.forms.fes-lineup'),
+                ]),
+        ]);
+    }
+
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        unset($data['fes_venues'], $data['date1'], $data['date2']);
+
+        return $data;
+    }
+
+    // イベントのときは、先に出演者全員のライブへ書き込む（タイトルを変える前のイベント名で出演者を探すため）
+    protected function handleRecordUpdate(Model $record, array $data): Model
+    {
+        if ($this->isFesMode()) {
+            $result = FesEditor::apply($record, ['title' => $data['title'], 'type' => $data['type'], 'fes' => $data['fes'] ?? false], $this->fesLineup);
+            Notification::make()
+                ->title('出演者のライブ ' . $result['written'] . ' 件に書き込みました')
+                ->success()
+                ->send();
+            $record->refresh();
+        }
+
+        return parent::handleRecordUpdate($record, $data);
+    }
+
+    protected function afterSave(): void
+    {
+        if ($this->isFesMode()) {
+            $this->fesLoaded = null;
+            $this->fesLineup = $this->fesLoaded()['days'];
+        }
+    }
+
+    // 出演順：ドラッグを離したらその日の順をすぐ保存する（同じ日のほかの会場のまとまりも含めて、上から順に）
+    public function reorderFesDay(int $groupIndex, array $concertIds): void
+    {
+        $group = $this->fesLineup[$groupIndex] ?? null;
+        if (!$this->isFesMode() || !$group) {
+            return;
+        }
+        $rows = collect($group['concerts'])->keyBy('id');
+        $wanted = array_map('intval', $concertIds);
+        $this->fesLineup[$groupIndex]['concerts'] = collect($wanted)->map(fn ($id) => $rows->get($id))->filter()
+            ->merge($rows->reject(fn ($row, $id) => in_array((int) $id, $wanted, true)))
+            ->values()->all();
+        $dayOrder = collect($this->fesLineup)->where('date', $group['date'])->flatMap(fn ($g) => array_column($g['concerts'], 'id'))->unique()->values()->all();
+        FesLineup::saveDay($this->record, $group['date'], $dayOrder);
+        Notification::make()->title('出演順を保存しました')->success()->send();
     }
 }
