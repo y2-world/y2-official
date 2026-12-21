@@ -56,7 +56,7 @@ class NoticePushes
                     $others = PushSubscription::where('external_user_id', '!=', $attendance->external_user_id)
                         ->whereNotIn('external_user_id', $sameShow)->distinct()->pluck('external_user_id')->all();
                     // 写真があれば通知にも出す
-                    PushNotifier::send($sameShow, $name . 'さんが同じ公演に参加しました', $body, $url, $attendance->cover_image_url ?: null, 'same_show', 'post:' . $attendance->id);
+                    PushNotifier::send($sameShow, $name . ($attendance->is_upcoming_plan ? 'さんが同じ公演に参加予定です' : 'さんが同じ公演に参加しました'), $body, $url, $attendance->cover_image_url ?: null, 'same_show', 'post:' . $attendance->id);
                     PushNotifier::send($others, $name . 'さんが投稿しました', $body, $url, $attendance->cover_image_url ?: null, 'post', 'post:' . $attendance->id);
                 }
                 // セトリを登録した：First Listens・Complete（Yuki は Yuki's Setlists の方で送る）。

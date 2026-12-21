@@ -87,6 +87,12 @@ class ExternalUserAttendance extends Model
         return !$this->db_setlist_id && !$this->user_setlist_id;
     }
 
+    // 通知の「同じ公演に参加予定です」：セトリ（パターン）を選んでいない記録。セトリがあれば「参加しました」
+    public function getIsUpcomingPlanAttribute(): bool
+    {
+        return $this->is_planned;
+    }
+
     // 参加予定の記録に、セットリストを追加できるか（公演日以降）
     public function getCanAddSetlistAttribute(): bool
     {

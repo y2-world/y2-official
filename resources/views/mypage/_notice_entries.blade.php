@@ -42,7 +42,7 @@
                     <div class="hub-notice-entry{{ \App\Support\MyPageNotices::isRead('post:' . $post->id) ? ' is-read' : '' }}" data-key="post:{{ $post->id }}">
                         <span class="hub-notice-icon is-post"><i class="fa-solid fa-pen"></i></span>
                         <a class="hub-notice-main" href="{{ route('mypage.attendances.show', ['attendance' => $post, 'from' => 'timeline']) }}">
-                            <span class="hub-notice-msg"><b>{{ $post->externalUser?->name ?: 'ゲスト' }}</b>さんが{{ $post->notice_same_show ? '同じ公演に参加しました' : '投稿しました' }}</span>
+                            <span class="hub-notice-msg"><b>{{ $post->externalUser?->name ?: 'ゲスト' }}</b>さんが{{ $post->notice_same_show ? ($post->is_upcoming_plan ? '同じ公演に参加予定です' : '同じ公演に参加しました') : '投稿しました' }}</span>
                             <span class="hub-notice-sub">{{ $t?->artist?->name }} {{ $t?->title }}</span>
                             @if ($postDate || $postVenue)
                                 <span class="hub-notice-sub">{{ implode(' ・ ', array_filter([$postDate, $postVenue])) }}</span>
