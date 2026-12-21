@@ -11,16 +11,25 @@
                 ['label' => 'My Page', 'url' => route('mypage.index')],
                 ['label' => $tour->title ?? '参加記録'],
             ]])
-            <p class="database-subtitle{{ $artist && !in_array((int) $tour->type, [2], true) ? '' : ' is-artist-empty' }}" style="">
+            @php
+                // ゲスト出演（ほかの人のステージ）は、メインアーティスト（guest_of）をタイトルの上に、単独のライブと同じ形で出す（ボタンにしない）
+                $guestStageHost = filled($tour->guest_of ?? null) ? $tour->guest_of : null;
+            @endphp
+            <p class="database-subtitle{{ $artist && (!in_array((int) $tour->type, [2], true) || $guestStageHost) ? '' : ' is-artist-empty' }}" style="">
                 {{-- type=0（ツアー）・1（単発ライブ）以外は複数アーティスト出演のフェス等のため、単独アーティスト名は表示しない --}}
-                @if ($artist && !in_array((int) $tour->type, [2], true))
+                @if ($artist && (!in_array((int) $tour->type, [2], true) || $guestStageHost))
                     @php
                         // アーティスト名は常に自分の参加記録一覧（フィルタ済み）へのリンクにする。
                         $artistLink = route('mypage.attendances.index', ['artist_id' => ($isOfficial ? 'official-' : 'user-') . $artist->id] + (isset($posterParam['user']) ? ['user_id' => $posterParam['user']] : []));
                     @endphp
-                    <a href="{{ $artistLink }}" class="header-link">
-                        {{ $artist->name }}
-                    </a>
+                    {{-- ゲスト出演のメインアーティストは、記録のアーティストではないのでリンクにしない --}}
+                    @if ($guestStageHost)
+                        {{ $guestStageHost }}
+                    @else
+                        <a href="{{ $artistLink }}" class="header-link">
+                            {{ $artist->name }}
+                        </a>
+                    @endif
                 @endif
             </p>
             @php
@@ -36,7 +45,7 @@
             @php
                 // 参加アーティストのボタン（セトリの上）：同じフェスのほかの記録か「+」があるとき。フェス・ゲスト出演のイベント（type 2）は1組だけでも出す（アーティスト名はそこに出るので、見出しには出さない）
                 $showFesArtists = $sameFesAttendances->isNotEmpty() || $sameFesAddUrl
-                    || ($artist && in_array((int) $tour?->type, [2], true) && (($tour->fes ?? true) || filled($tour->guest_of ?? null)));
+                    || ($artist && in_array((int) $tour?->type, [2], true) && ($tour->fes ?? true) && !$guestStageHost);
             @endphp
             <p class="database-subtitle" id="attendanceDisplay">
                 @if ($attendance->attended_date)

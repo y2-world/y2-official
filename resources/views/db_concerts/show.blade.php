@@ -86,9 +86,14 @@
             @endif
             {{-- アーティスト名はタイトルの上。参加アーティストのボタン（タブの上）が出るフェスでは出さない（参加記録のページと同じ）。
              ゲスト出演でメインアーティストの名前が空のときも出さない --}}
-            @if ((empty($fesLineup) || $fesLineup->isEmpty()) && !($tours->is_guest && blank($tours->guest_of)))
+            @php
+                // ゲスト出演で、ほかに並ぶアーティストもタブも無いときは、メインアーティスト（guest_of）をタイトルの上に単独のライブと同じ形で出す（ボタンにしない。参加記録のページと同じ）
+                $guestStageHost = filled($tours->guest_of ?? null) && collect($fesLineup ?? [])->count() <= 1 && collect($setlistTabs ?? [])->isEmpty() ? $tours->guest_of : null;
+            @endphp
+            @if ($guestStageHost || ((empty($fesLineup) || $fesLineup->isEmpty()) && !($tours->is_guest && blank($tours->guest_of))))
                 <p class="database-subtitle" style="">
-                    <a href="{{ $artistUrl }}">{{ $artist->name }}</a>
+                    {{-- メインアーティストはこのデータベースのアーティストではないので、リンクにしない --}}
+                    @if ($guestStageHost){{ $guestStageHost }}@else<a href="{{ $artistUrl }}">{{ $artist->name }}</a>@endif
                 </p>
             @endif
             <h1 class="database-title" style="">{{ $tours->title }}</h1>
@@ -137,9 +142,9 @@
             // タブでないパターンに曲が無いとき（パターンが全部タブなど）は、このライブのアーティストのタブを出さず、最初のタブを開いておく
             $mainEmpty = $tourSetlists->every(fn ($model) => empty($model->setlist) && empty($model->encore));
             $defaultSetlistTab = $hasSetlistTabs && $mainEmpty ? $setlistTabs->first()['key'] : 'main';
-            $lineupRows = (!empty($fesLineup) && $fesLineup->isNotEmpty())
+            $lineupRows = $guestStageHost ? collect() : ((!empty($fesLineup) && $fesLineup->isNotEmpty())
                 ? $fesLineup
-                : ($hasSetlistTabs ? collect([['name' => $tours instanceof \App\Models\DbConcert ? $tours->stageName() : $artist->name, 'current' => true]]) : collect());
+                : ($hasSetlistTabs ? collect([['name' => $tours instanceof \App\Models\DbConcert ? $tours->stageName() : $artist->name, 'current' => true]]) : collect()));
         @endphp
         @if ($lineupRows->isNotEmpty())
                 @php
