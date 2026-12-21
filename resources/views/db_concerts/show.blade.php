@@ -141,7 +141,14 @@
             $hasSetlistTabs = $setlistTabs->isNotEmpty();
             // タブでないパターンに曲が無いとき（パターンが全部タブなど）は、このライブのアーティストのタブを出さず、最初のタブを開いておく
             $mainEmpty = $tourSetlists->every(fn ($model) => empty($model->setlist) && empty($model->encore));
-            $defaultSetlistTab = $hasSetlistTabs && $mainEmpty ? $setlistTabs->first()['key'] : 'main';
+            // ボタン（このライブのアーティストとタブ）はパターン番号の順。このライブのアーティストのボタンは、タブを付けていないパターンの最初の位置に出す。
+            // 開いたときは、いちばん左のボタンのセトリ
+            $setlistButtons = $setlistTabs->map(fn ($tab) => ['key' => $tab['key'], 'name' => $tab['name'], 'position' => $tab['position'] ?? 0]);
+            if (!$mainEmpty) {
+                $setlistButtons->push(['key' => 'main', 'name' => null, 'position' => $setlistMainPosition ?? -1]);
+            }
+            $setlistButtons = $setlistButtons->sortBy('position')->values();
+            $defaultSetlistTab = $hasSetlistTabs ? ($setlistButtons->first()['key'] ?? 'main') : 'main';
             $lineupRows = $guestStageHost ? collect() : ((!empty($fesLineup) && $fesLineup->isNotEmpty())
                 ? $fesLineup
                 : ($hasSetlistTabs ? collect([['name' => $tours instanceof \App\Models\DbConcert ? $tours->stageName() : $artist->name, 'current' => true]]) : collect()));
@@ -154,20 +161,16 @@
                 <div class="fes-lineup fes-lineup--hero{{ $lineupPillCount === 1 ? ' fes-lineup--single' : '' }}">
                     @foreach ($lineupRows as $row)
                         @if ($row['current'] && $hasSetlistTabs)
-                            @unless ($mainEmpty)
-                                <button type="button" class="fes-lineup-artist fes-lineup-artist--current" data-setlist-tab="main">{{ $row['name'] }}</button>
-                            @endunless
-                            @foreach ($setlistTabs as $setlistTab)
-                                <button type="button" class="fes-lineup-artist{{ $setlistTab['key'] === $defaultSetlistTab ? ' fes-lineup-artist--current' : '' }}" data-setlist-tab="{{ $setlistTab['key'] }}">{{ $setlistTab['name'] }}</button>
+                            @foreach ($setlistButtons as $setlistButton)
+                                <button type="button" class="fes-lineup-artist{{ $setlistButton['key'] === $defaultSetlistTab ? ' fes-lineup-artist--current' : '' }}" data-setlist-tab="{{ $setlistButton['key'] }}">{{ $setlistButton['key'] === 'main' ? $row['name'] : $setlistButton['name'] }}</button>
                             @endforeach
                         @elseif ($row['current'])
                             <button type="button" class="fes-lineup-artist fes-lineup-artist--current">{{ $row['name'] }}</button>
                         @else
-                            <a href="{{ $row['url'] }}" class="fes-lineup-artist{{ $row['sameDay'] ? '' : ' fes-lineup-artist--other-day' }}"
-                               title="{{ $row['sameDay'] ? '同じ日に出演' : '別の日に出演' }}">{{ $row['name'] }}</a>
-                            @foreach ($row['tabs'] ?? [] as $otherTab)
-                                <a href="{{ $otherTab['url'] }}" class="fes-lineup-artist{{ $row['sameDay'] ? '' : ' fes-lineup-artist--other-day' }}"
-                                   title="{{ $row['sameDay'] ? '同じ日に出演' : '別の日に出演' }}">{{ $otherTab['name'] }}</a>
+                            {{-- ほかのアーティストの名前とタブも、そのライブのパターン番号の順 --}}
+                            @foreach (collect($row['tabs'] ?? [])->push(['name' => $row['name'], 'url' => $row['url'], 'position' => $row['mainPosition'] ?? -1])->sortBy('position') as $otherButton)
+                                <a href="{{ $otherButton['url'] }}" class="fes-lineup-artist{{ $row['sameDay'] ? '' : ' fes-lineup-artist--other-day' }}"
+                                   title="{{ $row['sameDay'] ? '同じ日に出演' : '別の日に出演' }}">{{ $otherButton['name'] }}</a>
                             @endforeach
                         @endif
                     @endforeach

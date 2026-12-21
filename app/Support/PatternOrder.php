@@ -53,6 +53,27 @@ class PatternOrder
         foreach ($ordered as $i => $pattern) {
             $newNumbers[$pattern->id] = $i + 1;
         }
+        self::renumber($tourId, $row, $patterns, $newNumbers);
+    }
+
+    // 「セットリストを管理」の一覧でドラッグした順（$ids：段の中のパターンの id を上から）に番号を振り、そのあと reorder で並べ直す。
+    // 公演日があるパターンは公演日の順に戻る（ドラッグで動かせるのは日付が無いパターンだけ）。日付が無いパターンは、ドラッグですぐ前に来たパターンの後ろに付く
+    public static function applyDraggedOrder($tourId, $row, array $ids): void
+    {
+        $patterns = AdminData::query('setlist')->ofTour($tourId)->where('row', $row)->orderBy('order_no')->get();
+        $ids = array_values(array_filter($ids, fn ($id) => $patterns->contains('id', $id)));
+        $rest = $patterns->pluck('id')->reject(fn ($id) => in_array($id, $ids))->all();
+        $newNumbers = [];
+        foreach (array_merge($ids, $rest) as $i => $id) {
+            $newNumbers[$id] = $i + 1;
+        }
+        self::renumber($tourId, $row, $patterns, $newNumbers);
+        self::reorder($tourId, $row);
+    }
+
+    // パターン番号を $newNumbers（id => 番号）に変える。段のグループタイトルも同じパターンに付いたまま動かす
+    private static function renumber($tourId, $row, $patterns, array $newNumbers): void
+    {
         if ($patterns->every(fn ($p) => (int) $p->order_no === $newNumbers[$p->id])) {
             return;
         }

@@ -44,20 +44,25 @@ trait HasSetlistTab
             : route('mypage.user_artists.show', $this->tab_artist_id);
     }
 
-    // パターンを本編とタブに分ける。tabs は [['key', 'name', 'url', 'setlists'], …]（同じ名前のパターンは1つのタブ。並びはパターンの順）
+    // パターンを、タブを付けていないパターン（main）とタブに分ける。tabs は [['key', 'name', 'url', 'setlists', 'position'], …]
+    // position：段・パターン番号の順での位置。ボタンは main（mainPosition＝main の最初のパターンの位置）とタブをこの順に並べる
     public static function splitTabs(Collection $setlists): array
     {
+        $ordered = $setlists->sortBy(fn ($setlist) => [(int) $setlist->row, (int) $setlist->order_no])->values();
+        $position = $ordered->mapWithKeys(fn ($setlist, $index) => [$setlist->id => $index]);
         $main = $setlists->reject(fn ($setlist) => $setlist->isTab())->values();
         // タブはパターンごとに1つ（同じ名前のコーナーが2回あるときも別のタブ）
-        $tabs = $setlists->filter(fn ($setlist) => $setlist->isTab())
+        $tabs = $ordered->filter(fn ($setlist) => $setlist->isTab())
             ->map(fn ($setlist) => [
                 // タブのキーは英小文字だけ（_live_tabs が ?tab= を英小文字で見るため）
                 'key' => 'part' . strtr((string) $setlist->id, '0123456789', 'abcdefghij'),
                 'name' => (string) $setlist->tabName(),
                 'url' => $setlist->tabArtistUrl(),
                 'setlists' => collect([$setlist]),
+                'position' => $position[$setlist->id],
             ])->values();
+        $mainPosition = $main->isEmpty() ? null : $main->map(fn ($setlist) => $position[$setlist->id])->min();
 
-        return ['main' => $main, 'tabs' => $tabs];
+        return ['main' => $main, 'tabs' => $tabs, 'mainPosition' => $mainPosition];
     }
 }

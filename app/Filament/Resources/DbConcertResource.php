@@ -291,6 +291,7 @@ class DbConcertResource extends Resource
             'all' => Pages\ListDbConcerts::route('/'),
             'create' => Pages\CreateDbConcert::route('/create'),
             'edit' => Pages\EditDbConcert::route('/{record}/edit'),
+            'fes-order' => Pages\FesLineupOrder::route('/{record}/fes-order'),
         ];
     }
 }

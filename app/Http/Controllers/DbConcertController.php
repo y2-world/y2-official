@@ -177,7 +177,7 @@ class DbConcertController extends Controller
         $songs = DbSong::orderBy('sort_order', 'asc')->get();
         $tourSetlists = DbSetlist::where('tour_id', $id)->orderBy('order_no', 'asc')->get();
         // タブのパターン（共演コーナーなど、同じ公演の一部）は本編と分けて別のタブに出す。Summary は本編だけで作る
-        ['main' => $tourSetlists, 'tabs' => $setlistTabs] = DbSetlist::splitTabs($tourSetlists);
+        ['main' => $tourSetlists, 'tabs' => $setlistTabs, 'mainPosition' => $setlistMainPosition] = DbSetlist::splitTabs($tourSetlists);
 
         // Summaryテキスト表示（tab=summary）で、各rowを「Row 1」のような機械的な
         // 番号ではなく、そのrowに設定されたグループ名（例: 「ホール・アリーナ公演」）
@@ -260,6 +260,6 @@ class DbConcertController extends Controller
         // フェス・イベント：同じ名前のライブを持っているほかのアーティスト（参加アーティスト）
         $fesLineup = \App\Support\FesLineup::for($tours);
 
-        return view('db_concerts.show', compact('songs', 'previous', 'next', 'previousUrl', 'nextUrl', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'liveStats', 'fesLineup', 'setlistTabs'));
+        return view('db_concerts.show', compact('songs', 'previous', 'next', 'previousUrl', 'nextUrl', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'liveStats', 'fesLineup', 'setlistTabs', 'setlistMainPosition'));
     }
 }
