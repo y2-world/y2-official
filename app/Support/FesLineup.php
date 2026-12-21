@@ -35,7 +35,7 @@ class FesLineup
             ->map(fn ($setlists) => DbSetlist::splitTabs($setlists));
         $tabsByConcert = $splitByConcert->map(fn ($split, $tourId) => $split['tabs']
                 ->filter(fn ($tab) => $tab['setlists']->contains(fn ($model) => !empty($model->setlist) || !empty($model->encore)))
-                ->map(fn ($tab) => ['name' => $tab['name'], 'url' => route('live.show', $tourId) . '?part=' . $tab['key'], 'position' => $tab['position']])
+                ->map(fn ($tab) => ['name' => $tab['name'], 'url' => route('live.show', $tourId) . '?part=' . $tab['key'], 'position' => $tab['position'], 'setlistId' => (int) $tab['setlists']->first()->id])
                 ->values()->all());
 
         $artistNames = $concerts->map(fn ($other) => ArtistLink::normalize((string) $other->artist?->name))->all();
@@ -53,6 +53,15 @@ class FesLineup
             'tabs' => $tabsByConcert[$other->id] ?? [],
             'mainPosition' => $splitByConcert[$other->id]['mainPosition'] ?? -1,
         ])->values();
+        // アーティストの名前とタブの並び：イベントの出演順（最初に出た日）が入っていればその順、無ければパターン番号の順
+        $rows = $rows->map(function ($row) use ($positions) {
+            $order = static::buttonOrder($positions, $row['concert_id'], $row['first'],
+                collect($row['tabs'])->mapWithKeys(fn ($tab) => [$tab['setlistId'] => $tab['position']])->all(), $row['mainPosition']);
+            $row['mainPosition'] = $order['main'];
+            $row['tabs'] = collect($row['tabs'])->map(fn ($tab) => ['position' => $order[$tab['setlistId']]] + $tab)->all();
+
+            return $row;
+        });
         // フェス・ゲスト出演のイベント（type 2）は1組だけでも出す。フェスのチェックなしのイベントは出さない。ほかのライブは2組以上いるときだけ。
         // ゲスト出演でメインアーティストの名前が空なら出さない
         $isEvent = (int) $concert->type === 2;
@@ -89,6 +98,24 @@ class FesLineup
             ->filter(fn ($entry) => !empty($entry['date']))
             ->map(fn ($entry) => ['date' => substr((string) $entry['date'], 0, 10), 'venue' => (string) ($entry['venue'] ?? '')])
             ->unique('date')->sortBy('date')->values()]);
+    }
+
+    // ライブのページのボタン（アーティストの名前とタブ）の並べる値：イベントの出演順（その日）が入っていればそれ、無ければパターン番号の順。
+    // $tabPositions：[タブのパターン id => パターン番号の順での位置]。戻り値：['main' => 値, パターン id => 値]（小さい順に並べる）
+    public static function buttonOrder(array $positions, int $concertId, ?string $date, array $tabPositions, $mainPosition): array
+    {
+        $keys = array_merge(['c' . $concertId], array_map(fn ($id) => 's' . $id, array_keys($tabPositions)));
+        $hasEventOrder = $date !== null && collect($keys)->contains(fn ($key) => isset($positions[$key][$date]));
+        // 出演順が入っていないタブは、アーティストの位置に（その中はパターン番号の順）
+        $value = fn ($key, $patternPosition) => $hasEventOrder
+            ? [$positions[$key][$date] ?? $positions['c' . $concertId][$date] ?? PHP_INT_MAX, $patternPosition]
+            : [0, $patternPosition];
+        $order = ['main' => $value('c' . $concertId, $mainPosition ?? -1)];
+        foreach ($tabPositions as $id => $patternPosition) {
+            $order[$id] = $value('s' . $id, $patternPosition);
+        }
+
+        return $order;
     }
 
     // [出演順の行のキー => [日付 => 出演順]]。行のキーは、アーティスト（ライブ）なら「c ライブ id」、タブのパターンなら「s パターン id」

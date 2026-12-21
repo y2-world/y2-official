@@ -145,9 +145,11 @@
             $mainEmpty = $tourSetlists->every(fn ($model) => empty($model->setlist) && empty($model->encore));
             // ボタン（このライブのアーティストとタブ）はパターン番号の順。このライブのアーティストのボタンは、タブを付けていないパターンの最初の位置に出す。
             // 開いたときは、いちばん左のボタンのセトリ
-            $setlistButtons = $setlistTabs->map(fn ($tab) => ['key' => $tab['key'], 'name' => $tab['name'], 'position' => $tab['position'] ?? 0]);
+            // 公式のライブは、イベントの出演順が入っていればその順（$setlistButtonOrder）
+            $setlistButtons = $setlistTabs->map(fn ($tab) => ['key' => $tab['key'], 'name' => $tab['name'],
+                'position' => $setlistButtonOrder[(int) $tab['setlists']->first()->id] ?? [0, $tab['position'] ?? 0]]);
             if (!$mainEmpty) {
-                $setlistButtons->push(['key' => 'main', 'name' => null, 'position' => $setlistMainPosition ?? -1]);
+                $setlistButtons->push(['key' => 'main', 'name' => null, 'position' => $setlistButtonOrder['main'] ?? [0, $setlistMainPosition ?? -1]]);
             }
             $setlistButtons = $setlistButtons->sortBy('position')->values();
             $defaultSetlistTab = $hasSetlistTabs ? ($setlistButtons->first()['key'] ?? 'main') : 'main';
