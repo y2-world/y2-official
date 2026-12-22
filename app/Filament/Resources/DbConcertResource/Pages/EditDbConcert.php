@@ -59,11 +59,11 @@ class EditDbConcert extends EditRecord
     private ?bool $fesModeCache = null;
 
     // 公式のイベントでフェスのチェックがあり、同じイベントに2組以上出ているライブは、イベント全体（基本情報）と出演者を編集する画面にする。
-    // 1組だけのときは元の編集画面
+    // 1組だけのとき・混合フェス（ゲスト出演のチェックありでメインアーティストが空）は元の編集画面
     public function isFesMode(): bool
     {
         return $this->fesModeCache ??= !$this->singleMode && !AdminData::isMember() && $this->record instanceof DbConcert
-            && (int) $this->record->type === 2 && $this->record->fes
+            && (int) $this->record->type === 2 && $this->record->fes && !($this->record->is_guest && blank($this->record->guest_of))
             && FesLineup::members($this->record)->count() >= 2;
     }
 
@@ -119,6 +119,19 @@ class EditDbConcert extends EditRecord
                     Forms\Components\Checkbox::make('fes')
                         ->label('フェス')
                         ->columnSpanFull(),
+                    // 混合フェス・ゲスト出演（元の編集画面と同じ）。メインアーティストが空なら混合フェス：出演者全員のライブにチェックを入れる（保存すると元の編集画面になる）。
+                    // メインアーティストを入れたら、このライブだけのゲスト出演（ほかのアーティストのステージに出た）
+                    Forms\Components\Checkbox::make('is_guest')
+                        ->label('混合フェス・ゲスト出演')
+                        ->live()
+                        ->afterStateUpdated(fn ($state, Forms\Set $set) => $state ? null : $set('guest_of', null))
+                        ->columnSpanFull(),
+                    Forms\Components\TextInput::make('guest_of')
+                        ->label('メインアーティスト')
+                        ->maxLength(255)
+                        ->visible(fn (Forms\Get $get) => (bool) $get('is_guest'))
+                        ->dehydratedWhenHidden()
+                        ->columnSpanFull(),
                     \App\Filament\Forms\TypedDate::make('date1', '開始日')->disabled()->dehydrated(false),
                     \App\Filament\Forms\TypedDate::make('date2', '終了日')->disabled()->dehydrated(false),
                     // イベントの会場（複数）。出演者の日ごとの会場はこの中から選ぶ
@@ -172,11 +185,14 @@ class EditDbConcert extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         if ($this->isFesMode()) {
-            $result = FesEditor::apply($record, ['title' => $data['title'], 'type' => $data['type'], 'fes' => $data['fes'] ?? false], $this->fesLineup);
-            Notification::make()
-                ->title('出演者のライブ ' . $result['written'] . ' 件に書き込みました')
-                ->success()
-                ->send();
+            $result = FesEditor::apply($record, ['title' => $data['title'], 'type' => $data['type'], 'fes' => $data['fes'] ?? false, 'is_guest' => !empty($data['is_guest']) && blank($data['guest_of'] ?? null)], $this->fesLineup);
+            // 書き込んだライブが無いときは出さない（「保存しました」だけ）
+            if ($result['written'] > 0) {
+                Notification::make()
+                    ->title('出演者のライブ ' . $result['written'] . ' 件に書き込みました')
+                    ->success()
+                    ->send();
+            }
             $record->refresh();
         }
 
@@ -185,6 +201,12 @@ class EditDbConcert extends EditRecord
 
     protected function afterSave(): void
     {
+        // 混合フェスにしたら、元の編集画面で開き直す
+        if ($this->isFesMode() && $this->record->is_guest && blank($this->record->guest_of)) {
+            $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
+
+            return;
+        }
         if ($this->isFesMode()) {
             $this->fesLoaded = null;
             $this->fesLineup = $this->fesLoaded()['days'];

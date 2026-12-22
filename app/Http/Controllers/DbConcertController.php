@@ -285,8 +285,8 @@ class DbConcertController extends Controller
 
         // フェス・イベント：同じ名前のライブを持っているほかのアーティスト（参加アーティスト）
         $fesLineup = \App\Support\FesLineup::for($tours);
-        // タイトルからイベントのページへのリンクは、2組以上が出ているイベントだけ（イベントの編集画面と同じ）
-        $eventLinked = (int) $tours->type === 2 && \App\Support\FesLineup::members($tours)->count() >= 2;
+        // タイトルからイベントのページへのリンクは、2組以上が出ているイベントだけ（イベントの編集画面と同じ。混合フェスは出さない）
+        $eventLinked = (int) $tours->type === 2 && !($tours->is_guest && blank($tours->guest_of)) && \App\Support\FesLineup::members($tours)->count() >= 2;
         // このライブのボタン（アーティストとタブ）の並び：イベントの出演順（最初に出た日）が入っていればその順
         $firstDate = collect($tours->parseScheduleEntries())->pluck('date')->filter()->map(fn ($d) => substr((string) $d, 0, 10))->sort()->first();
         $setlistButtonOrder = \App\Support\FesLineup::buttonOrder(

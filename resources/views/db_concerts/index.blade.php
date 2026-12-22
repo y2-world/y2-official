@@ -83,7 +83,13 @@
             <tbody id="tours-container">
                 @if ($tours->isEmpty())
                     <tr>
-                        <td colspan="{{ $type !== '6' ? 4 : 3 }}" class="text-center">ライブ情報がありません</td>
+                        {{-- スマホでは会場の列を隠すので、隠した列の分を数えない（数えると見出しの色が途中で切れる） --}}
+                        @if ($type !== '6')
+                            <td colspan="4" class="pc text-center">ライブ情報がありません</td>
+                            <td colspan="3" class="sp text-center">ライブ情報がありません</td>
+                        @else
+                            <td colspan="3" class="text-center">ライブ情報がありません</td>
+                        @endif
                     </tr>
                 @else
                     @include('db_concerts._list', ['tours' => $tours])

@@ -25,6 +25,7 @@ class NoticePushes
                 if (!$attendance || $attendance->external_user_id === $comment->external_user_id) {
                     return;
                 }
+                static::record([$attendance->external_user_id], 'comment:' . $comment->id);
                 PushNotifier::send([$attendance->external_user_id],
                     ($comment->externalUser?->name ?: 'ゲスト') . 'さんがコメントしました',
                     // 本文：コメントだけ（全文。押すとその投稿が開くので、ライブ名は付けない）
@@ -53,6 +54,8 @@ class NoticePushes
                     $body = trim($tour->artist->name . ' ' . $tour->title) . ($place !== '' ? "\n" . $place : '');
                     $url = route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'timeline']);
                     $sameShow = $attendance->sameShowOthers()->pluck('external_user_id')->all();
+                    // ベルの一覧（通知の記録）には、ブラウザの通知を ON にしていない人も含めて、書いた人以外の全員に残す
+                    static::record(ExternalUser::where('id', '!=', $attendance->external_user_id)->pluck('id')->all(), 'post:' . $attendance->id);
                     $others = PushSubscription::where('external_user_id', '!=', $attendance->external_user_id)
                         ->whereNotIn('external_user_id', $sameShow)->distinct()->pluck('external_user_id')->all();
                     // 写真があれば通知にも出す
@@ -113,6 +116,7 @@ class NoticePushes
                 if (!Cache::add('push_sent:' . $row['key'], true, now()->addDays(2))) {
                     continue;
                 }
+                static::record([$user->id], $row['key']);
                 $sent += PushNotifier::send([$user->id], $row['title'], $row['body'], $row['url'], type: 'today', noticeKey: $row['key']);
             }
         }
@@ -141,6 +145,7 @@ class NoticePushes
             if (Cache::add('push_sent:' . $key, true, now()->addDays(MyPageNotices::LIVE_DAYS))) {
                 // 種類：キーの頭（live → First Listens）
                 $kind = explode(':', $key)[0];
+                static::record([$userId], $key);
                 PushNotifier::send([$userId], $title, $body, $url, type: $kind === 'live' ? 'first' : $kind, noticeKey: $key);
             }
         }
@@ -153,6 +158,14 @@ class NoticePushes
 
         return ($createdAt && \Illuminate\Support\Carbon::parse($createdAt)->gte($since))
             || ($date && substr((string) $date, 0, 10) >= $since->toDateString());
+    }
+
+    // 通知を送った（送ろうとした）記録。ベルの一覧は、この記録の日時に並べる（ブラウザの通知を ON にしていない人にも残す）
+    private static function record(array $userIds, string $key): void
+    {
+        foreach (array_unique($userIds) as $userId) {
+            \App\Models\MyPageNoticeRead::mark((int) $userId, 'sent:' . $key);
+        }
     }
 
     // 画面からの操作のときだけ、返事を返したあとに送る

@@ -81,6 +81,10 @@ class FesEditor
                 if ((bool) $member->fes !== (bool) $event['fes']) {
                     $changes['fes'] = (bool) $event['fes'];
                 }
+                // 混合フェスにする：全員にゲスト出演のチェック（外すことはしない。メインアーティストの名前はそのまま）
+                if (!empty($event['is_guest']) && !$member->is_guest) {
+                    $changes['is_guest'] = true;
+                }
                 if ($changes !== []) {
                     $member->newQuery()->whereKey($id)->update($changes);
                     $written++;

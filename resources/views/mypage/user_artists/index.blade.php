@@ -39,7 +39,8 @@
             <div class="sp" style="margin-bottom: 20px;">
                 @livewire('user-artist-song-search', [], key('mypage-database-search-sp'))
             </div>
-            <div class="row justify-content-center">
+            @include('database._card_slider')
+        <div class="row justify-content-center card-slider">
                 {{-- 公式の Database のアーティストとマイページで作られたアーティストを、名前順に --}}
                 @foreach ($cards as $card)
                     <div class="col-lg-4 mb-4">
@@ -48,20 +49,27 @@
                                 <i class="fa-solid fa-music"></i>
                             </div>
                             <h3 class="card-title">{{ $card->name }}</h3>
-                            <p class="card-description">{{ $card->songs_count }}曲 / {{ $card->concerts_count }}ツアー</p>
+                            <p class="card-description">{{ $card->songs_count }}曲@if ($card->concerts_count) / {{ $card->concerts_count }}ツアー@endif</p>
+                            {{-- ツアー（ライブ）が無いアーティストは Stats・Live を、曲が無いアーティストは Songs を出さない（公式の Database と同じ） --}}
                             <div class="card-links">
+                                @if ($card->concerts_count)
                                 <a href="{{ $card->stats_url }}" class="database-link">
                                     <span><i class="fa-solid fa-chart-simple" style="margin-right: 10px;"></i>Stats</span>
                                     <i class="fa-solid fa-arrow-right"></i>
                                 </a>
+                                @endif
+                                @if ($card->concerts_count)
                                 <a href="{{ $card->live_url }}" class="database-link">
                                     <span><i class="fa-solid fa-guitar" style="margin-right: 10px;"></i>Live</span>
                                     <i class="fa-solid fa-arrow-right"></i>
                                 </a>
+                                @endif
+                                @if ($card->songs_count)
                                 <a href="{{ $card->songs_url }}" class="database-link">
                                     <span><i class="fa-solid fa-music" style="margin-right: 10px;"></i>Songs</span>
                                     <i class="fa-solid fa-arrow-right"></i>
                                 </a>
+                                @endif
                                 <a href="{{ $card->show_url }}" class="database-link">
                                     <span><i class="fa-solid fa-database" style="margin-right: 10px;"></i>View All</span>
                                     <i class="fa-solid fa-arrow-right"></i>

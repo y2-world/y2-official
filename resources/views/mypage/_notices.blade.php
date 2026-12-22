@@ -286,7 +286,7 @@
         }).then(function (res) {
             if (!res.ok) throw new Error(res.status);
             done(entry);
-        }).catch(function () { alert('消せませんでした。もう一度お試しください。'); });
+        }).catch(function () { alert('削除できませんでした。もう一度お試しください。'); });
     });
 
     // ブラウザの通知（Web Push）のオン・オフ。使えるブラウザだけボタンを出す。

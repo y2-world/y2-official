@@ -38,7 +38,8 @@
                     @php $newDate = $group['date'] !== $prevDate; $prevDate = $group['date']; @endphp
                     @if (!$singleDate && $newDate)
                     <h4 class="setlist-pick-group-title" style="text-align: center; font-size: 1rem; margin: {{ $loop->first ? '0 0 10px' : '32px 0 10px' }};">
-                        {{ date('Y.m.d', strtotime($group['date'])) }}
+                        {{-- 年はページの上の期間にあるので、月.日だけ（パターンのタイトルと同じ 8.16） --}}
+                        {{ date('n.j', strtotime($group['date'])) }}
                     </h4>
                     @endif
                     @if (!$singleVenue && filled($group['venue']))

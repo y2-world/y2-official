@@ -29,7 +29,8 @@
         <div class="sp" style="margin-bottom: 20px;">
             @livewire('database-song-search')
         </div>
-        <div class="row justify-content-center">
+        @include('database._card_slider')
+        <div class="row justify-content-center card-slider">
             @foreach ($artists as $artist)
                 <div class="col-lg-4 mb-4">
                     <div class="database-card">
@@ -40,21 +41,28 @@
                         @if ($artist->kana)
                             <p class="card-description">{{ $artist->kana }}</p>
                         @endif
-                        <p class="card-description">{{ $artist->songs_count }}曲 / {{ $artist->tours_count }}ツアー</p>
+                        <p class="card-description">{{ $artist->songs_count }}曲@if ($artist->tours_count) / {{ $artist->tours_count }}ツアー@endif</p>
+                        {{-- ツアー（ライブ）が無いアーティストは Stats・Live を、曲が無いアーティストは Songs を出さない --}}
                         {{-- リンクの名前の前にアイコン（Stats は setlists の Stats ボタンと同じ棒グラフ、Live はアーティストの Database のページの Live と同じギター） --}}
                         <div class="card-links">
+                            @if ($artist->tours_count)
                             <a href="{{ route('stats.index', ['tab' => 'database', 'artist_id' => $artist->id]) }}" class="database-link">
                                 <span><i class="fa-solid fa-chart-simple" style="margin-right: 10px;"></i>Stats</span>
                                 <i class="fa-solid fa-arrow-right"></i>
                             </a>
+                            @endif
+                            @if ($artist->tours_count)
                             <a href="{{ route('database.live', $artist->id) }}" class="database-link">
                                 <span><i class="fa-solid fa-guitar" style="margin-right: 10px;"></i>Live</span>
                                 <i class="fa-solid fa-arrow-right"></i>
                             </a>
+                            @endif
+                            @if ($artist->songs_count)
                             <a href="{{ route('database.songs', $artist->id) }}" class="database-link">
                                 <span><i class="fa-solid fa-music" style="margin-right: 10px;"></i>Songs</span>
                                 <i class="fa-solid fa-arrow-right"></i>
                             </a>
+                            @endif
                             <a href="{{ route('database.artist', $artist->id) }}" class="database-link">
                                 <span><i class="fa-solid fa-database" style="margin-right: 10px;"></i>View All</span>
                                 <i class="fa-solid fa-arrow-right"></i>

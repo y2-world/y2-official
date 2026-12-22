@@ -21,6 +21,8 @@ class MyPageNotices
     // 今のユーザーの「読んだ」（押して開いた。薄く出す）・「見た」（ベルを開いた。件数に数えない）印。[key => true]
     private static array $readKeys = [];
     private static array $seenKeys = [];
+    // ブラウザの通知を送った日時（'sent:キー' の印。一覧ではその日時に並べる）[キー => 日時]
+    private static array $sentTimes = [];
 
     // ブラウザの通知を送る範囲（登録・公演日がこの日数以内のライブ。NoticePushes）
     const LIVE_DAYS = 30;
@@ -38,6 +40,8 @@ class MyPageNotices
         }
         $notices = [];
         $marks = MyPageNoticeRead::where('external_user_id', $user->id)->where(fn ($q) => $q->where('key', 'like', 'read:%')->orWhere('key', 'like', 'seen:%'))->pluck('key');
+        static::$sentTimes = MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'like', 'sent:%')->get(['key', 'created_at'])
+            ->mapWithKeys(fn ($m) => [substr($m->key, 5) => $m->created_at])->all();
         static::$readKeys = $marks->filter(fn ($k) => str_starts_with($k, 'read:'))->mapWithKeys(fn ($k) => [substr($k, 5) => true])->all();
         static::$seenKeys = $marks->filter(fn ($k) => str_starts_with($k, 'seen:'))->mapWithKeys(fn ($k) => [substr($k, 5) => true])->all();
         // 都道府県が未設定の会場（その場で都道府県を選べる）
@@ -88,7 +92,24 @@ class MyPageNotices
                 'venue_prefecture' => collect($n['venues'])->map(fn ($v) => ['type' => 'venue_prefecture', 'key' => static::venueKey($v['venue']), 'venues' => [$v], 'time' => null]),
                 default => [],
             };
-        })->sortByDesc(fn ($n) => $n['time'] ? $n['time']->getTimestamp() : -1)->values()->take(static::LIMIT)->values();
+        })
+            // 一覧は届いた通知の記録：送った記録（'sent:キー'）の日時に並べる。記録を始める前（RECORD_START より前）の分は、
+            // 種類ごとの日時（コメント・投稿は書いた日時、今日の公演は公演の日の9時、ライブは LIVE_HISTORY_FROM 以降の更新日時）。
+            // 記録の無いもの（通知が来ていない）は出さない。都道府県が未設定の会場は通知の記録ではないので、そのまま
+            ->map(function ($n) {
+                if ($n['type'] === 'venue_prefecture') {
+                    return $n;
+                }
+                $n['time'] = static::$sentTimes[$n['key']] ?? ($n['time'] && $n['time']->lt(static::RECORD_START) ? $n['time'] : null);
+                // 一覧を通知の記録にした日より前の通知は出さない（どの種類も）
+                if ($n['time'] && $n['time']->toDateString() < static::LIVE_HISTORY_FROM) {
+                    $n['time'] = null;
+                }
+
+                return $n;
+            })
+            ->reject(fn ($n) => $n['type'] !== 'venue_prefecture' && !$n['time'])
+            ->sortByDesc(fn ($n) => $n['time'] ? $n['time']->getTimestamp() : -1)->values()->take(static::LIMIT)->values();
     }
 
     // 一覧に出すお知らせの key（一覧の data-key と同じ。ライブは First Listens・Welcome Back・Complete を別に）。一覧に出る LIMIT 件だけ
@@ -203,9 +224,9 @@ class MyPageNotices
         };
 
         if ($user->is_yuki) {
-            // 登録した新しい順。1公演ずつ計算が重いので、新しい方から計算して、通知が LIMIT 件そろったら止める
+            // 更新した新しい順。1公演ずつ計算が重いので、新しい方から計算して、通知が LIMIT 件そろったら止める
             $setlists = SlSetlist::with('artist')->where('date', '<=', now()->toDateString())
-                ->orderByDesc('created_at')->orderByDesc('id')->get();
+                ->orderByRaw('coalesce(updated_at, created_at) desc nulls last')->orderByDesc('id')->get();
             foreach ($setlists as $setlist) {
                 $rows[] = $unread(static::liveRowForSetlist($setlist));
                 if (static::liveNoticeCount($rows) >= static::LIMIT) {
@@ -213,16 +234,34 @@ class MyPageNotices
                 }
             }
         } else {
-            // 登録した新しい順（通知が LIMIT 件そろったら止める）
+            // 更新した新しい順（通知が LIMIT 件そろったら止める）
             $attendances = $user->attendances()
                 ->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist', 'slSetlist', 'externalUser'])
-                ->orderByDesc('created_at')->orderByDesc('id')->get();
+                ->orderByRaw('coalesce(updated_at, created_at) desc nulls last')->orderByDesc('id')->get();
             foreach ($attendances as $attendance) {
                 if (!$attendance->is_planned) {
                     $rows[] = $unread(static::liveRowForAttendance($attendance));
                     if (static::liveNoticeCount($rows) >= static::LIMIT) {
                         break;
                     }
+                }
+            }
+        }
+
+        // ブラウザの通知を送った公演で、上の新しい順の範囲に入らなかったもの（ずっと前に登録しておいた公演）も入れる
+        $have = array_flip(array_column($rows, 'key'));
+        $sentIds = collect(array_keys(static::$sentTimes))
+            ->map(fn ($k) => preg_match('/^(?:live|welcome|complete):(sl:)?(\d+)$/', $k, $m) ? [$m[1] === 'sl:', (int) $m[2]] : null)
+            ->filter(fn ($x) => $x && $x[0] === (bool) $user->is_yuki && !isset($have['live:' . ($x[0] ? 'sl:' : '') . $x[1]]))
+            ->map(fn ($x) => $x[1])->unique()->values();
+        if ($sentIds->isNotEmpty()) {
+            if ($user->is_yuki) {
+                foreach (SlSetlist::with('artist')->whereIn('id', $sentIds)->get() as $setlist) {
+                    $rows[] = $unread(static::liveRowForSetlist($setlist));
+                }
+            } else {
+                foreach ($user->attendances()->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist', 'slSetlist', 'externalUser'])->whereIn('id', $sentIds)->get() as $attendance) {
+                    $rows[] = $unread(static::liveRowForAttendance($attendance));
                 }
             }
         }
@@ -234,7 +273,7 @@ class MyPageNotices
     public static function liveRowForSetlist(SlSetlist $setlist): array
     {
         $key = 'live:sl:' . $setlist->id;
-        $row = Cache::remember('mypage_notice:v13:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
+        $row = Cache::remember('mypage_notice:v14:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
             $songs = [];
             $completes = [];
             $completeUrl = null;
@@ -278,7 +317,7 @@ class MyPageNotices
     {
         $key = 'live:' . $attendance->id;
         $tour = $attendance->attendedTour;
-        $row = Cache::remember('mypage_notice:v13:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
+        $row = Cache::remember('mypage_notice:v14:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
             [$stats, , , $context] = app(AttendanceController::class)->liveStatsFor($attendance);
             // 新曲は入れない（First Listens の「新曲を除く」と同じ）。初めて行ったアーティストのライブは出さない
             $firstTime = $context && !static::heardBefore($context['heard'], $context['show']);
@@ -303,13 +342,27 @@ class MyPageNotices
     // ライブの行から出る通知の数（First Listens・Welcome Back・Complete はそれぞれ1件）
     private static function liveNoticeCount(array $rows): int
     {
-        return array_sum(array_map(fn ($row) => (int) (bool) $row['first'] + (int) !empty($row['welcome']) + (int) (bool) $row['completes'], $rows));
+        // 届いた日時の分からない行（通知が来ていない）は一覧に出ないので数えない
+        return array_sum(array_map(fn ($row) => $row['time'] ? (int) (bool) $row['first'] + (int) !empty($row['welcome']) + (int) (bool) $row['completes'] : 0, $rows));
     }
 
-    // ライブのお知らせの日時（一覧を新しい順に並べるのに使う）：登録した日時
+    // 一覧を通知の記録にした日。これより前の通知は一覧に出さない（どの種類も）
+    const LIVE_HISTORY_FROM = '2026-12-20';
+    // 通知を送った記録を残し始めた日時。これ以降は記録のある通知だけを一覧に出す
+    const RECORD_START = '2026-12-23 00:00:00';
+
+    // 通知が届いた日時（送った記録の無い、記録を始める前に送った分）：最後に更新した日時。LIVE_HISTORY_FROM 以降で、そのとき通知を送る範囲
+    // （30日以内に登録したか、公演日が30日以内。NoticePushes::inLiveWindow）だったものだけ。範囲の外（昔の公演を直しただけ）は通知が来ていないので null
     private static function noticeTime($model): ?\Illuminate\Support\Carbon
     {
-        return $model->created_at;
+        $at = $model->updated_at ?? $model->created_at;
+        if (!$at || $at->toDateString() < static::LIVE_HISTORY_FROM) {
+            return null;
+        }
+        $since = $at->copy()->subDays(static::LIVE_DAYS);
+        $date = substr((string) ($model instanceof SlSetlist ? $model->date : $model->attended_date?->format('Y-m-d')), 0, 10);
+
+        return ($model->created_at && $model->created_at->gte($since)) || ($date !== '' && $date >= $since->toDateString()) ? $at : null;
     }
 
     // Welcome Back のお知らせに出す、あいた年数（この年数以上振りに聴いた曲だけ）
