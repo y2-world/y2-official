@@ -27,11 +27,6 @@ class EditDbSetlist extends EditRecord
                 ->label('ツアー・ライブ情報を編集')
                 ->icon('heroicon-o-pencil-square')
                 ->url(fn () => \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $this->record->tour_id])),
-            // パターンが1つのツアーでも、この画面に戻らずツアーのパターンの一覧を開く（tourManagementUrl は1つならその編集画面になる）
-            Actions\Action::make('manageSetlistPatterns')
-                ->label('セットリストを管理')
-                ->icon('heroicon-o-queue-list')
-                ->url(fn () => DbSetlistResource::getUrl('manage-tour', ['tourId' => $this->record->tour_id])),
             // 公開側のライブのページのこのパターン（タブのパターンはそのタブ）。マイページの人はマイページのライブのページ
             Actions\Action::make('viewPage')
                 ->label('サイトで表示')
@@ -47,7 +42,9 @@ class EditDbSetlist extends EditRecord
                         : route('mypage.user_concerts.show', ['id' => $this->record->user_concert_id] + $query);
                 })
                 ->openUrlInNewTab(),
-            Actions\DeleteAction::make(),
+            // 消したら、そのライブのライブ情報の編集画面に戻る（セットリストの一覧は閉じた）
+            Actions\DeleteAction::make()
+                ->successRedirectUrl(fn () => \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $this->record->tour_id])),
         ];
     }
 

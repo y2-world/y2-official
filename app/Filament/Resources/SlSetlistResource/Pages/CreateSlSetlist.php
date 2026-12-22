@@ -9,6 +9,7 @@ use Filament\Resources\Pages\CreateRecord;
 class CreateSlSetlist extends CreateRecord
 {
     use HasDraftAutosave;
+    use Concerns\EditsFesLineup;
 
     protected static string $resource = SlSetlistResource::class;
 

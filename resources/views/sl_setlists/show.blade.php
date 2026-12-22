@@ -353,11 +353,13 @@
                         // fes_setlistをレンダリング（type:'block'と'song'の混合対応）
                         function renderFesMixed($items, $artistIdToName, $setlistsTitle) {
                             $inSongList = false;
+                            // 混合ブロックのコーナー名の見出しの中か（閉じるときに </div> も）
+                            $inCorner = false;
                             foreach (\App\Support\Medley::liftTitles((array) $items) as $data) {
                                 $type = $data['type'] ?? 'song';
                                 if ($type === 'block') {
                                     // 開いているolを閉じる
-                                    if ($inSongList) { echo '</ol>'; $inSongList = false; }
+                                    if ($inSongList) { echo '</ol>' . ($inCorner ? '</div>' : ''); $inSongList = false; $inCorner = false; }
                                     $blockArtistId = isset($data['artist']) ? (int)$data['artist'] : null;
                                     $blockArtistName = $artistIdToName[$blockArtistId] ?? '';
                                     if (stripos($setlistsTitle, 'ap') !== false && stripos($blockArtistName, '桜井') !== false) {
@@ -421,7 +423,17 @@
                                     echo '</ol></div>';
                                 } else {
                                     // type:'song' — インターリーブ
-                                    if (!$inSongList) { echo '<ol class="setlist">'; $inSongList = true; }
+                                    // 混合ブロックの頭（mixed_block_start）でコーナー名があれば、出演者のコーナー名と同じ形で見出しを出す（押せない）
+                                    $cornerName = !empty($data['mixed_block_start']) ? trim((string) ($data['corner_label'] ?? '')) : '';
+                                    if ($cornerName !== '' && $inSongList) { echo '</ol>' . ($inCorner ? '</div>' : ''); $inSongList = false; $inCorner = false; }
+                                    if (!empty($data['mixed_block_start']) && $cornerName === '' && $inCorner) { echo '</ol></div>'; $inSongList = false; $inCorner = false; }
+                                    if (!$inSongList) {
+                                        if ($cornerName !== '') {
+                                            echo '<div class="fes-block"><p class="fes-block-artist performer-pills"><span class="performer-pill performer-pill--static">' . htmlspecialchars($cornerName, ENT_COMPAT, 'UTF-8') . '</span></p>';
+                                            $inCorner = true;
+                                        }
+                                        echo '<ol class="setlist">'; $inSongList = true;
+                                    }
                                     $artistId = isset($data['artist']) ? (is_numeric($data['artist']) ? (int)$data['artist'] : null) : null;
                                     $artistName = $artistIdToName[$artistId] ?? ($data['artist'] ?? '');
                                     if (stripos($setlistsTitle, 'ap') !== false && stripos($artistName, '桜井') !== false) {
@@ -449,12 +461,26 @@
                             $medleyTitle = !$isMedley ? trim((string) ($data['medley_title'] ?? '')) : '';
                                     if ($medleyTitle !== '') { echo '<li>' . htmlspecialchars($medleyTitle, ENT_COMPAT, 'UTF-8') . '</li>'; $isMedley = true; $titledMedley = true; }
                                     $artistDisplay = '';
-                                    if ($artistName && $artistId) {
-                                        $artistDisplay = ' <span style="color:#999;font-size:0.75em;">/ <a href="' . url('/setlists/artists', $artistId) . '" style="color:#999;">' . htmlspecialchars($artistName, ENT_COMPAT, 'UTF-8') . '</a></span>';
+                                    // 表示形式（単独ライブ・出演者のまとまりと同じ）：スラッシュは「/ 共演者・アーティスト」（歌ったアーティスト）、アーティスト表記ありは曲のアーティスト欄
+                                    $songFeaturingType = $data['featuring_type'] ?? 'guest';
+                                    $songCredit = $songFeaturingType === 'credit' && empty($data['featuring']) ? $sm?->setlistCredit() : null;
+                                    if ($songFeaturingType === 'artist' && !empty($data['featuring'])) {
+                                        $artistDisplay = ' <span style="color:#999;font-size:0.75em;">/ ' . htmlspecialchars($data['featuring'], ENT_COMPAT, 'UTF-8') . '</span>';
+                                    } elseif ($songCredit) {
+                                        $artistDisplay = ' <span style="color:#999;font-size:0.75em;">/ ' . htmlspecialchars($songCredit, ENT_COMPAT, 'UTF-8') . '</span>';
+                                    } elseif ($artistName && $artistId) {
+                                        // 2人以上で歌った曲（co_artists）は「, 」でつなぐ（Database と同じ）
+                                        $songSingers = collect(\App\Support\Performers::ids($data))->map(function ($sid) use ($artistIdToName, $setlistsTitle) {
+                                            $sname = $artistIdToName[$sid] ?? \App\Models\Artist::whereKey($sid)->value('name');
+                                            if (!$sname) return null;
+                                            if (stripos($setlistsTitle, 'ap') !== false && stripos($sname, '桜井') !== false) $sname = str_ireplace('桜井', '櫻井', $sname);
+                                            return '<a href="' . url('/setlists/artists', $sid) . '" style="color:#999;">' . htmlspecialchars($sname, ENT_COMPAT, 'UTF-8') . '</a>';
+                                        })->filter()->implode(', ');
+                                        $artistDisplay = ' <span style="color:#999;font-size:0.75em;">/ ' . $songSingers . '</span>';
                                     } elseif ($artistName) {
                                         $artistDisplay = ' <span style="color:#999;font-size:0.75em;">/ ' . htmlspecialchars($artistName, ENT_COMPAT, 'UTF-8') . '</span>';
                                     }
-                                    if (!empty($data['featuring'])) {
+                                    if (!empty($data['featuring']) && $songFeaturingType !== 'artist') {
                                         $artistDisplay .= ' <span style="color:#999;font-size:0.75em;">' . htmlspecialchars($data['featuring'], ENT_COMPAT, 'UTF-8') . '</span>';
                                     }
                                     if ($isMedley) {
@@ -467,7 +493,7 @@
                                     }
                                 }
                             }
-                            if ($inSongList) echo '</ol>';
+                            if ($inSongList) echo '</ol>' . ($inCorner ? '</div>' : '');
                         }
                     @endphp
 

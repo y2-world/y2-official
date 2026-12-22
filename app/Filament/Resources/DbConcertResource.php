@@ -20,9 +20,9 @@ class DbConcertResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-calendar';
 
-    protected static ?string $navigationLabel = 'ツアー・ライブ情報';
+    protected static ?string $navigationLabel = 'ツアー・ライブ';
 
-    protected static ?string $modelLabel = 'ツアー・ライブ情報';
+    protected static ?string $modelLabel = 'ツアー・ライブ';
 
     protected static ?string $navigationGroup = 'Database';
 
@@ -191,6 +191,7 @@ class DbConcertResource extends Resource
                     ->label('終了日')
                     ->date('Y.m.d')
                     ->sortable(),
+                static::updatedAtColumn(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('artist_id')
@@ -245,30 +246,24 @@ class DbConcertResource extends Resource
         return [
             Tables\Columns\TextColumn::make('type')
                 ->label('タイプ')
-                ->formatStateUsing(fn ($state) => match((int) $state) {
+                // イベントでフェスのチェックがあるものは「フェス」
+                ->formatStateUsing(fn ($state, $record) => match((int) $state) {
                     0 => 'ツアー',
                     1 => '単発ライブ',
-                    2 => 'イベント',
+                    2 => !empty($record->fes) ? 'フェス' : 'イベント',
                     default => '-',
                 })
                 ->sortable(),
-            // フェス：イベントの行だけスイッチを出し、一覧でそのまま切り替える。並びが動かないよう更新日時は変えない
-            Tables\Columns\ToggleColumn::make('fes')
-                ->label('フェス')
-                ->disabled(fn ($record) => (string) $record->type !== '2')
-                ->extraAttributes(fn ($record) => (string) $record->type !== '2' ? ['style' => 'visibility: hidden'] : [])
-                ->updateStateUsing(function ($record, $state) {
-                    if ((string) $record->type !== '2') {
-                        return $record->fes;
-                    }
-                    $record->timestamps = false;
-                    $record->fes = (bool) $state;
-                    $record->save();
-
-                    return $record->fes;
-                })
-                ->visible(fn () => !AdminData::isMember()),
         ];
+    }
+
+    // 更新日時の列（ライブ一覧とアーティストごとのライブで同じもの）
+    public static function updatedAtColumn(): Tables\Columns\TextColumn
+    {
+        return Tables\Columns\TextColumn::make('updated_at')
+            ->label('更新日時')
+            ->dateTime('Y.m.d H:i')
+            ->sortable();
     }
 
     public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder

@@ -15,11 +15,18 @@ class ManageTourSetlists extends ListRecords
 {
     protected static string $resource = DbSetlistResource::class;
 
-    public int $tourId;
+    public int $tourId = 0;
 
-    public function mount(): void
+    // ライブ情報の編集画面の中（EmbeddedTourSetlists）では、ライブの id を受け取る。
+    // この画面（/tour/{tourId}）は使わなくなったので、開いたらライブ情報の編集画面に移す（パターンの一覧はその中にある）
+    public function mount(?int $embeddedTourId = null): void
     {
-        $this->tourId = (int) request()->route('tourId');
+        if ($embeddedTourId === null) {
+            $this->redirect(DbConcertResource::getUrl('edit', ['record' => (int) request()->route('tourId')]));
+
+            return;
+        }
+        $this->tourId = $embeddedTourId;
         abort_unless(AdminData::query('concert')->whereKey($this->tourId)->exists(), 404);
 
         parent::mount();

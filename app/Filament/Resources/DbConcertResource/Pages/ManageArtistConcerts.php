@@ -31,7 +31,7 @@ class ManageArtistConcerts extends ListRecords
         $selectedArtistId = $this->selectedArtistId();
         $artistName = $selectedArtistId ? AdminData::query('artist')->find($selectedArtistId)?->name : null;
 
-        return $artistName ? $artistName . ' ツアー・ライブ情報' : 'ツアー・ライブ情報';
+        return $artistName ? $artistName . ' ツアー・ライブ' : 'ツアー・ライブ';
     }
 
     private function selectedArtistId(): ?int
@@ -67,7 +67,7 @@ class ManageArtistConcerts extends ListRecords
         return DbConcertResource::table($table)
             ->columns([
                 Tables\Columns\TextColumn::make('title')
-                    ->label('ツアー・ライブ情報')
+                    ->label('ツアー・ライブ')
                     ->width('18rem')
                     ->limit(32)
                     ->tooltip(fn ($state) => $state)
@@ -76,6 +76,7 @@ class ManageArtistConcerts extends ListRecords
                 ...DbConcertResource::typeColumns(),
                 Tables\Columns\TextColumn::make('date1')->label('開始日')->date('Y.m.d')->sortable(),
                 Tables\Columns\TextColumn::make('date2')->label('終了日')->date('Y.m.d')->sortable(),
+                DbConcertResource::updatedAtColumn(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('artist_id')
@@ -104,11 +105,11 @@ class ManageArtistConcerts extends ListRecords
                     ->query(fn ($query, array $data) => filled($data['value']) ? $query->whereYear('date1', $data['value']) : $query),
             ])
             ->actions([
+                // ライブ情報の編集（セットリストはその画面の中で）
                 Tables\Actions\Action::make('manageTour')
-                    ->label('セットリストを管理')
-                    ->icon('heroicon-o-queue-list')
-                    ->button()
-                    ->url(fn ($record) => \App\Filament\Resources\DbSetlistResource::tourManagementUrl($record->id)),
+                    ->label('編集')
+                    ->icon('heroicon-m-pencil-square')
+                    ->url(fn ($record) => \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $record->id])),
                 Tables\Actions\DeleteAction::make(),
             ])
             // 更新日時の新しい順。PostgreSQL は新しい順だと更新日時が空の行（古いデータ）をいちばん上に出すので、最後に回す

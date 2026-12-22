@@ -802,6 +802,9 @@ class DbSetlistResource extends Resource
 
     protected static ?int $navigationSort = 21;
 
+    // メニューには出さない（セットリストはライブ情報の編集画面の中で）
+    protected static bool $shouldRegisterNavigation = false;
+
     // 管理者は公式のセットリスト、マイページの人は自分のセットリスト（AdminData）
     public static function getModel(): string
     {
@@ -877,6 +880,8 @@ class DbSetlistResource extends Resource
                                     $set('_artist_id', $record->tour->artist_id);
                                 }
                             })
+                            // ライブ情報の編集画面の中（パターンが1つ）では、アーティスト・ツアーは決まっているので出さない
+                            ->hidden(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistEditor)
                             ->dehydrated(false),
 
                         Forms\Components\Select::make('tour_id')
@@ -891,7 +896,9 @@ class DbSetlistResource extends Resource
                             ->in(fn () => AdminData::query('concert')->pluck('id')->map(fn ($id) => (string) $id)->all())
                             ->searchable()
                             ->native(false)
-                            ->required(),
+                            ->required()
+                            ->hidden(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistEditor)
+                            ->dehydratedWhenHidden(),
 
                         Forms\Components\TextInput::make('row')
                             ->label('段')
@@ -951,6 +958,13 @@ class DbSetlistResource extends Resource
                         // 既存のアーティストを選ぶと tab_artist_id、「＋」で入れた名前は登録せず tab_label（表示だけ）
                         Forms\Components\Select::make('_tab')
                             ->label('アーティスト・コーナー名')
+                            // フェスのライブのときだけ（もう入っているパターンは、消せるようにフェスでなくても出す）
+                            ->visible(function (Get $get, $record) {
+                                $tour = filled($get('tour_id')) ? AdminData::query('concert')->find($get('tour_id')) : null;
+
+                                return ($tour && (int) $tour->type === 2 && !empty($tour->fes))
+                                    || filled($record?->tab_artist_id) || filled($record?->tab_label);
+                            })
                             // 並びはアーティストの欄と同じ
                             ->options(fn () => AdminData::artistOptions())
                             ->searchable()
@@ -970,7 +984,10 @@ class DbSetlistResource extends Resource
                         Forms\Components\Hidden::make('tab_artist_id'),
                         Forms\Components\Hidden::make('tab_label'),
                     ])
-                    ->columns(2),
+                    ->columns(2)
+                    // ライブ情報の編集画面の中では、初めは閉じておく（見出しを押すと開く）
+                    ->collapsible(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistEditor)
+                    ->collapsed(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistEditor),
 
                 Forms\Components\Tabs::make('setlist_input_mode')
                     ->contained(false)

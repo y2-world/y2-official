@@ -139,7 +139,7 @@ class SlSetlistResource extends Resource
                 $item = array_shift($preservedByTitle[$title]);
             } else {
                 // 一括入力で新しく入った行（確認のダイアログと新しい曲の登録は、この行だけを見る）
-                $item = static::bulkItem($title, $artistId);
+                $item = static::bulkItem($title, static::songArtistFor($title, $featuring, $featuringType, $artistId ? (int) $artistId : null));
                 $added[] = $item['_uuid'];
             }
             $item['featuring'] = $featuring;
@@ -172,6 +172,583 @@ class SlSetlistResource extends Resource
         $set('data._bulk_encore_items', \App\Support\EncoreFormGroups::toItems((array) $get('data._encore_groups', true)), true);
         static::syncBulkLiveSongs(array_slice($sections, 1), '_bulk_encore_items', '_bulk_encore_uuids', $artistId, $get, $set);
         $set('data._encore_groups', \App\Support\EncoreFormGroups::fromItems((array) $get('data._bulk_encore_items', true)), true);
+    }
+
+    // フェスの1行の曲：出演者のまとまりはその中の曲、混合フェスの曲はその行
+    private static function fesSongItems(array $block): array
+    {
+        return ($block['type'] ?? 'block') === 'song' ? [$block] : array_values((array) ($block['songs'] ?? []));
+    }
+
+    // 混合フェスの形か（曲があって、全部が曲ごとの行）
+    public static function isMixedFesItems(array $setlist, array $encore): bool
+    {
+        $items = array_merge(array_values($setlist), array_values($encore));
+
+        return $items !== [] && collect($items)->every(fn ($item) => ($item['type'] ?? 'song') === 'song');
+    }
+
+    // 混合フェスの曲の「詳細設定」（単独ライブと同じ。表示形式「スラッシュ」で、共演者・アーティストに歌ったアーティストを入れる）
+    public static function mixedSongDetails(): Forms\Components\Section
+    {
+        return Forms\Components\Section::make('詳細設定')->schema([
+            Forms\Components\Grid::make(2)->schema([
+                Forms\Components\Toggle::make('medley')->label('メドレー (2曲目以降)')->inline(false)->default(false)->live(),
+                // 別表記はメドレーの右隣
+                Forms\Components\TextInput::make('alternative_title')->label('別表記')->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))->maxLength(255),
+                Forms\Components\TextInput::make('medley_title')->label('メドレーのタイトル')
+                    ->visible(fn (Forms\Get $get) => (bool) $get('medley'))->maxLength(255)->columnSpanFull(),
+            ]),
+            // 共演者・アーティストは表示形式の隣
+            Forms\Components\Grid::make(2)->schema([
+                Forms\Components\Select::make('featuring_type')->label('表示形式')->options([
+                    'guest' => 'なし',
+                    'artist' => 'スラッシュ',
+                    'credit' => 'アーティスト表記あり',
+                ])->default('guest')->placeholder('なし')->selectablePlaceholder(false),
+                Forms\Components\TextInput::make('featuring')->label('共演者・アーティスト')->maxLength(255),
+            ]),
+        ])->collapsible()->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))->compact()->columnSpanFull();
+    }
+
+    // 曲を選んだら、アーティストをその曲のアーティスト（帰属元）にする
+    public static function setSongOwner($song, Forms\Set $set): void
+    {
+        if (is_numeric($song) && ($owner = SlSong::whereKey((int) $song)->value('artist_id'))) {
+            $set('artist', (int) $owner);
+        }
+    }
+
+    // 混合フェスの一括入力の1行を曲の行にする。アーティストはその曲の帰属元（曲のアーティスト。新しい曲は探したアーティスト）。
+    // 「/」の後ろ（$names）は歌ったアーティストで、共演者・アーティストに表示形式「スラッシュ」で入れる。「#」は共演者（表示形式「なし」）。
+    // 今ある曲で「/」も「#」も無ければ、共演者・アーティストと表示形式はそのまま
+    public static function mixedBulkLine(array $item, array $names, ?string $hash, ?int $ownerGuess, bool $preserved): array
+    {
+        unset($item['co_artists'], $item['artists']);
+        $item['type'] = 'song';
+        $owner = is_numeric($item['song'] ?? null) ? SlSong::whereKey((int) $item['song'])->value('artist_id') : null;
+        if ($owner) {
+            $item['artist'] = (string) $owner;
+        } elseif (!$preserved || blank($item['artist'] ?? null)) {
+            $item['artist'] = $ownerGuess ? (string) $ownerGuess : null;
+        }
+        if ($names !== []) {
+            $item['featuring'] = implode(', ', $names) . ($hash !== null ? ' ' . $hash : '');
+            $item['featuring_type'] = 'artist';
+        } elseif ($hash !== null || !$preserved) {
+            $item['featuring'] = $hash;
+            $item['featuring_type'] = 'guest';
+        }
+
+        return $item;
+    }
+
+    // 混合フェスの曲のアーティストは1人。$performers（id か「new:名前」）の1人目をアーティストに、2人目からは共演者の文字（「& 名前 & 名前」）の頭に
+    public static function singleSinger(array $performers, ?string $featuring): array
+    {
+        $performers = array_values(array_filter($performers, fn ($v) => filled($v)));
+        $others = collect(array_slice($performers, 1))
+            ->map(fn ($v) => static::newArtistName($v) ?? (is_numeric($v) ? \App\Models\Artist::whereKey((int) $v)->value('name') : null))
+            ->filter()->map(fn ($name) => '& ' . $name)->implode(' ');
+        $featuring = trim($others . (filled($featuring) ? ' ' . $featuring : ''));
+
+        return [isset($performers[0]) ? (string) $performers[0] : null, $featuring !== '' ? $featuring : null];
+    }
+
+    // 出演者のまとまりを、曲ごとの行にする（曲ごとに、そのまとまりのアーティスト）。曲ごとの行はそのまま。アンコールの区切りは1曲目に
+    public static function flattenFesBlocks(array $items): array
+    {
+        $result = [];
+        foreach (array_values($items) as $item) {
+            $item = (array) $item;
+            if (($item['type'] ?? 'block') !== 'block') {
+                unset($item['mixed_block_start'], $item['corner_label']);
+                if (!empty($item['co_artists']) || count((array) ($item['artists'] ?? [])) > 1) {
+                    [$item['artist'], $item['featuring']] = static::singleSinger(
+                        array_values(array_unique(array_map('strval', array_merge(static::performerState($item['artist'] ?? null, $item['co_artists'] ?? null), (array) ($item['artists'] ?? []))))), $item['featuring'] ?? null);
+                }
+                unset($item['co_artists'], $item['artists']);
+                $result[] = $item;
+                continue;
+            }
+            $ids = array_values(array_unique(array_map('intval', array_filter(
+                array_merge(\App\Support\Performers::ids($item), (array) ($item['artists'] ?? [])), 'is_numeric'))));
+            foreach (array_values((array) ($item['songs'] ?? [])) as $i => $song) {
+                // アーティストは曲の帰属元（無ければそのまとまりのアーティスト）。歌ったのはそのまとまりの出演者（表示形式「スラッシュ」）
+                $owner = is_numeric($song['song'] ?? null) ? SlSong::whereKey((int) $song['song'])->value('artist_id') : null;
+                $singers = collect($ids)->map(fn ($id) => \App\Models\Artist::whereKey($id)->value('name'))->filter()->implode(', ');
+                $own = trim((string) ($song['featuring'] ?? ''));
+                // 曲にもう「スラッシュ」の共演者・アーティストがあれば、それが歌ったアーティストの書き方なのでそのまま
+                $featuring = ($song['featuring_type'] ?? 'guest') === 'artist' && $own !== ''
+                    ? $own
+                    : trim($singers . ($own !== '' ? ' ' . $own : ''));
+                $row = array_merge((array) $song, [
+                    'type' => 'song',
+                    'artist' => $owner ? (string) $owner : (isset($ids[0]) ? (string) $ids[0] : null),
+                    'featuring' => $featuring !== '' ? $featuring : null,
+                    'featuring_type' => $featuring !== '' ? 'artist' : ($song['featuring_type'] ?? 'guest'),
+                ]);
+                unset($row['co_artists'], $row['artists'], $row['encore_block_start']);
+                if ($i === 0 && !empty($item['encore_block_start'])) $row['encore_block_start'] = true;
+                $result[] = $row;
+            }
+        }
+
+        return $result;
+    }
+
+    // Database のそのフェス（イベント）が混合フェスか。Database に無ければ null
+    public static function isMixedFesTitle(?string $title): ?bool
+    {
+        $concerts = filled($title) ? DbConcert::where('type', '2')->where('fes', true)->where('title', $title)->get() : collect();
+        if ($concerts->isEmpty()) return null;
+
+        return $concerts->contains(fn ($c) => $c->is_guest && blank($c->guest_of));
+    }
+
+    // フェスのまとまり・混合フェスの曲の「アーティスト」の選択肢（全アーティスト）
+    public static function fesArtistOptions(?string $title, array $state): array
+    {
+        static $cache = [];
+        $key = (string) $title . '|' . json_encode(array_values($state));
+        if (isset($cache[$key])) return $cache[$key];
+        // 全アーティストから選ぶ
+        $options = \App\Models\Artist::orderBy('id')->pluck('name', 'id')->all();
+        // 今入っている人は、出演者に無くても出す
+        $current = collect($state)->filter(fn ($v) => is_numeric($v) && !isset($options[(int) $v]))->map(fn ($v) => (int) $v)->all();
+
+        return $cache[$key] = $options + ($current ? \App\Models\Artist::whereIn('id', $current)->pluck('name', 'id')->all() : []);
+    }
+
+    // 出演者のセットリストの曲（「セットリストを編集」のダイアログの通常入力。歌った人は同じダイアログの artist）
+    public static function fesBlockSongsRepeater(): Forms\Components\Repeater
+    {
+        return Forms\Components\Repeater::make('songs')
+                                    ->hiddenLabel()
+                                    ->schema([
+                                        Forms\Components\Hidden::make('_uuid')
+                                            ->default(fn() => \Illuminate\Support\Str::uuid()->toString()),
+                                        Forms\Components\Select::make('song')
+                                            ->label('曲名')
+                                            ->required()
+                                            ->afterStateHydrated(fn(Forms\Components\Select $component, $state) => $component->state($state !== null ? (int)$state : null))
+                                            ->options(fn() => static::songOptionsWithUnlinkedDbSongs())
+                                            ->searchable()
+                                            ->native(false)
+                                            ->live()
+                                            ->afterStateUpdated(function ($state, $set) {
+                                        $set('song', static::resolveSongOptionValue($state));
+                                        // 曲を差し替えても別表記・共演者は残す
+                                        DbSetlistResource::clearSongDetails($set);
+                                    })
+                                            ->createOptionForm([
+                                                Forms\Components\TextInput::make('title')
+                                                    ->label('曲名')
+                                                    ->required()
+                                                    ->maxLength(255),
+                                            ])
+                                            ->createOptionUsing(function (array $data, Forms\Get $get): int {
+                                                $artistId = $get('../../artist');
+                                                $song = \App\Models\SlSong::firstOrCreate(
+                                                    ['title' => $data['title'], 'artist_id' => $artistId],
+                                                    []
+                                                );
+                                                return $song->id;
+                                            })
+                                            ->columnSpanFull(),
+                                        // 単独ライブと同じく、曲名以外の設定は「詳細設定」に折りたたむ
+                                        Forms\Components\Section::make('詳細設定')
+                                            ->schema([
+                                            Forms\Components\Grid::make(2)->schema([
+                                                Forms\Components\Toggle::make('medley')
+                                                    ->label('メドレー (2曲目以降)')
+                                                    ->inline(false)
+                                                    ->default(false)
+                                                    ->live()
+                                                    ->dehydrated(),
+                                                // 別表記はメドレーの右隣
+                                                Forms\Components\TextInput::make('alternative_title')
+                                                    ->label('別表記')
+                                                    // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
+                                                    ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
+                                                    ->maxLength(255)
+                                                    ->dehydrated(),
+                                                // メドレーにチェックしたときだけ出す（タイトルのあるメドレーは少ない）。メドレーのどの曲に入れても、メドレーの曲の上にタイトルの行を出し、曲番はその行に付ける
+                                                Forms\Components\TextInput::make('medley_title')
+                                                    ->label('メドレーのタイトル')
+                                                    ->visible(fn (Forms\Get $get) => (bool) $get('medley'))
+                                                    ->maxLength(255)->columnSpanFull(),
+                                            ]),
+                                            // 共演者は表示形式の隣
+                                            Forms\Components\Grid::make(2)->schema([
+                                                Forms\Components\Select::make('featuring_type')
+                                                    ->label('表示形式')
+                                                    ->options([
+                                                        'guest' => 'なし',
+                                                        'artist' => 'スラッシュ',
+                                                        // 共演したときだけ、曲のアーティスト欄（credit。例：絢香 × コブクロ）を「曲名 / アーティスト」で出す（ふだんは出さない）
+                                                        'credit' => 'アーティスト表記あり',
+                                                    ])
+                                                    ->default('guest')
+                                                    ->placeholder('なし')
+                                                    ->selectablePlaceholder(false)
+                                                    ->dehydrated(),
+                                                Forms\Components\TextInput::make('featuring')
+                                                    ->label('共演者')
+                                                    ->maxLength(255)
+                                                    ->dehydrated(),
+                                            ]),
+                                            ])
+                                            ->collapsible()
+                                            ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
+                                            ->compact()
+                                            ->columnSpanFull(),
+                                    ])
+                                    ->columns(1)
+                                    ->defaultItems(1)
+                                    ->reorderable()
+                                    // 曲番：公開ページと同じく、ブロックごとに1から（メドレーの2曲目以降は番号なし）
+                                    ->itemLabel(function (array $state, $component): ?string {
+                                        $number = 0;
+                                        foreach ((array) $component->getState() as $item) {
+                                            if (empty($item['medley'])) {
+                                                $number++;
+                                            }
+                                            if (($item['_uuid'] ?? null) === ($state['_uuid'] ?? null)) {
+                                                return empty($item['medley']) ? (string) $number : '';
+                                            }
+                                        }
+                                        return (string) ($number + 1);
+                                    })
+                                    ->addActionLabel('曲を追加')
+            ->defaultItems(0)
+            ->columnSpanFull();
+    }
+
+    // 出演者のセットリストのダイアログ（通常入力・一括入力）。App\Filament\Resources\SlSetlistResource\Pages\Concerns\EditsFesLineup
+    public static function fesBlockSetlistForm(): array
+    {
+        return [
+            Forms\Components\Hidden::make('artist'),
+            Forms\Components\Hidden::make('_added')->default([]),
+            Forms\Components\Tabs::make('fes_block_input_mode')
+                ->contained(false)
+                ->tabs([
+                    Forms\Components\Tabs\Tab::make('通常入力')->schema([static::fesBlockSongsRepeater()]),
+                    Forms\Components\Tabs\Tab::make('一括入力')->schema([
+                        Forms\Components\Textarea::make('_bulk')
+                            ->hiddenLabel()
+                            ->rows(15)
+                            ->placeholder("曲名を1行ずつ入力")
+                            ->helperText(new HtmlString('共演者は「曲名 #共演者」または「曲名 / アーティスト名」。')),
+                        Forms\Components\Actions::make([
+                            Forms\Components\Actions\Action::make('applyBlockBulk')
+                                ->label('通常入力に反映')
+                                ->action(fn (Forms\Get $get, Forms\Set $set) => static::applyBlockBulk($get, $set)),
+                        ])->key('blockBulkActions'),
+                    ]),
+                ]),
+        ];
+    }
+
+    // 曲ごとにアーティストを付けるまとまり（混合フェス）のページの入力（通常入力・一括入力）。EditFesPerformer
+    public static function fesSongRunForm(): array
+    {
+        return [
+            Forms\Components\Hidden::make('_added')->default([]),
+            Forms\Components\Tabs::make('fes_songs_input_mode')
+                ->contained(false)
+                ->tabs([
+                    Forms\Components\Tabs\Tab::make('通常入力')->schema([
+                        Forms\Components\Repeater::make('items')
+                            ->hiddenLabel()
+                            ->schema([
+                                Forms\Components\Hidden::make('_uuid')
+                                    ->default(fn () => \Illuminate\Support\Str::uuid()->toString()),
+                                Forms\Components\Hidden::make('type')->default('song'),
+                                Forms\Components\Select::make('song')
+                                    ->label('曲名')
+                                    ->required()
+                                    ->options(fn () => static::songOptionsWithUnlinkedDbSongs())
+                                    ->afterStateHydrated(fn (Forms\Components\Select $component, $state) => $component->state(is_numeric($state) ? (int) $state : $state))
+                                    ->searchable()
+                                    ->native(false)
+                                    ->live()
+                                    ->afterStateUpdated(function ($state, $set, Forms\Get $get) {
+                                        $set('song', static::resolveSongOptionValue($state));
+                                        DbSetlistResource::clearSongDetails($set);
+                                        static::setSongOwner($get('song'), $set);
+                                    })
+                                    ->createOptionForm([
+                                        Forms\Components\TextInput::make('title')->label('曲名')->required()->maxLength(255),
+                                    ])
+                                    ->createOptionUsing(fn (array $data, Forms\Get $get): int => \App\Models\SlSong::firstOrCreate(
+                                        ['title' => $data['title'], 'artist_id' => is_numeric($get('artist')) ? (int) $get('artist') : null], []
+                                    )->id),
+                                // その曲のアーティスト（1人）。一緒に歌った人は「共演者」（詳細設定）に文字で入れる
+                                Forms\Components\Select::make('artist')
+                                    ->label('アーティスト')
+                                    ->options(fn ($state) => static::fesArtistOptions(null, is_numeric($state) ? [$state] : [])
+                                        // 一括入力で入れた、まだ登録されていないアーティスト（登録するときに作る）
+                                        + (static::newArtistName($state) !== null ? [$state => static::newArtistName($state) . '（新規）'] : []))
+                                    ->afterStateHydrated(fn (Forms\Components\Select $component, $state) => $component->state(is_numeric($state) ? (int) $state : $state))
+                                    ->searchable()
+                                    ->native(false)
+                                    ->live()
+                                    ->columnSpan(1),
+                                static::mixedSongDetails(),
+                            ])
+                            ->columns(2)
+                            ->defaultItems(0)
+                            ->reorderable()
+                            ->itemLabel(function (array $state, $component): ?string {
+                                $number = 0;
+                                foreach ((array) $component->getState() as $item) {
+                                    if (empty($item['medley'])) $number++;
+                                    if (($item['_uuid'] ?? null) === ($state['_uuid'] ?? null)) {
+                                        return empty($item['medley']) ? (string) $number : '';
+                                    }
+                                }
+
+                                return (string) ($number + 1);
+                            })
+                            ->addActionLabel('曲を追加')
+                            ->columnSpanFull(),
+                    ]),
+                    Forms\Components\Tabs\Tab::make('一括入力')->schema([
+                        Forms\Components\Textarea::make('_bulk')
+                            ->hiddenLabel()
+                            ->rows(20)
+                            ->placeholder("曲名 / アーティスト")
+                            ->helperText(new HtmlString('アーティストは「曲名 / アーティスト名」。共演者は「曲名 #共演者」。')),
+                        Forms\Components\Actions::make([
+                            Forms\Components\Actions\Action::make('applySongRunBulk')
+                                ->label('通常入力に反映')
+                                ->action(fn (Forms\Get $get, Forms\Set $set) => static::applySongRunBulk($get, $set)),
+                        ])->key('songRunBulkActions'),
+                    ]),
+                ]),
+        ];
+    }
+
+    // 曲ごとのまとまりの一括入力を、通常入力の曲にする（1行1曲「曲名 / アーティスト, アーティスト」）。今ある曲は同じ曲名なら残す
+    public static function applySongRunBulk(Forms\Get $get, Forms\Set $set): void
+    {
+        $preserved = [];
+        foreach ((array) $get('items') as $item) {
+            $preserved[static::bulkLineTitle((array) $item)][] = (array) $item;
+        }
+        $added = (array) $get('_added');
+        $items = [];
+        $unmatched = [];
+        foreach (preg_split('/\R/u', (string) $get('_bulk')) ?: [] as $line) {
+            $line = trim(preg_replace('/^\s*(?:\d+\s*[.)．、]\s*|[-*・]\s*)/u', '', trim($line)));
+            if ($line === '') continue;
+            $names = [];
+            $featuring = null;
+            if (preg_match('/^(.+)\s\/\s+(.+)$/u', $line, $m)) {
+                $line = trim($m[1]);
+                // 「曲名 / アーティスト #共演者」の「#」から後ろは共演者
+                if (preg_match('/^(.*?)\s+#\s*(.*)$/u', $m[2], $f)) {
+                    [$m[2], $featuring] = [$f[1], trim($f[2]) !== '' ? trim($f[2]) : null];
+                }
+                $names = array_values(array_filter(array_map('trim', preg_split('/[,、，]/u', $m[2]) ?: []), fn ($n) => $n !== ''));
+            }
+            // 「#」の後ろは共演者。ただし今ある曲の曲名そのもの（「Real Face #2」など）ならその曲
+            if ($featuring === null && empty($preserved[$line]) && preg_match('/^(.*?)\s+#\s*(.*)$/u', $line, $f)) {
+                [$line, $featuring] = [trim($f[1]), trim($f[2]) !== '' ? trim($f[2]) : null];
+            }
+            if ($line === '') continue;
+            $isPreserved = !empty($preserved[$line]);
+            $ownerGuess = null;
+            if ($isPreserved) {
+                $item = array_shift($preserved[$line]);
+            } else {
+                $ownerGuess = static::songArtistFor($line, implode(',', $names), 'artist', null);
+                $item = static::bulkItem($line, $ownerGuess);
+                $added[] = $item['_uuid'];
+                if (!is_numeric($item['song'])) $unmatched[] = $line;
+            }
+            $items[] = static::mixedBulkLine($item, $names, $featuring, $ownerGuess, $isPreserved);
+        }
+        $set('items', \App\Support\RepeaterKeys::byUuid($items));
+        $set('_added', array_values(array_unique($added)));
+        if ($unmatched) {
+            \Filament\Notifications\Notification::make()
+                ->title('未登録の楽曲があります')
+                ->body('保存すると新しく登録します：' . implode('、', $unmatched))
+                ->warning()
+                ->send();
+        }
+    }
+
+    // 出演者ごとの一括入力（出演者のまとまりの中。ふつうのライブの一括入力と同じ書き方）
+    private static function blockBulkSection(): Forms\Components\Section
+    {
+        return Forms\Components\Section::make('一括入力')
+            ->schema([
+                Forms\Components\Textarea::make('_bulk')
+                    ->hiddenLabel()
+                    ->rows(10)
+                    ->placeholder("曲名を1行ずつ入力")
+                    ->helperText(new HtmlString('共演者は「曲名 #共演者」または「曲名 / アーティスト名」。'))
+                    ->dehydrated(false)
+                    ->afterStateHydrated(fn (Forms\Components\Textarea $component, Forms\Get $get) => $component->state(implode("\n", array_values(array_filter(array_map(fn ($item) => static::bulkLineText((array) $item), (array) $get('songs')), fn ($l) => $l !== ''))))),
+                Forms\Components\Actions::make([
+                    Forms\Components\Actions\Action::make('applyBlockBulk')
+                        ->label('通常入力に反映')
+                        ->action(fn (Forms\Get $get, Forms\Set $set) => static::applyBlockBulk($get, $set)),
+                ]),
+            ])
+            ->collapsible()
+            ->collapsed()
+            ->compact()
+            ->hidden(fn (Forms\Get $get) => $get('type') !== 'block')
+            ->columnSpanFull();
+    }
+
+    // 出演者ごとの一括入力を、そのまとまりの曲にする。曲は、その出演者（とそのバンド）の曲から探す。今ある曲は同じ曲名なら残す（メドレーなどの設定を消さない）
+    private static function applyBlockBulk(Forms\Get $get, Forms\Set $set): void
+    {
+        $artistId = is_numeric($get('artist')) ? (int) $get('artist') : null;
+        $preserved = [];
+        foreach ((array) $get('songs') as $item) {
+            $preserved[static::bulkLineTitle((array) $item)][] = (array) $item;
+        }
+        $items = [];
+        $added = (array) $get('_added');
+        $unmatched = [];
+        foreach (preg_split('/\\R/u', (string) $get('_bulk')) ?: [] as $line) {
+            [$title, $featuring, $featuringType] = static::splitBulkFeaturing(trim(preg_replace('/^\\s*(?:\\d+\\s*[.)．、]\\s*|[-*・]\\s*)/u', '', trim($line))), $artistId);
+            if ($title === '') continue;
+            if (!empty($preserved[$title])) {
+                $item = array_shift($preserved[$title]);
+            } else {
+                $item = static::bulkItem($title, static::songArtistFor($title, $featuring, $featuringType, $artistId));
+                $added[] = $item['_uuid'];
+                if (!is_numeric($item['song'])) $unmatched[] = $title;
+            }
+            $item['featuring'] = $featuring;
+            $item['featuring_type'] = $featuring !== null ? $featuringType : (($item['featuring_type'] ?? 'guest') === 'artist' ? 'guest' : ($item['featuring_type'] ?? 'guest'));
+            $items[] = $item;
+        }
+        $set('songs', \App\Support\RepeaterKeys::byUuid($items));
+        $set('_added', array_values(array_unique($added)));
+        if ($unmatched) {
+            \Filament\Notifications\Notification::make()
+                ->title('未登録の楽曲があります')
+                ->body('保存すると新しく登録します：' . implode('、', $unmatched))
+                ->warning()
+                ->send();
+        }
+    }
+
+    // 混合フェスの一括入力：1行が1曲（「曲名 / 歌った人, 歌った人」）。空行で本編とアンコール（2つ目からのアンコールも空行）
+    private static function syncBulkMixedSetlist(string $text, Forms\Get $get, Forms\Set $set): void
+    {
+        $sections = preg_split('/\\R[ \\t]*\\R/u', trim($text)) ?: [];
+        $added = (array) $get('_bulk_fes_added_uuids');
+        foreach (['fes_setlist' => [array_slice($sections, 0, 1), '_bulk_fes_setlist_uuids'], 'fes_encore' => [array_slice($sections, 1), '_bulk_fes_encore_uuids']] as $field => [$chunks, $generatedState]) {
+            $generated = (array) $get($generatedState);
+            $current = array_values((array) $get($field));
+            $base = array_values(array_filter($current, fn ($item) => !in_array($item['_uuid'] ?? null, $generated, true)));
+            $preserved = [];
+            foreach ($current as $item) {
+                if (in_array($item['_uuid'] ?? null, $generated, true)) $preserved[static::bulkLineTitle((array) $item)][] = (array) $item;
+            }
+            $items = [];
+            foreach (array_values($chunks) as $chunkIndex => $chunk) {
+                $first = true;
+                foreach (preg_split('/\\R/u', (string) $chunk) ?: [] as $line) {
+                    $line = trim(preg_replace('/^\\s*(?:\\d+\\s*[.)．、]\\s*|[-*・]\\s*)/u', '', trim($line)));
+                    if ($line === '') continue;
+                    $names = [];
+                    $featuring = null;
+                    if (preg_match('/^(.+)\\s\\/\\s+(.+)$/u', $line, $m)) {
+                        $line = trim($m[1]);
+                        // 「曲名 / アーティスト #共演者」の「#」から後ろは共演者
+                        if (preg_match('/^(.*?)\\s+#\\s*(.*)$/u', $m[2], $f)) {
+                            [$m[2], $featuring] = [$f[1], trim($f[2]) !== '' ? trim($f[2]) : null];
+                        }
+                        $names = array_values(array_filter(array_map('trim', preg_split('/[,、，]/u', $m[2]) ?: []), fn ($n) => $n !== ''));
+                    }
+                    if ($featuring === null && preg_match('/^(.*?)\\s+#\\s*(.*)$/u', $line, $f)) {
+                        [$line, $featuring] = [trim($f[1]), trim($f[2]) !== '' ? trim($f[2]) : null];
+                    }
+                    if ($line === '') continue;
+                    $isPreserved = !empty($preserved[$line]);
+                    $ownerGuess = null;
+                    if ($isPreserved) {
+                        $item = array_shift($preserved[$line]);
+                    } else {
+                        $ownerGuess = static::songArtistFor($line, implode(',', $names), 'artist', null);
+                        $item = static::bulkItem($line, $ownerGuess);
+                        $added[] = $item['_uuid'];
+                    }
+                    $item = static::mixedBulkLine($item, $names, $featuring, $ownerGuess, $isPreserved);
+                    if ($field === 'fes_encore' && $first && $chunkIndex > 0) {
+                        $item['encore_block_start'] = true;
+                    } else {
+                        unset($item['encore_block_start']);
+                    }
+                    $first = false;
+                    $items[] = $item;
+                }
+            }
+            $set($field, \App\Support\RepeaterKeys::byUuid(array_merge($base, $items), 'songs'));
+            $set($generatedState, array_column($items, '_uuid'));
+        }
+        $set('_bulk_fes_added_uuids', array_values(array_unique($added)));
+    }
+
+    // 混合フェスの登録済みの曲を、一括入力の書き方にする（「曲名 / 歌った人, 歌った人」。本編とアンコールの間は空行1行）
+    public static function bulkMixedText(array $setlist, array $encore): string
+    {
+        $line = function ($item) {
+            // 表示形式「スラッシュ」は「曲名 / 共演者・アーティスト」
+            if (($item['featuring_type'] ?? 'guest') === 'artist' && filled($item['featuring'] ?? null)) {
+                $title = static::bulkLineTitle((array) $item);
+
+                return $title === '' ? '' : $title . ' / ' . $item['featuring'];
+            }
+            $names = collect(static::performerState($item['artist'] ?? null, $item['co_artists'] ?? null))
+                ->map(fn ($v) => static::newArtistName($v) ?? (is_numeric($v) ? \App\Models\Artist::whereKey($v)->value('name') : null))->filter()->implode(', ');
+            $title = static::bulkLineTitle((array) $item);
+
+            return $title === '' ? '' : $title . ($names !== '' ? ' / ' . $names : '') . (filled($item['featuring'] ?? null) ? ' #' . $item['featuring'] : '');
+        };
+        $sections = [array_map($line, array_values($setlist))];
+        foreach (array_values($encore) as $i => $item) {
+            if ($i === 0 || !empty($item['encore_block_start'])) $sections[] = [];
+            $sections[count($sections) - 1][] = $line($item);
+        }
+
+        return implode("\n\n", array_map(fn ($lines) => implode("\n", array_filter($lines, fn ($l) => $l !== '')), array_filter($sections)));
+    }
+
+    // 一括入力の1行の曲を探すアーティスト。「曲名 / 歌った人, 歌った人」（データベースと同じ書き方）なら、並べた人の曲から探す
+    // （「ミュージック / 寺岡呼人, 桜井和寿」は寺岡呼人の曲）。ソロプロジェクトの人はバンドの曲も（「星になれたら / 桜井和寿」は Mr.Children の曲）。
+    // 選んだアーティストとそのバンドも見て、どれにも無ければ選んだアーティスト
+    private static function songArtistFor(string $title, ?string $featuring, ?string $featuringType, ?int $artistId): ?int
+    {
+        $names = $featuringType === 'artist' && filled($featuring)
+            ? array_values(array_filter(array_map('trim', preg_split('/[,、，]/u', $featuring) ?: []), fn ($n) => $n !== ''))
+            : [];
+        $ids = [];
+        foreach ($names as $name) {
+            $id = \App\Models\Artist::query()->whereRaw('LOWER(TRIM(name)) = LOWER(?)', [$name])->value('id');
+            if ($id) $ids[] = (int) $id;
+        }
+        if ($artistId) $ids[] = $artistId;
+        foreach (array_unique($ids) as $id) {
+            foreach (array_filter([$id, (int) \App\Models\Artist::whereKey($id)->value('band_artist_id')]) as $candidate) {
+                if (static::bulkSongValue($title, $candidate) !== $title) {
+                    return $candidate;
+                }
+            }
+        }
+
+        return $artistId;
     }
 
     // 一括入力の1行を、セットリストの1曲にする
@@ -216,6 +793,11 @@ class SlSetlistResource extends Resource
         }
 
         return [$line, null, 'guest'];
+    }
+
+    public static function bulkLineTextPublic(array $item): string
+    {
+        return static::bulkLineText($item);
     }
 
     // 一括入力に書き出す1行（共演者があれば「曲名 #共演者」）
@@ -533,8 +1115,9 @@ class SlSetlistResource extends Resource
         if ($fes) {
             foreach (['fes_setlist', 'fes_encore'] as $field) {
                 foreach ((array) ($after[$field] ?? []) as $block) {
-                    foreach ((array) ($block['songs'] ?? []) as $item) {
-                        $lines[] = [$item, is_numeric($block['artist'] ?? null) ? (int) $block['artist'] : null];
+                    foreach (static::fesSongItems($block) as $item) {
+                        $artist = ($block['type'] ?? 'block') === 'song' ? ($item['artist'] ?? null) : ($block['artist'] ?? null);
+                        $lines[] = [$item, is_numeric($artist) ? (int) $artist : null];
                     }
                 }
             }
@@ -622,7 +1205,9 @@ class SlSetlistResource extends Resource
         };
         if ($fes) {
             foreach (['data.fes_setlist', 'data.fes_encore'] as $field) {
-                $set($field, array_map(fn ($block) => ['songs' => array_map($pick, (array) ($block['songs'] ?? []))] + (array) $block, (array) $get($field, true)), true);
+                $set($field, array_map(fn ($block) => ($block['type'] ?? 'block') === 'song'
+                    ? $pick((array) $block)
+                    : ['songs' => array_map($pick, (array) ($block['songs'] ?? []))] + (array) $block, (array) $get($field, true)), true);
             }
 
             return;
@@ -716,13 +1301,13 @@ class SlSetlistResource extends Resource
             $added = array_fill_keys((array) ($data['_bulk_fes_added_uuids'] ?? []), true);
             foreach (['fes_setlist', 'fes_encore'] as $field) {
                 foreach ((array) ($data[$field] ?? []) as $block) {
-                    foreach ((array) ($block['songs'] ?? []) as $item) {
+                    foreach (static::fesSongItems($block) as $item) {
                         $fromBulk = isset($added[$item['_uuid'] ?? '']);
                         if (empty($item['medley'])) $number++;
                         $song = trim((string) ($item['song'] ?? ''));
                         // Yuki's Setlists の曲に無いもの（データベースの曲とだけ合ったもの「db-…」も、登録で新しく作る）は確認に出す
                         if ($fromBulk && $song !== '' && !is_numeric($song)) {
-                            $unmatched[] = $number . '. ' . static::withCandidates(static::bulkSongLabel($item), $item, is_numeric($block['artist'] ?? null) ? (int) $block['artist'] : null);
+                            $unmatched[] = $number . '. ' . static::withCandidates(static::bulkSongLabel($item), $item, is_numeric($item['artist'] ?? $block['artist'] ?? null) ? (int) ($item['artist'] ?? $block['artist']) : null);
                         }
                     }
                 }
@@ -781,6 +1366,10 @@ class SlSetlistResource extends Resource
                     }
                     if (array_key_exists('artists', $block)) {
                         $data[$field][$blockIndex]['artists'] = array_map($create, (array) $block['artists']);
+                    }
+                    // 混合フェスの曲（曲ごとに歌った人）
+                    if (($block['type'] ?? 'block') === 'song' && isset($added[$block['_uuid'] ?? ''])) {
+                        $data[$field][$blockIndex]['song'] = static::registerSongValue((string) ($block['song'] ?? ''), $block['artist'] ?? null);
                     }
                     foreach ((array) ($block['songs'] ?? []) as $songIndex => $item) {
                         if (!isset($added[$item['_uuid'] ?? ''])) continue;
@@ -855,6 +1444,11 @@ class SlSetlistResource extends Resource
         }
 
         return array_keys($names);
+    }
+
+    public static function registerSongValuePublic(string $value, $artistId): string
+    {
+        return static::registerSongValue($value, $artistId);
     }
 
     private static function registerSongValue(string $value, $artistId): string
@@ -994,6 +1588,15 @@ class SlSetlistResource extends Resource
         $performers = [];
         $songs = [];
         $blankLines = 0;
+        // 「曲名 / 歌った人, 歌った人」の書き方（「# アーティスト名」の見出しが1つも無く、「 / 」の行があるとき）。
+        // 「 / 」のあとの1人目が歌った人、2人目からが一緒に歌った人（「# 寺岡呼人 #桜井和寿」と同じ）。続けて同じ人が歌った曲は1つのまとまりにする。
+        // この書き方では、空行1行でアンコール（見出しで書くときは空行2行）
+        $lines = preg_split('/\\R/u', $text) ?: [];
+        $slashMode = !collect($lines)->contains(fn ($l) => preg_match('/^\\s*#/u', $l) === 1)
+            && collect($lines)->contains(fn ($l) => preg_match('/\\s\\/\\s+\\S/u', $l) === 1);
+        $findArtist = fn (string $name) => \App\Models\Artist::query()
+            ->whereRaw('LOWER(TRIM(name)) = LOWER(?)', [$name])
+            ->value('id');
         $flush = function () use (&$sections, &$encoreIndex, &$artistId, &$performers, &$songs): void {
             if ($artistId && $songs) {
                 $block = ['artist' => $artistId, 'performers' => $performers, 'songs' => $songs];
@@ -1006,14 +1609,14 @@ class SlSetlistResource extends Resource
             $songs = [];
         };
 
-        foreach (preg_split('/\\R/u', $text) ?: [] as $line) {
+        foreach ($lines as $line) {
             $line = trim($line);
             if ($line === '') {
                 $blankLines++;
                 continue;
             }
 
-            if ($blankLines >= 2) {
+            if ($blankLines >= ($slashMode ? 1 : 2)) {
                 $flush();
                 $encoreIndex = $encoreIndex === null ? 0 : $encoreIndex + 1;
                 $sections['encore'][$encoreIndex] ??= [];
@@ -1029,14 +1632,45 @@ class SlSetlistResource extends Resource
                 continue;
             }
 
+            // 「曲名 / 歌った人, 歌った人」（曲名に「 / 」があってもよいように、最後の「 / 」で分ける）
+            if ($slashMode && preg_match('/^(.+)\\s\\/\\s+(.+)$/u', $line, $match)) {
+                $names = array_values(array_filter(array_map('trim', preg_split('/[,、，]/u', $match[2]) ?: []), fn ($n) => $n !== ''));
+                $linePerformers = array_map(fn ($name) => ($id = $findArtist($name)) ? (int) $id : static::NEW_ARTIST_PREFIX . $name, $names);
+                if (!$artistId || $linePerformers !== $performers) {
+                    $flush();
+                    $performers = $linePerformers;
+                    $artistId = $performers[0] ?? null;
+                }
+                $title = trim(preg_replace('/^\\s*(?:\\d+\\s*[.)．、]\\s*|[-*・]\\s*)/u', '', $match[1]));
+                $featuring = null;
+                if (preg_match('/^(.*?)\\s+#\\s*(.*)$/u', $title, $f)) {
+                    [$title, $featuring] = [trim($f[1]), trim($f[2]) !== '' ? trim($f[2]) : null];
+                }
+                if ($title === '') continue;
+                // 曲は、並べた人の曲から探す（「バトン / 桜井和寿, 寺岡呼人」は寺岡呼人の曲）。ソロプロジェクトの人はバンドの曲も
+                // （「星になれたら / 桜井和寿」は Mr.Children の曲。データベースと同じ）。どの人の曲にも無ければ1人目
+                $songArtistId = null;
+                foreach ($performers as $performer) {
+                    if (!is_int($performer)) continue;
+                    foreach (array_filter([$performer, (int) \App\Models\Artist::whereKey($performer)->value('band_artist_id')]) as $candidate) {
+                        if (static::bulkSongValue($title, $candidate) !== $title) {
+                            $songArtistId = $candidate;
+                            break 2;
+                        }
+                    }
+                }
+                $item = static::bulkItem($title, $songArtistId ?? (is_int($artistId) ? $artistId : null));
+                $item['featuring'] = $featuring;
+                $item['featuring_type'] = 'guest';
+                $songs[] = $item;
+                continue;
+            }
+
             $isArtistHeading = preg_match('/^#\\s*(.+)$/u', $line, $match) === 1;
             // 2人以上で歌ったところは「# 鈴木亜美 #後藤真希」（1人目が歌った人、2人目からが一緒に歌った人）
             $artistNames = $isArtistHeading
                 ? array_values(array_filter(array_map('trim', preg_split('/#/u', $match[1]) ?: []), fn ($n) => $n !== ''))
                 : [$line];
-            $findArtist = fn (string $name) => \App\Models\Artist::query()
-                ->whereRaw('LOWER(TRIM(name)) = LOWER(?)', [$name])
-                ->value('id');
             $matchedArtistId = $artistNames ? $findArtist($artistNames[0]) : null;
             if ($matchedArtistId || $isArtistHeading) {
                 $flush();
@@ -1139,6 +1773,11 @@ class SlSetlistResource extends Resource
 
     private static function syncBulkFestivalSetlist($state, Forms\Get $get, Forms\Set $set): void
     {
+        if ($get('_mixed')) {
+            static::syncBulkMixedSetlist((string) $state, $get, $set);
+
+            return;
+        }
         $sections = static::parseBulkFestivalInput((string) $state);
         static::syncBulkFestivalSongs([$sections['setlist']], 'fes_setlist', '_bulk_fes_setlist_uuids', $get, $set);
         static::syncBulkFestivalSongs($sections['encore'], 'fes_encore', '_bulk_fes_encore_uuids', $get, $set);
@@ -1217,8 +1856,10 @@ class SlSetlistResource extends Resource
                                     ->maxLength(255),
                             ])
                             ->createOptionUsing(fn (array $data) => \App\Models\Artist::create(['name' => $data['name']])->id)
-                            // 単独ライブのときは必須（曲をアーティストの曲と照らし合わせるため）。フェスは行ごとにアーティストを決める
+                            // 単独ライブのときは必須（曲をアーティストの曲と照らし合わせるため）。フェスは出さない（出演者は「出演者を追加」で選ぶ。混合フェスは曲ごと）
                             ->required(fn (Forms\Get $get) => !$get('fes'))
+                            ->hidden(fn (Forms\Get $get) => (bool) $get('fes'))
+                            ->dehydratedWhenHidden()
                             ->live()
                             // 一括入力のあとでアーティストを選んだ・変えたときは、一括入力で入った曲をそのアーティストで照らし合わせ直す
                             ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set) => static::rematchBulkSongs($get, $set)),
@@ -1231,7 +1872,10 @@ class SlSetlistResource extends Resource
                             ->searchable()
                             ->native(false)
                             ->options(function (Forms\Get $get) {
-                                $titles = DbConcert::where('artist_id', $get('artist_id'))->orderByDesc('date1')->pluck('title');
+                                // フェスは Database のフェス（イベント）から選ぶ（無いフェスは＋から書く）
+                                $titles = $get('fes')
+                                    ? DbConcert::where('type', '2')->where('fes', true)->orderByDesc('date1')->pluck('title')
+                                    : DbConcert::where('artist_id', $get('artist_id'))->orderByDesc('date1')->pluck('title');
                                 // ツアー名に無いタイトルのセットリストを開いたときも、今のタイトルを出す
                                 if (filled($get('title'))) $titles->prepend($get('title'));
                                 return $titles->unique()->mapWithKeys(fn ($t) => [$t => $t]);
@@ -1248,6 +1892,11 @@ class SlSetlistResource extends Resource
                             ->live()
                             ->afterStateUpdated(function (?string $state, Forms\Get $get, Forms\Set $set) {
                                 if (blank($state)) return;
+                                // フェスは、Database のそのフェスの「混合フェス」に合わせる
+                                if ($get('fes')) {
+                                    if (($mixed = static::isMixedFesTitle($state)) !== null) $set('_mixed', $mixed);
+                                    return;
+                                }
                                 $tours = DbConcert::where('artist_id', $get('artist_id'))->where('title', $state)->get();
                                 if ($tours->count() > 1 && filled($get('date'))) {
                                     $date = self::dateOf($get('date'));
@@ -1255,14 +1904,14 @@ class SlSetlistResource extends Resource
                                 }
                                 if ($tours->count() === 1) $set('db_concert_id', $tours->first()->id);
                             })
-                            ->visible(fn (Forms\Get $get) => self::artistHasTours($get('artist_id')))
+                            ->visible(fn (Forms\Get $get) => $get('fes') || self::artistHasTours($get('artist_id')))
                             ->columnSpanFull(),
 
                         Forms\Components\TextInput::make('title')
                             ->label('タイトル')
                             ->required()
                             ->maxLength(255)
-                            ->hidden(fn (Forms\Get $get) => self::artistHasTours($get('artist_id')))
+                            ->hidden(fn (Forms\Get $get) => $get('fes') || self::artistHasTours($get('artist_id')))
                             ->columnSpanFull(),
 
                         // 公演日・会場を手で入れているとき（その日がスケジュールに無いなど）に、スケジュールから選ぶのに切り替える。
@@ -1384,6 +2033,27 @@ class SlSetlistResource extends Resource
                     ])
                     ->default(0)
                     ->live()
+                    ->columnSpanFull(),
+
+
+                // 混合フェス：曲ごとに歌った人を付ける（出演者のまとまりにしない）。Database のフェスを選んだときは、その「混合フェス」に合わせる
+                Forms\Components\Checkbox::make('_mixed')
+                    ->label('混合フェス')
+                    ->dehydrated(false)
+                    ->live()
+                    // チェックを入れたら、出演者のセトリを曲ごとの行（曲ごとにその出演者）にして、混合フェスの入力に入れる（保存するまで書き換えない）
+                    ->afterStateUpdated(function ($state, Forms\Get $get, Forms\Set $set) {
+                        if (!$state) return;
+                        $setlist = static::flattenFesBlocks((array) $get('fes_setlist'));
+                        $encore = static::flattenFesBlocks((array) $get('fes_encore'));
+                        $set('fes_setlist', \App\Support\RepeaterKeys::byUuid($setlist));
+                        $set('fes_encore', \App\Support\RepeaterKeys::byUuid($encore));
+                        $set('_bulk_fes_setlist_uuids', array_column($setlist, '_uuid'));
+                        $set('_bulk_fes_encore_uuids', array_column($encore, '_uuid'));
+                        $set('_bulk_fes_input', static::bulkMixedText($setlist, $encore));
+                    })
+                    ->afterStateHydrated(fn (Forms\Components\Checkbox $component, Forms\Get $get) => $component->state(static::isMixedFesItems((array) $get('fes_setlist'), (array) $get('fes_encore'))))
+                    ->visible(fn (Forms\Get $get) => (bool) $get('fes'))
                     ->columnSpanFull(),
 
 
@@ -1556,14 +2226,20 @@ class SlSetlistResource extends Resource
                     ->columnSpanFull(),
 
                 // フェスの場合のセットリスト
-                Forms\Components\Section::make('セットリスト（フェス）')
+                // フェスの場合のセットリスト
+                Forms\Components\Section::make(fn (Forms\Get $get) => $get('_mixed') ? 'セットリスト（混合フェス）' : '出演者')
                     ->extraAttributes(['class' => 'setlist-input-frame'])
                     ->schema([
+                        // ふつうのフェス：Database のイベントの編集と同じ「出演者」の一覧（セットリストはダイアログで）
+                        Forms\Components\View::make('filament.forms.yuki-fes-lineup')
+                            ->visible(fn (Forms\Get $get) => !$get('_mixed')),
                         Forms\Components\Tabs::make('festival_setlist_input_mode')
+                            // 混合フェスだけ（曲ごとにアーティストを付ける。出演者のまとまりでは入れない）。ふつうのフェスは出演者の一覧（行ごとのページで保存）
+                            ->visible(fn (Forms\Get $get) => (bool) $get('_mixed'))
+                            ->extraAttributes(['class' => 'setlist-input-tabs'])
                             ->contained(false)
                             // 開いているタブ（通常入力・一括入力）を URL に残し、再読み込みしても同じタブを開く
                             ->persistTabInQueryString('fes-setlist-tab')
-                            ->extraAttributes(['class' => 'setlist-input-tabs'])
                             // 一括入力の「通常入力に反映」が終わったら、通常入力のタブ（最初のタブ）を開く
                             ->extraAlpineAttributes(['x-on:setlist-bulk-applied.window' => 'tab = getTabs()[0]'])
                             ->tabs([
@@ -1574,59 +2250,21 @@ class SlSetlistResource extends Resource
                             ->schema([
                                 Forms\Components\Hidden::make('_uuid')
                                     ->default(fn() => \Illuminate\Support\Str::uuid()->toString()),
-                                Forms\Components\Select::make('type')
-                                    ->label('種別')
-                                    ->options([
-                                        'block' => 'アーティスト',
-                                        'song' => '混合',
-                                    ])
-                                    ->default('block')
-                                    ->live()
-                                    ->required()
-                                    ->columnSpanFull(),
+                                // 種別：混合フェスは曲ごと（song。曲ごとに歌った人）
+                                Forms\Components\Hidden::make('type')
+                                    ->default('song'),
 
-                                // artist は song/block 共通キー
-                                // 歌った人（1人目）。画面では下の「アーティスト」（artists）で選び、その1人目をここに入れる。
-                                // 2人以上で歌ったところ（ふたりのステージなど）の2人目からは、保存するときに co_artists に入る（SlSetlist・App\Support\Performers）
-                                Forms\Components\Hidden::make('artist'),
-                                // コーナー名（表示だけ。「櫻井和寿 × 小林武史」など）。「アーティスト」の欄の「＋」で入れる
-                                Forms\Components\Hidden::make('label'),
-                                Forms\Components\Select::make('artists')
+                                // その曲のアーティスト（1人）。一緒に歌った人は「共演者」（詳細設定）に文字で入れる
+                                Forms\Components\Select::make('artist')
                                     ->label('アーティスト')
-                                    ->multiple()
-                                    ->options(fn($state) => \App\Models\Artist::orderBy('id')->pluck('name', 'id')->all()
+                                    ->options(fn ($state) => static::fesArtistOptions(null, is_numeric($state) ? [$state] : [])
                                         // 一括入力で入れた、まだ登録されていないアーティスト（登録するときに作る）
-                                        + collect((array) $state)->filter(fn ($value) => static::newArtistName($value) !== null)
-                                            ->mapWithKeys(fn ($value) => [$value => static::newArtistName($value) . '（新規）'])->all()
-                                        + collect((array) $state)->filter(fn ($value) => static::cornerName($value) !== null)
-                                            ->mapWithKeys(fn ($value) => [$value => static::cornerName($value) . '（コーナー名）'])->all())
+                                        + (static::newArtistName($state) !== null ? [$state => static::newArtistName($state) . '（新規）'] : []))
+                                    ->afterStateHydrated(fn (Forms\Components\Select $component, $state) => $component->state(is_numeric($state) ? (int) $state : $state))
                                     ->searchable()
                                     ->native(false)
-                                    // 開いたときは artist と co_artists から
-                                    ->afterStateHydrated(fn(Forms\Components\Select $component, Forms\Get $get) => $component->state(array_merge(
-                                        static::performerState($get('artist'), $get('co_artists')),
-                                        filled($get('label')) ? [static::CORNER_PREFIX . $get('label')] : [])))
                                     ->live()
-                                    // 歌った人（コーナー名でないもの）の1人目を artist に、コーナー名を label に（コーナー名は1つだけ。あとから入れた方を残す）
-                                    ->afterStateUpdated(function ($state, Forms\Set $set) {
-                                        $values = collect((array) $state);
-                                        $corners = $values->filter(fn ($value) => static::cornerName($value) !== null);
-                                        $performers = $values->reject(fn ($value) => static::cornerName($value) !== null)->values();
-                                        if ($corners->count() > 1) {
-                                            $set('artists', $performers->push($corners->last())->all());
-                                        }
-                                        $set('artist', ($first = $performers->first()) !== null ? (string) $first : null);
-                                        $set('label', $corners->isNotEmpty() ? static::cornerName($corners->last()) : null);
-                                    })
-                                    // 「＋」はコーナー名（表示だけ。アーティストは登録しない）
-                                    ->createOptionForm([
-                                        Forms\Components\TextInput::make('name')
-                                            ->label('コーナー名')
-                                            ->required()
-                                            ->maxLength(255),
-                                    ])
-                                    ->createOptionUsing(fn (array $data) => static::CORNER_PREFIX . trim($data['name']))
-                                    ->columnSpan(fn(Forms\Get $get) => $get('type') === 'block' ? 'full' : 1),
+                                    ->columnSpan(1),
 
                                 // type:'song' のみ表示
                                 Forms\Components\Select::make('song')
@@ -1636,10 +2274,11 @@ class SlSetlistResource extends Resource
                                     ->searchable()
                                     ->native(false)
                                     ->live()
-                                    ->afterStateUpdated(function ($state, $set) {
+                                    ->afterStateUpdated(function ($state, $set, Forms\Get $get) {
                                         $set('song', static::resolveSongOptionValue($state));
                                         // 曲を差し替えても別表記・共演者は残す
                                         DbSetlistResource::clearSongDetails($set);
+                                        static::setSongOwner($get('song'), $set);
                                     })
                                     ->createOptionForm([
                                         Forms\Components\TextInput::make('title')
@@ -1655,153 +2294,16 @@ class SlSetlistResource extends Resource
                                         );
                                         return $song->id;
                                     })
-                                    ->hidden(fn(Forms\Get $get) => $get('type') === 'block')
                                     ->columnSpan(1),
 
-                                Forms\Components\Section::make('詳細設定')
-                                    ->collapsible()
-                                    ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
-                                    ->schema([
-                                        Forms\Components\Grid::make(2)->schema([
-                                            Forms\Components\Toggle::make('medley')
-                                                ->label('メドレー (2曲目以降)')
-                                                ->inline(false)
-                                                ->default(false)
-                                                ->live()
-                                                ->dehydrated(),
-                                            // 別表記はメドレーの右隣
-                                            Forms\Components\TextInput::make('alternative_title')
-                                                ->label('別表記')
-                                                // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
-                                                ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
-                                                ->maxLength(255)
-                                                ->dehydrated(),
-                                            // メドレーにチェックしたときだけ出す（タイトルのあるメドレーは少ない）。メドレーのどの曲に入れても、メドレーの曲の上にタイトルの行を出し、曲番はその行に付ける
-                                            Forms\Components\TextInput::make('medley_title')
-                                                ->label('メドレーのタイトル')
-                                                ->visible(fn (Forms\Get $get) => (bool) $get('medley'))
-                                                ->maxLength(255)->columnSpanFull(),
-                                            Forms\Components\TextInput::make('featuring')
-                                                ->label('共演者・アーティスト')
-                                                ->maxLength(255)
-                                                ->dehydrated(),
-                                        ]),
-                                    ])
-                                    ->hidden(fn(Forms\Get $get) => $get('type') === 'block')
-                                    ->columnSpanFull(),
+                                static::mixedSongDetails(),
 
-                                // type:'block' のみ表示
-                                Forms\Components\Repeater::make('songs')
-                                    ->hiddenLabel()
-                                    ->schema([
-                                        Forms\Components\Hidden::make('_uuid')
-                                            ->default(fn() => \Illuminate\Support\Str::uuid()->toString()),
-                                        Forms\Components\Select::make('song')
-                                            ->label('曲名')
-                                            ->required()
-                                            ->afterStateHydrated(fn(Forms\Components\Select $component, $state) => $component->state($state !== null ? (int)$state : null))
-                                            ->options(fn() => static::songOptionsWithUnlinkedDbSongs())
-                                            ->searchable()
-                                            ->native(false)
-                                            ->live()
-                                            ->afterStateUpdated(function ($state, $set) {
-                                        $set('song', static::resolveSongOptionValue($state));
-                                        // 曲を差し替えても別表記・共演者は残す
-                                        DbSetlistResource::clearSongDetails($set);
-                                    })
-                                            ->createOptionForm([
-                                                Forms\Components\TextInput::make('title')
-                                                    ->label('曲名')
-                                                    ->required()
-                                                    ->maxLength(255),
-                                            ])
-                                            ->createOptionUsing(function (array $data, Forms\Get $get): int {
-                                                $artistId = $get('../../artist');
-                                                $song = \App\Models\SlSong::firstOrCreate(
-                                                    ['title' => $data['title'], 'artist_id' => $artistId],
-                                                    []
-                                                );
-                                                return $song->id;
-                                            })
-                                            ->columnSpanFull(),
-                                        // 単独ライブと同じく、曲名以外の設定は「詳細設定」に折りたたむ
-                                        Forms\Components\Section::make('詳細設定')
-                                            ->schema([
-                                            Forms\Components\Grid::make(2)->schema([
-                                                Forms\Components\Toggle::make('medley')
-                                                    ->label('メドレー (2曲目以降)')
-                                                    ->inline(false)
-                                                    ->default(false)
-                                                    ->live()
-                                                    ->dehydrated(),
-                                                // 別表記はメドレーの右隣
-                                                Forms\Components\TextInput::make('alternative_title')
-                                                    ->label('別表記')
-                                                    // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
-                                                    ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
-                                                    ->maxLength(255)
-                                                    ->dehydrated(),
-                                                // メドレーにチェックしたときだけ出す（タイトルのあるメドレーは少ない）。メドレーのどの曲に入れても、メドレーの曲の上にタイトルの行を出し、曲番はその行に付ける
-                                                Forms\Components\TextInput::make('medley_title')
-                                                    ->label('メドレーのタイトル')
-                                                    ->visible(fn (Forms\Get $get) => (bool) $get('medley'))
-                                                    ->maxLength(255)->columnSpanFull(),
-                                            ]),
-                                            // 共演者は表示形式の隣
-                                            Forms\Components\Grid::make(2)->schema([
-                                                Forms\Components\Select::make('featuring_type')
-                                                    ->label('表示形式')
-                                                    ->options([
-                                                        'guest' => 'なし',
-                                                        'artist' => 'スラッシュ',
-                                                        // 共演したときだけ、曲のアーティスト欄（credit。例：絢香 × コブクロ）を「曲名 / アーティスト」で出す（ふだんは出さない）
-                                                        'credit' => 'アーティスト表記あり',
-                                                    ])
-                                                    ->default('guest')
-                                                    ->placeholder('なし')
-                                                    ->selectablePlaceholder(false)
-                                                    ->dehydrated(),
-                                                Forms\Components\TextInput::make('featuring')
-                                                    ->label('共演者')
-                                                    ->maxLength(255)
-                                                    ->dehydrated(),
-                                            ]),
-                                            ])
-                                            ->collapsible()
-                                            ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
-                                            ->compact()
-                                            ->columnSpanFull(),
-                                    ])
-                                    ->columns(1)
-                                    ->defaultItems(1)
-                                    ->reorderable()
-                                    // 曲番：公開ページと同じく、ブロックごとに1から（メドレーの2曲目以降は番号なし）
-                                    ->itemLabel(function (array $state, $component): ?string {
-                                        $number = 0;
-                                        foreach ((array) $component->getState() as $item) {
-                                            if (empty($item['medley'])) {
-                                                $number++;
-                                            }
-                                            if (($item['_uuid'] ?? null) === ($state['_uuid'] ?? null)) {
-                                                return empty($item['medley']) ? (string) $number : '';
-                                            }
-                                        }
-                                        return (string) ($number + 1);
-                                    })
-                                    ->addActionLabel('曲を追加')
-                                    ->hidden(fn(Forms\Get $get) => $get('type') !== 'block')
-                                    ->columnSpanFull(),
                             ])
                             ->columns(2)
                             ->defaultItems(0)
                             ->live()
                             ->reorderable()
                             ->itemLabel(function (array $state, $component): ?string {
-                                $type = $state['type'] ?? 'song';
-                                if ($type === 'block') {
-                                    $artistName = static::blockPerformerName($state) ?? 'ブロック';
-                                    return $artistName;
-                                }
                                 $items = $component->getState();
                                 if (!is_array($items)) return '1';
                                 $currentUuid = $state['_uuid'] ?? null;
@@ -1815,7 +2317,7 @@ class SlSetlistResource extends Resource
                                 }
                                 return (string)$number;
                             })
-                            ->addActionLabel('追加')
+                            ->addActionLabel('曲を追加')
                             ->columnSpanFull(),
 
                         Forms\Components\Repeater::make('fes_encore')
@@ -1824,57 +2326,20 @@ class SlSetlistResource extends Resource
                                 Forms\Components\Hidden::make('_uuid')
                                     ->default(fn() => \Illuminate\Support\Str::uuid()->toString()),
                                 Forms\Components\Hidden::make('encore_block_start')->default(false),
-                                Forms\Components\Select::make('type')
-                                    ->label('種別')
-                                    ->options([
-                                        'block' => 'アーティスト',
-                                        'song' => '混合',
-                                    ])
-                                    ->default('block')
-                                    ->live()
-                                    ->required()
-                                    ->columnSpanFull(),
-                                // 歌った人（1人目）。画面では下の「アーティスト」（artists）で選び、その1人目をここに入れる。
-                                // 2人以上で歌ったところ（ふたりのステージなど）の2人目からは、保存するときに co_artists に入る（SlSetlist・App\Support\Performers）
-                                Forms\Components\Hidden::make('artist'),
-                                // コーナー名（表示だけ。「櫻井和寿 × 小林武史」など）。「アーティスト」の欄の「＋」で入れる
-                                Forms\Components\Hidden::make('label'),
-                                Forms\Components\Select::make('artists')
+                                // 種別：混合フェスは曲ごと（song。曲ごとに歌った人）
+                                Forms\Components\Hidden::make('type')
+                                    ->default('song'),
+                                // その曲のアーティスト（1人）。一緒に歌った人は「共演者」（詳細設定）に文字で入れる
+                                Forms\Components\Select::make('artist')
                                     ->label('アーティスト')
-                                    ->multiple()
-                                    ->options(fn($state) => \App\Models\Artist::orderBy('id')->pluck('name', 'id')->all()
+                                    ->options(fn ($state) => static::fesArtistOptions(null, is_numeric($state) ? [$state] : [])
                                         // 一括入力で入れた、まだ登録されていないアーティスト（登録するときに作る）
-                                        + collect((array) $state)->filter(fn ($value) => static::newArtistName($value) !== null)
-                                            ->mapWithKeys(fn ($value) => [$value => static::newArtistName($value) . '（新規）'])->all()
-                                        + collect((array) $state)->filter(fn ($value) => static::cornerName($value) !== null)
-                                            ->mapWithKeys(fn ($value) => [$value => static::cornerName($value) . '（コーナー名）'])->all())
+                                        + (static::newArtistName($state) !== null ? [$state => static::newArtistName($state) . '（新規）'] : []))
+                                    ->afterStateHydrated(fn (Forms\Components\Select $component, $state) => $component->state(is_numeric($state) ? (int) $state : $state))
                                     ->searchable()
                                     ->native(false)
-                                    // 開いたときは artist と co_artists から
-                                    ->afterStateHydrated(fn(Forms\Components\Select $component, Forms\Get $get) => $component->state(array_merge(
-                                        static::performerState($get('artist'), $get('co_artists')),
-                                        filled($get('label')) ? [static::CORNER_PREFIX . $get('label')] : [])))
                                     ->live()
-                                    // 歌った人（コーナー名でないもの）の1人目を artist に、コーナー名を label に（コーナー名は1つだけ。あとから入れた方を残す）
-                                    ->afterStateUpdated(function ($state, Forms\Set $set) {
-                                        $values = collect((array) $state);
-                                        $corners = $values->filter(fn ($value) => static::cornerName($value) !== null);
-                                        $performers = $values->reject(fn ($value) => static::cornerName($value) !== null)->values();
-                                        if ($corners->count() > 1) {
-                                            $set('artists', $performers->push($corners->last())->all());
-                                        }
-                                        $set('artist', ($first = $performers->first()) !== null ? (string) $first : null);
-                                        $set('label', $corners->isNotEmpty() ? static::cornerName($corners->last()) : null);
-                                    })
-                                    // 「＋」はコーナー名（表示だけ。アーティストは登録しない）
-                                    ->createOptionForm([
-                                        Forms\Components\TextInput::make('name')
-                                            ->label('コーナー名')
-                                            ->required()
-                                            ->maxLength(255),
-                                    ])
-                                    ->createOptionUsing(fn (array $data) => static::CORNER_PREFIX . trim($data['name']))
-                                    ->columnSpan(fn(Forms\Get $get) => $get('type') === 'block' ? 'full' : 1),
+                                    ->columnSpan(1),
 
                                 Forms\Components\Select::make('song')
                                     ->label('曲名')
@@ -1883,10 +2348,11 @@ class SlSetlistResource extends Resource
                                     ->searchable()
                                     ->native(false)
                                     ->live()
-                                    ->afterStateUpdated(function ($state, $set) {
+                                    ->afterStateUpdated(function ($state, $set, Forms\Get $get) {
                                         $set('song', static::resolveSongOptionValue($state));
                                         // 曲を差し替えても別表記・共演者は残す
                                         DbSetlistResource::clearSongDetails($set);
+                                        static::setSongOwner($get('song'), $set);
                                     })
                                     ->createOptionForm([
                                         Forms\Components\TextInput::make('title')
@@ -1902,202 +2368,57 @@ class SlSetlistResource extends Resource
                                         );
                                         return $song->id;
                                     })
-                                    ->hidden(fn(Forms\Get $get) => $get('type') === 'block')
                                     ->columnSpan(1),
 
-                                Forms\Components\Section::make('詳細設定')
-                                    ->collapsible()
-                                    ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
-                                    ->schema([
-                                        Forms\Components\Grid::make(2)->schema([
-                                            Forms\Components\Toggle::make('medley')
-                                                ->label('メドレー (2曲目以降)')
-                                                ->inline(false)
-                                                ->default(false)
-                                                ->live()
-                                                ->dehydrated(),
-                                            // 別表記はメドレーの右隣
-                                            Forms\Components\TextInput::make('alternative_title')
-                                                ->label('別表記')
-                                                // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
-                                                ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
-                                                ->maxLength(255)
-                                                ->dehydrated(),
-                                            // メドレーにチェックしたときだけ出す（タイトルのあるメドレーは少ない）。メドレーのどの曲に入れても、メドレーの曲の上にタイトルの行を出し、曲番はその行に付ける
-                                            Forms\Components\TextInput::make('medley_title')
-                                                ->label('メドレーのタイトル')
-                                                ->visible(fn (Forms\Get $get) => (bool) $get('medley'))
-                                                ->maxLength(255)->columnSpanFull(),
-                                            Forms\Components\TextInput::make('featuring')
-                                                ->label('共演者・アーティスト')
-                                                ->maxLength(255)
-                                                ->dehydrated(),
-                                        ]),
-                                    ])
-                                    ->hidden(fn(Forms\Get $get) => $get('type') === 'block')
-                                    ->columnSpanFull(),
+                                static::mixedSongDetails(),
 
-                                Forms\Components\Repeater::make('songs')
-                                    ->hiddenLabel()
-                                    ->schema([
-                                        Forms\Components\Hidden::make('_uuid')
-                                            ->default(fn() => \Illuminate\Support\Str::uuid()->toString()),
-                                        Forms\Components\Select::make('song')
-                                            ->label('曲名')
-                                            ->required()
-                                            ->afterStateHydrated(fn(Forms\Components\Select $component, $state) => $component->state($state !== null ? (int)$state : null))
-                                            ->options(fn() => static::songOptionsWithUnlinkedDbSongs())
-                                            ->searchable()
-                                            ->native(false)
-                                            ->live()
-                                            ->afterStateUpdated(function ($state, $set) {
-                                        $set('song', static::resolveSongOptionValue($state));
-                                        // 曲を差し替えても別表記・共演者は残す
-                                        DbSetlistResource::clearSongDetails($set);
-                                    })
-                                            ->createOptionForm([
-                                                Forms\Components\TextInput::make('title')
-                                                    ->label('曲名')
-                                                    ->required()
-                                                    ->maxLength(255),
-                                            ])
-                                            ->createOptionUsing(function (array $data, Forms\Get $get): int {
-                                                $artistId = $get('../../artist');
-                                                $song = \App\Models\SlSong::firstOrCreate(
-                                                    ['title' => $data['title'], 'artist_id' => $artistId],
-                                                    []
-                                                );
-                                                return $song->id;
-                                            })
-                                            ->columnSpanFull(),
-                                        // 単独ライブと同じく、曲名以外の設定は「詳細設定」に折りたたむ
-                                        Forms\Components\Section::make('詳細設定')
-                                            ->schema([
-                                            Forms\Components\Grid::make(2)->schema([
-                                                Forms\Components\Toggle::make('medley')
-                                                    ->label('メドレー (2曲目以降)')
-                                                    ->inline(false)
-                                                    ->default(false)
-                                                    ->live()
-                                                    ->dehydrated(),
-                                                // 別表記はメドレーの右隣
-                                                Forms\Components\TextInput::make('alternative_title')
-                                                    ->label('別表記')
-                                                    // 入力候補：その曲の盤の表記と、前に使った別表記（記号の違いだけのものは1つ）
-                                                    ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSlSong($get('song')))
-                                                    ->maxLength(255)
-                                                    ->dehydrated(),
-                                                // メドレーにチェックしたときだけ出す（タイトルのあるメドレーは少ない）。メドレーのどの曲に入れても、メドレーの曲の上にタイトルの行を出し、曲番はその行に付ける
-                                                Forms\Components\TextInput::make('medley_title')
-                                                    ->label('メドレーのタイトル')
-                                                    ->visible(fn (Forms\Get $get) => (bool) $get('medley'))
-                                                    ->maxLength(255)->columnSpanFull(),
-                                            ]),
-                                            // 共演者は表示形式の隣
-                                            Forms\Components\Grid::make(2)->schema([
-                                                Forms\Components\Select::make('featuring_type')
-                                                    ->label('表示形式')
-                                                    ->options([
-                                                        'guest' => 'なし',
-                                                        'artist' => 'スラッシュ',
-                                                        // 共演したときだけ、曲のアーティスト欄（credit。例：絢香 × コブクロ）を「曲名 / アーティスト」で出す（ふだんは出さない）
-                                                        'credit' => 'アーティスト表記あり',
-                                                    ])
-                                                    ->default('guest')
-                                                    ->placeholder('なし')
-                                                    ->selectablePlaceholder(false)
-                                                    ->dehydrated(),
-                                                Forms\Components\TextInput::make('featuring')
-                                                    ->label('共演者')
-                                                    ->maxLength(255)
-                                                    ->dehydrated(),
-                                            ]),
-                                            ])
-                                            ->collapsible()
-                                            ->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))
-                                            ->compact()
-                                            ->columnSpanFull(),
-                                    ])
-                                    ->columns(1)
-                                    ->defaultItems(1)
-                                    ->reorderable()
-                                    // 曲番：公開ページと同じく、ブロックごとに1から（メドレーの2曲目以降は番号なし）
-                                    ->itemLabel(function (array $state, $component): ?string {
-                                        $number = 0;
-                                        foreach ((array) $component->getState() as $item) {
-                                            if (empty($item['medley'])) {
-                                                $number++;
-                                            }
-                                            if (($item['_uuid'] ?? null) === ($state['_uuid'] ?? null)) {
-                                                return empty($item['medley']) ? (string) $number : '';
-                                            }
-                                        }
-                                        return (string) ($number + 1);
-                                    })
-                                    ->addActionLabel('曲を追加')
-                                    ->hidden(fn(Forms\Get $get) => $get('type') !== 'block')
-                                    ->columnSpanFull(),
                             ])
                             ->columns(2)
                             ->defaultItems(0)
                             ->live()
                             ->reorderable()
                             ->itemLabel(function (array $state, $component): ?string {
-                                $type = $state['type'] ?? 'song';
-                                if ($type === 'block') {
-                                    $artistName = static::blockPerformerName($state);
-                                    $items = array_values((array) $component->getState());
-                                    $encoreCount = 1;
-                                    foreach (array_slice($items, 1) as $item) {
-                                        if (!empty($item['encore_block_start'])) $encoreCount++;
-                                    }
-
-                                    $encoreNumber = 1;
-                                    foreach ($items as $index => $item) {
-                                        if ($index > 0 && !empty($item['encore_block_start'])) $encoreNumber++;
-                                        if (($item['_uuid'] ?? null) === ($state['_uuid'] ?? null)) break;
-                                    }
-
-                                    return 'アンコール' . ($encoreCount > 1 ? $encoreNumber : '')
-                                        . ($artistName ? ' · ' . $artistName : '');
-                                }
-                                $items = $component->getState();
-                                if (!is_array($items)) return '1';
-                                $currentUuid = $state['_uuid'] ?? null;
+                                // 2つ目からのアンコールの1曲目には「アンコール2」などを付ける（曲番はアンコールごとに1から）
+                                $items = array_values((array) $component->getState());
+                                $encoreNumber = 1;
                                 $number = 0;
-                                foreach ($items as $item) {
-                                    if (($item['type'] ?? 'song') === 'block') continue;
+                                foreach ($items as $index => $item) {
+                                    if ($index > 0 && !empty($item['encore_block_start'])) { $encoreNumber++; $number = 0; }
                                     if (empty($item['medley'])) $number++;
-                                    if (($item['_uuid'] ?? null) === $currentUuid) {
-                                        return empty($item['medley']) ? (string)$number : '';
+                                    if (($item['_uuid'] ?? null) === ($state['_uuid'] ?? null)) {
+                                        $label = empty($item['medley']) ? (string) $number : '';
+                                        return $index > 0 && !empty($item['encore_block_start']) ? 'アンコール' . $encoreNumber . ' · ' . $label : $label;
                                     }
                                 }
-                                return (string)$number;
+                                return (string) ($number + 1);
                             })
-                            ->addActionLabel('曲・アーティストを追加')
+                            ->addActionLabel('曲を追加')
                             ->columnSpanFull(),
                         Forms\Components\Actions::make([
                             Forms\Components\Actions\Action::make('addFestivalEncore')
                                 ->label('アンコールを追加')
+                                // 新しいアンコールの1曲目（曲ごとの行）を足す
                                 ->action(function (Forms\Get $get, Forms\Set $set): void {
                                     $items = (array) $get('fes_encore');
                                     $uuid = (string) \Illuminate\Support\Str::uuid();
                                     $items[$uuid] = [
                                         '_uuid' => $uuid,
-                                        'type' => 'block',
-                                        'encore_block_start' => true,
+                                        'type' => 'song',
+                                        'encore_block_start' => $items !== [],
                                     ];
                                     $set('fes_encore', $items);
                                 }),
                         ])->columnSpanFull(),
                                     ]),
+                                // 混合フェスだけ（ふつうのフェスは出演者ごとの一括入力）
                                 Forms\Components\Tabs\Tab::make('一括入力')
+                                    ->visible(fn (Forms\Get $get) => (bool) $get('_mixed'))
                                     ->schema([
                                         Forms\Components\Textarea::make('_bulk_fes_input')
                                             ->label('本編・アンコール')
                                             ->rows(30)
-                                            ->placeholder("# アーティスト名\n曲名\n\n# 別のアーティスト\n曲名\n\n\n# アンコールのアーティスト\nアンコール曲名")
-                                            ->helperText(new HtmlString('アーティスト間は空行1行、本編とアンコールの間は空行2行にしてください。<br>登録済みのアーティスト名を「# アーティスト名」の形式で入力してください。<br>複数アーティストは「#アーティスト1 #アーティスト2」。<br>共演者は「曲名 #共演者」または「曲名 / 別名義(オリジナル)アーティスト」。'))
+                                            ->placeholder("曲名 / アーティスト\n\nアンコール曲名 / アーティスト")
+                                            ->helperText(new HtmlString('本編とアンコールの間に空行を1行入れてください。<br>アーティストは「曲名 / アーティスト名」。共演者は「曲名 #共演者」。'))
                                             ->dehydrated(false)
                                             ->columnSpanFull(),
                                         // 打つたびに反映すると、曲の行を全部作り直すので入力が止まる。ボタンを押したときだけ反映する
@@ -2333,6 +2654,8 @@ class SlSetlistResource extends Resource
             'index' => Pages\ListSlSetlists::route('/'),
             'create' => Pages\CreateSlSetlist::route('/create'),
             'edit' => Pages\EditSlSetlist::route('/{record}/edit'),
+            // フェスの出演者1組のセットリスト（その出演者の分だけ保存する）
+            'performer' => Pages\EditFesPerformer::route('/{record}/performers/{field}/{key}'),
         ];
     }
 

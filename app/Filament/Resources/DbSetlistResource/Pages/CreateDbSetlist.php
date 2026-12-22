@@ -139,7 +139,8 @@ class CreateDbSetlist extends CreateRecord
     protected function getRedirectUrl(): string
     {
         if ($this->returnToTourId && $this->record) {
-            return DbSetlistResource::getUrl('manage-tour', ['tourId' => $this->returnToTourId]);
+            // ライブ情報の編集画面に戻る（パターンの一覧・編集はその中）
+            return \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $this->returnToTourId]);
         }
 
         return parent::getRedirectUrl();

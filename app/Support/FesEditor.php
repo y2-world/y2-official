@@ -27,7 +27,7 @@ class FesEditor
                 $group['concerts'] = array_map(fn ($row) => $row + [
                     'hasSetlist' => array_intersect($row['patternIds'], $withSongs) !== [],
                     // アーティストの行：ライブ情報（アーティスト・ゲスト出演・テキストなど）は1組分の元の編集画面
-                    // 「編集」はそのライブのライブ情報（1組分の元の編集画面。日付・会場・スケジュールを直せる。セトリはその画面の「セットリストを管理」から）。タブの行もそのライブ
+                    // 「編集」はそのライブのライブ情報（1組分の元の編集画面。日付・会場・スケジュールを直せる。セトリはその画面の下の「セットリスト」の欄）。タブの行もそのライブ
                     'editUrl' => \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $row['id'], 'single' => 1]),
                     // その日のパターンの編集（行は1日ごとなので、パターンの一覧ではなくその日のパターン）。パターンが無ければ追加の画面
                     'setlistUrl' => ($row['setlistId'] ?? $row['patternIds'][0] ?? null)

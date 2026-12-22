@@ -1025,6 +1025,13 @@ button.performer-pill {
 .fes-block-artist.performer-pills {
     margin-bottom: 8px;
 }
+/* 混合ブロックのコーナー名：押せない（指のマーク・ホバーの色なし） */
+.performer-pill--static,
+.performer-pill--static:hover {
+    cursor: default;
+    background: white;
+    color: #764ba2;
+}
 /* 曲のページの上（紫の帯の上）は、白い枠のボタン。真ん中にそろえる */
 .performer-pills--hero {
     justify-content: center;

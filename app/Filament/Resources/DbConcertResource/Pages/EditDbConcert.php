@@ -4,6 +4,8 @@ namespace App\Filament\Resources\DbConcertResource\Pages;
 
 use App\Filament\Resources\DbConcertResource;
 use App\Filament\Resources\DbSetlistResource;
+use App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistEditor;
+use App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedTourSetlists;
 use App\Models\DbConcert;
 use App\Support\AdminData;
 use App\Support\FesEditor;
@@ -27,17 +29,7 @@ class EditDbConcert extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Actions\Action::make('manageSetlistPatterns')
-                ->label('セットリストを管理')
-                ->icon('heroicon-o-queue-list')
-                ->url(fn () => DbSetlistResource::tourManagementUrl($this->record->getKey())),
-            Actions\Action::make('addSetlistPattern')
-                ->label('セットリストパターンを追加')
-                ->icon('heroicon-o-plus')
-                ->url(fn () => DbSetlistResource::getUrl('create', [
-                    'tour_id' => $this->record->getKey(),
-                    'return_to_tour' => 1,
-                ])),
+            // セットリストはこの画面の下（「セットリスト」の欄）で編集・追加する。イベントの編集画面では出演者の行から
             // 公開側のページ：イベント全体の編集はイベントのページ、ほかはそのライブのページ（マイページの人はマイページのライブのページ）
             Actions\Action::make('viewPage')
                 ->label('サイトで表示')
@@ -99,7 +91,18 @@ class EditDbConcert extends EditRecord
     public function form(Form $form): Form
     {
         if (!$this->isFesMode()) {
-            return parent::form($form);
+            $form = parent::form($form);
+            $section = $this->setlistSection();
+
+            if (!$section) {
+                return $form;
+            }
+            // セットリストは「詳細情報」（スケジュール・テキスト）の上に
+            $components = $form->getComponents(true);
+            $at = collect($components)->search(fn ($c) => $c instanceof Forms\Components\Section && $c->getHeading() === '詳細情報');
+            array_splice($components, $at === false ? count($components) : $at, 0, [$section]);
+
+            return $form->schema($components);
         }
 
         // 元の編集画面と同じ形。アーティストの欄は出演者に、日付はイベント全体（出演者の日から作る）
@@ -199,8 +202,47 @@ class EditDbConcert extends EditRecord
         return parent::handleRecordUpdate($record, $data);
     }
 
+    // セットリストのパターンの数（開いたときの数。この画面の中の欄の出し分けに使う）
+    private ?int $patternCountCache = null;
+
+    private function patternCount(): int
+    {
+        return $this->patternCountCache ??= AdminData::query('setlist')->ofTour($this->record->getKey())->count();
+    }
+
+    private function addPatternUrl(): string
+    {
+        return DbSetlistResource::getUrl('create', ['tour_id' => $this->record->getKey(), 'return_to_tour' => 1]);
+    }
+
+    // 「セットリスト」の欄：パターンが1つならその編集をそのまま（保存はこの画面の「変更を保存」で一緒に）、2つ以上ならパターンの一覧。
+    // 枠の右上に「セットリストを追加」
+    private function setlistSection(): ?Forms\Components\Section
+    {
+        $count = $this->patternCount();
+        $component = match (true) {
+            $count === 0 => null,
+            $count === 1 => Forms\Components\Livewire::make(EmbeddedSetlistEditor::class, ['record' => AdminData::query('setlist')->ofTour($this->record->getKey())->value('id')]),
+            default => Forms\Components\Livewire::make(EmbeddedTourSetlists::class, ['embeddedTourId' => (int) $this->record->getKey()]),
+        };
+
+        return Forms\Components\Section::make('セットリスト')
+            ->headerActions([
+                Forms\Components\Actions\Action::make('addSetlistPattern')
+                    ->label('セットリストを追加')
+                    ->icon('heroicon-o-plus')
+                    ->url(fn () => $this->addPatternUrl()),
+            ])
+            ->schema($component ? [$component->key('embedded-setlist-' . $this->record->getKey())] : []);
+    }
+
     protected function afterSave(): void
     {
+        // パターンが1つのときは、この画面の中のセットリストも保存する
+        if (!$this->isFesMode() && $this->patternCount() === 1) {
+            $this->dispatch('save-embedded-setlist')->to(EmbeddedSetlistEditor::class);
+        }
+
         // 混合フェスにしたら、元の編集画面で開き直す
         if ($this->isFesMode() && $this->record->is_guest && blank($this->record->guest_of)) {
             $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));

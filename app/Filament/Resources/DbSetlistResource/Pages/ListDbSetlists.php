@@ -14,6 +14,12 @@ class ListDbSetlists extends ListRecords
 {
     protected static string $resource = DbSetlistResource::class;
 
+    // この一覧は使わない（セットリストはライブ情報の編集画面の中で）。開いたらツアー・ライブの一覧に移す
+    public function mount(): void
+    {
+        $this->redirect(DbConcertResource::getUrl('index'));
+    }
+
     protected function getHeaderActions(): array
     {
         return [

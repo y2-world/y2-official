@@ -10,6 +10,7 @@ use Filament\Resources\Pages\EditRecord;
 class EditSlSetlist extends EditRecord
 {
     use HasDraftAutosave;
+    use Concerns\EditsFesLineup;
 
     protected static string $resource = SlSetlistResource::class;
 
@@ -20,13 +21,14 @@ class EditSlSetlist extends EditRecord
         $data['_bulk_encore_items'] = $encore;
         $data['_bulk_encore_uuids'] = array_column($encore, '_uuid');
         $data['_bulk_setlist_uuids'] = array_column((array) ($data['setlist'] ?? []), '_uuid');
-        // 登録済みの曲を、一括入力にも入れておく（本編・アンコール、フェス）
+        // 登録済みの曲を、一括入力にも入れておく（本編・アンコール）
         $data['_bulk_live_input'] = SlSetlistResource::bulkLiveTextFromItems((array) ($data['setlist'] ?? []), $encore);
-        // フェスは、アーティストごとのまとまり（type が block）だけ。1曲ずつの古い形（type が song）は一括入力に出さず、そのまま残す
-        $blockUuids = fn ($items) => array_column(array_filter((array) $items, fn ($b) => ($b['type'] ?? 'block') === 'block'), '_uuid');
-        $data['_bulk_fes_setlist_uuids'] = $blockUuids($data['fes_setlist'] ?? []);
-        $data['_bulk_fes_encore_uuids'] = $blockUuids($data['fes_encore'] ?? []);
-        $data['_bulk_fes_input'] = SlSetlistResource::bulkFesTextFromBlocks((array) ($data['fes_setlist'] ?? []), (array) ($data['fes_encore'] ?? []));
+        // 混合フェス（全部が曲ごとの行）は、前と同じ1ページの入力（「曲名 / アーティスト」の一括入力にも入れる）。出演者のいるフェスは出演者の一覧（行ごとのページ）
+        if (SlSetlistResource::isMixedFesItems((array) ($data['fes_setlist'] ?? []), (array) ($data['fes_encore'] ?? []))) {
+            $data['_bulk_fes_setlist_uuids'] = array_column((array) ($data['fes_setlist'] ?? []), '_uuid');
+            $data['_bulk_fes_encore_uuids'] = array_column((array) ($data['fes_encore'] ?? []), '_uuid');
+            $data['_bulk_fes_input'] = SlSetlistResource::bulkMixedText((array) ($data['fes_setlist'] ?? []), (array) ($data['fes_encore'] ?? []));
+        }
         unset($data['encore']);
         return $data;
     }
@@ -44,6 +46,13 @@ class EditSlSetlist extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            // 公開側のこのセットリストのページ（Database のライブ情報の編集と同じ）
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => url('/setlists/' . $this->record->getKey()))
+                ->openUrlInNewTab(),
             Actions\DeleteAction::make(),
         ];
     }
