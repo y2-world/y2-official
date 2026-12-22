@@ -30,6 +30,9 @@
     .card-slider > [class*="col-"] > .database-card { height: 100%; }
     /* 目次があるので、上のアーティストのプルダウンはスマホでは出さない */
     .card-slider-page .timeline-filter-row { display: none !important; }
+    /* 楽曲の検索は、見出しの右の虫めがねで開く */
+    .card-slider-page .card-slider-search:not(.is-open) { display: none !important; }
+    .card-slider-search-toggle { display: inline-flex !important; }
     .card-slider-dots { position: relative; display: flex; gap: 6px; margin: 6px -15px 24px; padding: 2px 15px; overflow-x: auto; scrollbar-width: none; }
     .card-slider-dots::-webkit-scrollbar { display: none; }
     .card-slider-dots button { flex: 0 0 auto; padding: 4px 12px; border: 1px solid transparent; border-radius: 16px; background: none; color: #999; font-size: .8rem; white-space: nowrap; transition: color .2s, background .2s; }
@@ -37,6 +40,7 @@
 }
 @media (min-width: 768px) {
     .card-slider-dots { display: none; }
+    .card-slider-search-toggle { display: none !important; }
 }
 </style>
 <script>

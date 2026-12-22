@@ -19,6 +19,11 @@
                     @livewire('user-artist-song-search', [], key('mypage-database-search-pc'))
                 </div>
             </div>
+                {{-- スマホ：楽曲の検索を開く虫めがね（カードを横に送る表示のときだけ。見出しの右） --}}
+                <button type="button" class="card-slider-search-toggle" aria-label="楽曲を検索" style="display: none; position: absolute; right: 15px; top: 50%; transform: translateY(-50%); background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; border-radius: 50%; width: 36px; height: 36px; align-items: center; justify-content: center;"
+                    onclick="var f = document.querySelector('.card-slider-search'); var open = f.classList.toggle('is-open'); this.querySelector('i').className = open ? 'fa-solid fa-xmark' : 'fa-solid fa-magnifying-glass'; if (open) { var i = f.querySelector('input'); if (i) i.focus(); }">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </button>
         </div>
     </div>
 
@@ -36,7 +41,7 @@
                 </select>
             </div>
             {{-- スマホはアーティストの選択の下にクイック楽曲検索 --}}
-            <div class="sp" style="margin-bottom: 20px;">
+            <div class="sp card-slider-search" style="margin-bottom: 20px;">
                 @livewire('user-artist-song-search', [], key('mypage-database-search-sp'))
             </div>
             @include('database._card_slider')
