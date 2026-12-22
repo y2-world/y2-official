@@ -219,7 +219,7 @@ class SlSetlistResource extends Resource
         }
     }
 
-    // 混合フェスの一括入力の1行を曲の行にする。アーティストはその曲の帰属元（曲のアーティスト。新しい曲は探したアーティスト）。
+    // 混合フェスの一括入力の1行を曲の行にする。アーティストはその曲の帰属元（曲のアーティスト。見つからない新しい曲は「/」の後ろの1人目）。
     // 「/」の後ろ（$names）は歌ったアーティストで、共演者・アーティストに表示形式「スラッシュ」で入れる。「#」は共演者（表示形式「なし」）。
     // 今ある曲で「/」も「#」も無ければ、共演者・アーティストと表示形式はそのまま
     public static function mixedBulkLine(array $item, array $names, ?string $hash, ?int $ownerGuess, bool $preserved): array
@@ -230,7 +230,11 @@ class SlSetlistResource extends Resource
         if ($owner) {
             $item['artist'] = (string) $owner;
         } elseif (!$preserved || blank($item['artist'] ?? null)) {
-            $item['artist'] = $ownerGuess ? (string) $ownerGuess : null;
+            // 見つからない新しい曲は「/」の後ろの1人目の曲（まだ登録されていないアーティストは「new:名前」。保存するときに作る）
+            $first = $names[0] ?? null;
+            $firstId = $first !== null ? \App\Models\Artist::query()->whereRaw('LOWER(TRIM(name)) = LOWER(?)', [$first])->value('id') : null;
+            $item['artist'] = $ownerGuess ? (string) $ownerGuess
+                : ($firstId ? (string) $firstId : ($first !== null ? static::NEW_ARTIST_PREFIX . $first : null));
         }
         if ($names !== []) {
             $item['featuring'] = implode(', ', $names) . ($hash !== null ? ' ' . $hash : '');
