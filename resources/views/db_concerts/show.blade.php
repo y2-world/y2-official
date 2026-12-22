@@ -238,8 +238,8 @@
             .fes-lineup--hero .fes-lineup-artist { border-color: rgba(255, 255, 255, 0.7); background: transparent; color: white; }
             .fes-lineup--hero .fes-lineup-artist:hover,
             .fes-lineup--hero .fes-lineup-artist--current { background: white; border-color: white; color: #764ba2; }
-            /* 開いているアーティストも、重ねたら色を反転（白抜き） */
-            .fes-lineup--hero .fes-lineup-artist--current:hover { background: transparent; border-color: rgba(255, 255, 255, 0.7); color: white; }
+            /* 開いているアーティストは、重ねても（スマホで押しても）白地のまま（反転すると表示中のボタンの色が変わって見える） */
+            .fes-lineup--hero .fes-lineup-artist--current:hover { background: white; border-color: white; color: #764ba2; }
             /* ページの中で切り替えるタブ（パターンのタブ）は、押した直後もマウスが重なったままなので、開いているものは重ねても白地のまま（反転すると切り替わっていないように見える） */
             .fes-lineup--hero button[data-setlist-tab].fes-lineup-artist--current:hover { background: white; border-color: white; color: #764ba2; }
             /* ボタンが1つだけのときは押せない（指のマークも、重ねたときの反転も出さない） */

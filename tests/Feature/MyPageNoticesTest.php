@@ -109,6 +109,8 @@ class MyPageNoticesTest extends TestCase
         // ブラウザで前に開いていると印（× の印・読んだ read:・ベルを開いた seen:）があるので、消してから（テストの中だけ。終わると戻る）
         $key = 'live:sl:' . $setlist->id;
         MyPageNoticeRead::where('external_user_id', $yuki->id)->whereIn('key', [$key, 'read:' . $key, 'seen:' . $key])->delete();
+        // ベルの一覧は通知を送った記録から出すので、送ったことにする
+        MyPageNoticeRead::mark($yuki->id, 'sent:' . $key);
 
         $row = collect(MyPageNotices::liveEvents($yuki->fresh()))->firstWhere('key', 'live:sl:' . $setlist->id);
         $this->assertNotNull($row, 'Yuki の公演のお知らせが出ない');
@@ -180,6 +182,10 @@ class MyPageNoticesTest extends TestCase
         $mine = ExternalUserAttendance::where('external_user_id', $me->id)->first();
         $mine?->update(['created_at' => now()]);
         MyPageNoticeRead::where('external_user_id', $me->id)->delete();
+        // ベルの一覧は通知を送った記録から出すので、送ったことにする
+        foreach ($attendances as $attendance) {
+            MyPageNoticeRead::mark($me->id, 'sent:post:' . $attendance->id);
+        }
 
         $ids = collect(MyPageNotices::posts($me))->pluck('id');
         $this->assertTrue($ids->contains($attendances[0]->id) && $ids->contains($attendances[1]->id), 'ほかの人の投稿が出ない');
@@ -211,6 +217,8 @@ class MyPageNoticesTest extends TestCase
         MyPageNoticeRead::where('external_user_id', $owner->id)->delete();
         $theirs = \App\Models\TimelineComment::create(['external_user_attendance_id' => $attendance->id, 'external_user_id' => $other->id, 'body' => 'テストのコメント']);
         $mine = \App\Models\TimelineComment::create(['external_user_attendance_id' => $attendance->id, 'external_user_id' => $owner->id, 'body' => '自分のコメント']);
+        // ベルの一覧は通知を送った記録から出すので、送ったことにする
+        MyPageNoticeRead::mark($owner->id, 'sent:comment:' . $theirs->id);
 
         $ids = collect(MyPageNotices::comments($owner))->pluck('id');
         $this->assertTrue($ids->contains($theirs->id), 'ほかの人のコメントが出ない');
@@ -364,6 +372,7 @@ class MyPageNoticesTest extends TestCase
         $reset = fn () => (new \ReflectionProperty(MyPageNotices::class, 'cache'))->setValue(null, []);
         $post = ExternalUserAttendance::create(['external_user_id' => 3, 'db_concert_id' => \App\Models\DbConcert::value('id'), 'attended_date' => '2099-01-01']);
         $key = 'post:' . $post->id;
+        MyPageNoticeRead::mark($user->id, 'sent:' . $key);
         $reset();
         $this->assertContains($key, MyPageNotices::keys(MyPageNotices::for($user)));
         $this->assertGreaterThan(0, MyPageNotices::count(MyPageNotices::for($user)));
