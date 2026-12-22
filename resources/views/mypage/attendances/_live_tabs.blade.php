@@ -46,11 +46,84 @@
             link.href = href.toString();
         });
     }
+    // Setlists と Summary の行き来のアニメ。Setlists → Summary：パターンの列が真ん中に寄って1つになり、そこから Summary が出る。
+    // Summary → Setlists：Summary が真ん中に縮んで、そこから列が分かれて元の位置へ
+    var merging = false;
+    function patternColumns(panel) {
+        return Array.prototype.filter.call(panel.querySelectorAll('.setlist-pattern-wrap'), function (el) {
+            return el.offsetParent !== null && el.getBoundingClientRect().height > 0;
+        });
+    }
+    // 寄せる先：列ぜんたいの横の真ん中、縦は上から少し（長いセトリでも画面の中で寄るように）
+    function meetPoint(cols, panel) {
+        var rects = (cols.length ? cols : [panel]).map(function (el) { return el.getBoundingClientRect(); });
+        var left = Math.min.apply(null, rects.map(function (r) { return r.left; }));
+        var right = Math.max.apply(null, rects.map(function (r) { return r.right; }));
+        var top = Math.min.apply(null, rects.map(function (r) { return r.top; }));
+        return { x: (left + right) / 2, y: top + 120 };
+    }
+    function toPoint(el, point) {
+        var r = el.getBoundingClientRect();
+        return { origin: '50% 120px', transform: 'translate(' + (point.x - (r.left + r.width / 2)) + 'px,' + (point.y - (r.top + 120)) + 'px) scale(0.4)' };
+    }
+    function mergeSwitch(fromPanel, toPanel, btn, done) {
+        merging = true;
+        var toSummary = toPanel.getAttribute('data-live-tab-panel') === 'summary';
+        var finish = function () { merging = false; done(); };
+        if (toSummary) {
+            var cols = patternColumns(fromPanel);
+            var point = meetPoint(cols, fromPanel);
+            var targets = cols.length ? cols : [fromPanel];
+            var outs = targets.map(function (el) {
+                var to = toPoint(el, point);
+                el.style.transformOrigin = to.origin;
+                return el.animate([{ transform: 'none', opacity: 1 }, { transform: to.transform, opacity: 0 }], { duration: 380, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+            });
+            outs[0].finished.then(function () {
+                openLiveTab(btn);
+                outs.forEach(function (a) { a.cancel(); });
+                targets.forEach(function (el) { el.style.transformOrigin = ''; });
+                toPanel.style.transformOrigin = '50% 120px';
+                toPanel.animate([{ transform: 'scale(0.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.2,.8,.3,1)' })
+                    .finished.then(function () { toPanel.style.transformOrigin = ''; finish(); });
+            });
+        } else {
+            fromPanel.style.transformOrigin = '50% 120px';
+            var out = fromPanel.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(0.4)', opacity: 0 }], { duration: 300, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+            out.finished.then(function () {
+                openLiveTab(btn);
+                out.cancel();
+                fromPanel.style.transformOrigin = '';
+                var cols = patternColumns(toPanel);
+                var targets = cols.length ? cols : [toPanel];
+                var point = meetPoint(cols, toPanel);
+                var ins = targets.map(function (el, i) {
+                    var from = toPoint(el, point);
+                    el.style.transformOrigin = from.origin;
+                    return el.animate([{ transform: from.transform, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: Math.min(i, 6) * 40, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+                });
+                Promise.all(ins.map(function (a) { return a.finished; })).then(function () {
+                    targets.forEach(function (el) { el.style.transformOrigin = ''; });
+                    finish();
+                });
+            });
+        }
+    }
     // 開いたタブは URL（?tab=analyze など）に残す。更新しても同じタブで開く（最初のタブのときは消す）
     document.addEventListener('click', function (e) {
         var btn = e.target.closest('.live-tab-btn');
         if (!btn) return;
-        openLiveTab(btn);
+        if (merging) return;
+        var key = btn.getAttribute('data-live-tab');
+        var fromPanel = document.querySelector('[data-live-tab-panel]:not([hidden])');
+        var toPanel = document.querySelector('[data-live-tab-panel="' + key + '"]');
+        var fromKey = fromPanel && fromPanel.getAttribute('data-live-tab-panel');
+        var pair = (fromKey === 'setlist' && key === 'summary') || (fromKey === 'summary' && key === 'setlist');
+        if (pair && toPanel && fromPanel.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            mergeSwitch(fromPanel, toPanel, btn, function () {});
+        } else {
+            openLiveTab(btn);
+        }
         var url = new URL(window.location.href);
         if (btn === document.querySelector('.live-tab-btn')) {
             url.searchParams.delete('tab');
