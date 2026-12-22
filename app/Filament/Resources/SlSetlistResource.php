@@ -437,6 +437,8 @@ class SlSetlistResource extends Resource
             Forms\Components\Hidden::make('_added')->default([]),
             Forms\Components\Tabs::make('fes_block_input_mode')
                 ->contained(false)
+                // 一括入力の「通常入力に反映」が終わったら、通常入力のタブ（最初のタブ）を開く
+                ->extraAlpineAttributes(['x-on:setlist-bulk-applied.window' => 'tab = getTabs()[0]'])
                 ->tabs([
                     Forms\Components\Tabs\Tab::make('通常入力')->schema([static::fesBlockSongsRepeater()]),
                     Forms\Components\Tabs\Tab::make('一括入力')->schema([
@@ -448,7 +450,10 @@ class SlSetlistResource extends Resource
                         Forms\Components\Actions::make([
                             Forms\Components\Actions\Action::make('applyBlockBulk')
                                 ->label('通常入力に反映')
-                                ->action(fn (Forms\Get $get, Forms\Set $set) => static::applyBlockBulk($get, $set)),
+                                ->action(function (Forms\Get $get, Forms\Set $set, $livewire) {
+                                    static::applyBlockBulk($get, $set);
+                                    $livewire->dispatch('setlist-bulk-applied');
+                                }),
                         ])->key('blockBulkActions'),
                     ]),
                 ]),
@@ -462,6 +467,8 @@ class SlSetlistResource extends Resource
             Forms\Components\Hidden::make('_added')->default([]),
             Forms\Components\Tabs::make('fes_songs_input_mode')
                 ->contained(false)
+                // 一括入力の「通常入力に反映」が終わったら、通常入力のタブ（最初のタブ）を開く
+                ->extraAlpineAttributes(['x-on:setlist-bulk-applied.window' => 'tab = getTabs()[0]'])
                 ->tabs([
                     Forms\Components\Tabs\Tab::make('通常入力')->schema([
                         Forms\Components\Repeater::make('items')
@@ -528,7 +535,10 @@ class SlSetlistResource extends Resource
                         Forms\Components\Actions::make([
                             Forms\Components\Actions\Action::make('applySongRunBulk')
                                 ->label('通常入力に反映')
-                                ->action(fn (Forms\Get $get, Forms\Set $set) => static::applySongRunBulk($get, $set)),
+                                ->action(function (Forms\Get $get, Forms\Set $set, $livewire) {
+                                    static::applySongRunBulk($get, $set);
+                                    $livewire->dispatch('setlist-bulk-applied');
+                                }),
                         ])->key('songRunBulkActions'),
                     ]),
                 ]),
