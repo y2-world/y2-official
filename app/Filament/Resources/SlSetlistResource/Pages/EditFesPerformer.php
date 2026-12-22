@@ -147,9 +147,9 @@ class EditFesPerformer extends Page
                 ->color('gray')
                 ->url(fn () => url('/setlists/' . $this->record->getKey()))
                 ->openUrlInNewTab(),
-            // この行を外す（このセットリストから、この出演者のまとまり・曲ごとのまとまりを消す）
+            // 削除（このセットリストから、この出演者のまとまり・曲ごとのまとまりを消す）
             Actions\Action::make('removePerformer')
-                ->label(fn () => $this->kind === 'songs' ? 'このコーナーを外す' : 'この出演者を外す')
+                ->label('削除')
                 ->color('danger')
                 ->requiresConfirmation()
                 ->hidden(fn () => $this->isNew())
