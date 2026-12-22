@@ -32,14 +32,17 @@
     <div class="container database-content">
         <div class="row justify-content-center">
             <div class="col-lg-8">
-                {{-- 日付が1つなら見出しに日付を出さない（会場も1つなら見出しなし。会場が分かれていれば会場だけ） --}}
-                @php $singleDate = collect($groups)->pluck('date')->unique()->count() === 1; @endphp
+                {{-- 日付の見出しの下に、会場ごとの小見出し。日付が1つなら日付の見出しは出さない。会場が1つなら会場の小見出しは出さない --}}
+                @php $singleDate = collect($groups)->pluck('date')->unique()->count() === 1; $prevDate = null; @endphp
                 @foreach ($groups as $group)
-                    @php $heading = implode('　', array_filter([$singleDate ? null : date('Y.m.d', strtotime($group['date'])), $singleVenue ? null : $group['venue']], 'filled')); @endphp
-                    @if ($heading !== '')
-                    <h4 class="setlist-pick-group-title" style="text-align: center; font-size: 1rem; margin: {{ $loop->first ? '0 0 10px' : '24px 0 10px' }};">
-                        {{ $heading }}
+                    @php $newDate = $group['date'] !== $prevDate; $prevDate = $group['date']; @endphp
+                    @if (!$singleDate && $newDate)
+                    <h4 class="setlist-pick-group-title" style="text-align: center; font-size: 1rem; margin: {{ $loop->first ? '0 0 10px' : '32px 0 10px' }};">
+                        {{ date('Y.m.d', strtotime($group['date'])) }}
                     </h4>
+                    @endif
+                    @if (!$singleVenue && filled($group['venue']))
+                    <div class="event-venue-title" style="margin: {{ $newDate ? '0 0 8px' : '18px 0 8px' }};">{{ $group['venue'] }}</div>
                     @endif
                     @foreach ($group['concerts'] as $row)
                         @php
@@ -72,6 +75,7 @@
 
     <style>
         /* リンクは名前と「>」の幅だけ（select-card-title は横幅いっぱいなので、カードのほかの所を押しても飛ばないように） */
+        .event-venue-title { text-align: center; font-size: .85rem; color: #888; }
         .event-artist-link { display: inline-block; color: inherit; text-decoration: none; }
         /* ホバーはカードのアーティスト・会場のリンク（live-list-card-artist）と同じ色。下線なし */
         .event-artist-link:hover, .event-artist-link:hover i { text-decoration: none; color: #667eea; }
