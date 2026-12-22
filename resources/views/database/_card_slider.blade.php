@@ -28,15 +28,8 @@
         scroll-snap-align: center;
     }
     .card-slider > [class*="col-"] > .database-card { height: 100%; }
-    /* スマホでは目次があるので、上のアーティストのプルダウンと楽曲の検索は出さず（検索は見出しの虫めがねで開く）、見出しの帯も低くする。
-       カードの下の目次までスクロールせずに見えるように */
-    .card-slider-page .timeline-filter-row,
-    .card-slider-page .card-slider-search:not(.is-open) { display: none !important; }
-    .card-slider-page.database-content { padding-top: 8px !important; }
-    .card-slider-hero { padding-top: 18px !important; padding-bottom: 18px !important; }
-    .card-slider-hero .database-subtitle { display: none; }
-    .card-slider-hero .breadcrumb-nav, .card-slider-hero nav[aria-label] { display: none; }
-    .card-slider-search-toggle { display: inline-flex !important; }
+    /* 目次があるので、上のアーティストのプルダウンはスマホでは出さない */
+    .card-slider-page .timeline-filter-row { display: none !important; }
     .card-slider-dots { position: relative; display: flex; gap: 6px; margin: 6px -15px 24px; padding: 2px 15px; overflow-x: auto; scrollbar-width: none; }
     .card-slider-dots::-webkit-scrollbar { display: none; }
     .card-slider-dots button { flex: 0 0 auto; padding: 4px 12px; border: 1px solid transparent; border-radius: 16px; background: none; color: #999; font-size: .8rem; white-space: nowrap; transition: color .2s, background .2s; }
@@ -44,7 +37,6 @@
 }
 @media (min-width: 768px) {
     .card-slider-dots { display: none; }
-    .card-slider-search-toggle { display: none !important; }
 }
 </style>
 <script>

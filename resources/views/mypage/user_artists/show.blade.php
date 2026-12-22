@@ -12,7 +12,11 @@
                 ['label' => $artist->name],
             ]])
             <div class="setlists-header-row">
-                <h1 class="database-title" style="white-space: nowrap; flex-shrink: 0;">{{ $artist->name }} Database</h1>
+                {{-- アーティスト名の下に小さく Database --}}
+                <div style="flex-shrink: 0;">
+                    <h1 class="database-title" style="white-space: nowrap;">{{ $artist->name }}</h1>
+                    <p class="database-subtitle" style="margin: 4px 0 0;">Database</p>
+                </div>
                 <div class="setlists-search-pc" style="min-width: 320px; position: relative; overflow: visible; flex-shrink: 0;">
                     @livewire('user-artist-song-search', ['artistId' => $artist->id])
                 </div>

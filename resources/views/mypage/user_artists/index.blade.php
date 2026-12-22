@@ -4,7 +4,7 @@
 
 @section('content')
     {{-- 公式の Database のトップと同じく、PC はタイトルの右にクイック楽曲検索（公式とマイページのアーティストの曲から） --}}
-    <div class="database-hero database-hero--nav card-slider-hero">
+    <div class="database-hero database-hero--nav">
         <div class="container" style="position: relative;">
             @include('database._breadcrumb', ['breadcrumbs' => [
                 ['label' => 'My Page', 'url' => route('mypage.index')],
@@ -18,11 +18,6 @@
                 <div class="setlists-search-pc" style="min-width: 320px; position: relative; overflow: visible; flex-shrink: 0;">
                     @livewire('user-artist-song-search', [], key('mypage-database-search-pc'))
                 </div>
-                {{-- スマホ：楽曲の検索を開く虫めがね（カードを横に送る表示のときだけ） --}}
-                <button type="button" class="card-slider-search-toggle" aria-label="楽曲を検索" style="display: none; position: absolute; right: 15px; bottom: 0; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; border-radius: 50%; width: 36px; height: 36px; align-items: center; justify-content: center; flex-shrink: 0;"
-                    onclick="var f = document.querySelector('.card-slider-search'); var open = f.classList.toggle('is-open'); this.querySelector('i').className = open ? 'fa-solid fa-xmark' : 'fa-solid fa-magnifying-glass'; if (open) { var i = f.querySelector('input'); if (i) i.focus(); }">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                </button>
             </div>
         </div>
     </div>
@@ -41,7 +36,7 @@
                 </select>
             </div>
             {{-- スマホはアーティストの選択の下にクイック楽曲検索 --}}
-            <div class="sp card-slider-search" style="margin-bottom: 20px;">
+            <div class="sp" style="margin-bottom: 20px;">
                 @livewire('user-artist-song-search', [], key('mypage-database-search-sp'))
             </div>
             @include('database._card_slider')
@@ -50,9 +45,6 @@
                 @foreach ($cards as $card)
                     <div class="col-lg-4 mb-4">
                         <div class="database-card">
-                            <div class="card-icon">
-                                <i class="fa-solid fa-music"></i>
-                            </div>
                             <h3 class="card-title">{{ $card->name }}</h3>
                             <p class="card-description">{{ $card->songs_count }}曲@if ($card->concerts_count) / {{ $card->concerts_count }}ツアー@endif</p>
                             {{-- ツアー（ライブ）が無いアーティストは Stats・Live を、曲が無いアーティストは Songs を出さない（公式の Database と同じ） --}}
