@@ -19,7 +19,7 @@ class TypedDate
             ->dehydrateStateUsing(fn ($state) => self::parse($state))
             ->rules([fn () => function (string $attribute, $value, \Closure $fail) {
                 if (filled($value) && self::parse($value) === null) {
-                    $fail('日付は「20261025」か「2026.10.25」の形で入れてください。');
+                    $fail('日付は「20261025」か「2026.10.25」の形で入力してください。');
                 }
             }]);
     }

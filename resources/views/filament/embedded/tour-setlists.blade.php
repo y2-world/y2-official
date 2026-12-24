@@ -36,7 +36,8 @@
 >
     <div wire:key="tour-setlist-board-{{ $version }}" class="space-y-4">
         @foreach ($rows as $row)
-            <div data-board-row="{{ $row['row'] }}" class="rounded-xl border border-gray-200 p-3 dark:border-white/10">
+            {{-- 段は囲まない（外側の「セットリスト」の枠と入れ子にしない）。2段目からは上に線を引いて分ける --}}
+            <div data-board-row="{{ $row['row'] }}" @class(['border-t border-gray-200 pt-4 dark:border-white/10' => !$loop->first])>
                 <div class="mb-2 flex flex-wrap items-center gap-3">
                     {{-- 段の番号「Row 1」（「段を追加」で出した段は、保存したときの番号）。段が1つだけのときは出さない --}}
                     @if (count($rows) > 1)

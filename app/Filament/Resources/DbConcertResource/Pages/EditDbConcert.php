@@ -4,6 +4,7 @@ namespace App\Filament\Resources\DbConcertResource\Pages;
 
 use App\Filament\Resources\DbConcertResource;
 use App\Filament\Resources\DbSetlistResource;
+use App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistCreator;
 use App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistEditor;
 use App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedTourSetlists;
 use App\Models\DbConcert;
@@ -202,6 +203,13 @@ class EditDbConcert extends EditRecord
         return parent::handleRecordUpdate($record, $data);
     }
 
+    // 中に入れたセットリストの入力のポップアップ用のフォームで、この画面のフォームが途中で閉じてしまい、
+    // 「保存」ボタンがフォームの外に出る。ボタンにフォーム（id="form"）を指定して、外でも保存できるようにする
+    protected function getSaveFormAction(): Actions\Action
+    {
+        return parent::getSaveFormAction()->formId('form');
+    }
+
     // セットリストのパターンの数（開いたときの数。この画面の中の欄の出し分けに使う）
     private ?int $patternCountCache = null;
 
@@ -221,7 +229,8 @@ class EditDbConcert extends EditRecord
     {
         $count = $this->patternCount();
         $component = match (true) {
-            $count === 0 => null,
+            // まだ無いときは、1件目をこの画面で入れる（「変更を保存」で一緒に保存）
+            $count === 0 => Forms\Components\Livewire::make(EmbeddedSetlistCreator::class, ['embeddedTourId' => (int) $this->record->getKey()]),
             $count === 1 => Forms\Components\Livewire::make(EmbeddedSetlistEditor::class, ['record' => AdminData::query('setlist')->ofTour($this->record->getKey())->value('id')]),
             default => Forms\Components\Livewire::make(EmbeddedTourSetlists::class, ['embeddedTourId' => (int) $this->record->getKey()]),
         };
@@ -231,6 +240,8 @@ class EditDbConcert extends EditRecord
                 Forms\Components\Actions\Action::make('addSetlistPattern')
                     ->label('セットリストを追加')
                     ->icon('heroicon-o-plus')
+                    // 1件目はこの画面の中で入れる。一覧（2件以上）では段・グループごとの「セットリストを追加」を使うので、パターンが1件のときだけ
+                    ->visible($count === 1)
                     ->url(fn () => $this->addPatternUrl()),
             ])
             ->schema($component ? [$component->key('embedded-setlist-' . $this->record->getKey())] : []);
@@ -241,6 +252,10 @@ class EditDbConcert extends EditRecord
         // パターンが1つのときは、この画面の中のセットリストも保存する
         if (!$this->isFesMode() && $this->patternCount() === 1) {
             $this->dispatch('save-embedded-setlist')->to(EmbeddedSetlistEditor::class);
+        }
+        // まだ無いときは、この画面で入れた1件目のセットリストを作る（何も入れていなければ作らない）
+        if (!$this->isFesMode() && $this->patternCount() === 0) {
+            $this->dispatch('save-embedded-setlist-new')->to(EmbeddedSetlistCreator::class);
         }
 
         // 混合フェスにしたら、元の編集画面で開き直す

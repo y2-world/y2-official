@@ -7,7 +7,7 @@ use Livewire\Attributes\On;
 
 // ライブ情報の編集画面の中に出す、パターンが1つのときのセットリストの編集（EditDbSetlist をそのまま使う。見出し・ボタンは出さない）。
 // 保存はライブ情報の「変更を保存」から（EditDbConcert::afterSave が合図を送る）
-class EmbeddedSetlistEditor extends EditDbSetlist
+class EmbeddedSetlistEditor extends EditDbSetlist implements EmbeddedSetlistForm
 {
     protected static string $view = 'filament.embedded.setlist-editor';
 

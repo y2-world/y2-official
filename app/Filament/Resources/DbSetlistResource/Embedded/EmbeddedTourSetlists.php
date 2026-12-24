@@ -51,6 +51,8 @@ class EmbeddedTourSetlists extends Component implements HasActions, HasForms
     {
         $patterns = AdminData::query('setlist')->ofTour($this->tourId)->orderBy('row')->orderBy('order_no')->get();
         $groups = $this->groupsQuery()->orderBy('order_no')->get();
+        // 上からの番号（タイトルも公演日も無いパターンの「セットリスト 2」に使う）
+        $this->patternNumbers = $patterns->pluck('id')->values()->flip()->map(fn ($i) => $i + 1)->all();
         $rows = [];
         foreach ($patterns->groupBy('row') as $row => $rowPatterns) {
             $rowGroups = $groups->where('row', $row)->keyBy('id');
@@ -152,11 +154,19 @@ class EmbeddedTourSetlists extends Component implements HasActions, HasForms
         unset($this->newGroups[$index]);
     }
 
+    private array $patternNumbers = [];
+
     private function patternItem($pattern): array
     {
+        $html = \App\Support\PatternTitle::compactHtml($pattern);
+        // タイトルも公演日も無いときは「セットリスト 1」「セットリスト 2」（上からの番号）
+        if (\App\Support\PatternTitle::dateLabels($pattern) === [] && trim(strip_tags((string) $pattern->subtitle)) === '') {
+            $html = 'セットリスト ' . ($this->patternNumbers[$pattern->id] ?? '') . ($html !== '' ? '<br>' . $html : '');
+        }
+
         return [
             'id' => (int) $pattern->id,
-            'html' => \App\Support\PatternTitle::compactHtml($pattern),
+            'html' => $html,
             'editUrl' => DbSetlistResource::getUrl('edit', ['record' => $pattern]),
         ];
     }

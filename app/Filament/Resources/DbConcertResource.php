@@ -105,7 +105,7 @@ class DbConcertResource extends Resource
                         // ツアーは開始日と終了日の両方が要る
                         \App\Filament\Forms\TypedDate::make('date2', '終了日')
                             ->required(fn (Forms\Get $get) => (string) $get('type') === '0')
-                            ->validationMessages(['required' => 'ツアーは終了日も入れてください。'])
+                            ->validationMessages(['required' => 'ツアーは終了日も入力してください。'])
                             // 終了日は開始日より後の日だけ（1日だけのときは空）
                             ->rules([\App\Filament\Forms\TypedDate::afterStart()]),
 

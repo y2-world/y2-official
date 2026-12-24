@@ -4,6 +4,8 @@ namespace App\Filament\Resources\DbConcertResource\Pages;
 
 use App\Filament\Resources\DbConcertResource;
 use Filament\Actions;
+use Filament\Forms;
+use Filament\Forms\Form;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateDbConcert extends CreateRecord
@@ -11,6 +13,32 @@ class CreateDbConcert extends CreateRecord
     protected static string $resource = DbConcertResource::class;
 
     public bool $continueToSetlist = false;
+
+    // 「セットリストを追加」で保存したとき（保存したら、そのライブの編集画面へ。1件目のセットリストはその中で入れる）
+    private bool $goToSetlist = false;
+
+    // 編集画面と同じ位置（「詳細情報」の上）に「セットリスト」の枠。右上の「セットリストを追加」で、ライブ情報を保存して編集画面へ（1件目のセットリストはその中で入れる）
+    public function form(Form $form): Form
+    {
+        $form = parent::form($form);
+        $section = Forms\Components\Section::make('セットリスト')
+            ->key('setlistSection')
+            ->headerActions([
+                Forms\Components\Actions\Action::make('addSetlistPattern')
+                    ->label('セットリストを追加')
+                    ->icon('heroicon-o-plus')
+                    ->action(function () {
+                        $this->goToSetlist = true;
+                        $this->create();
+                    }),
+            ])
+            ->schema([]);
+        $components = $form->getComponents(true);
+        $at = collect($components)->search(fn ($c) => $c instanceof Forms\Components\Section && $c->getHeading() === '詳細情報');
+        array_splice($components, $at === false ? count($components) : $at, 0, [$section]);
+
+        return $form->schema($components);
+    }
 
     public function mount(): void
     {
@@ -54,7 +82,7 @@ class CreateDbConcert extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
-        if ($this->continueToSetlist && $this->record) {
+        if (($this->goToSetlist || $this->continueToSetlist) && $this->record) {
             return DbConcertResource::getUrl('edit', ['record' => $this->record->getKey()]);
         }
 

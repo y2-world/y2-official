@@ -854,9 +854,12 @@ class DbSetlistResource extends Resource
 
     public static function form(Form $form): Form
     {
+        // ライブ情報の編集画面の中では、「基本情報」の枠を出さずに中の項目（タイトルなど）だけを並べる
+        $embedded = $form->getLivewire() instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistForm;
+
         return $form
             ->schema([
-                Forms\Components\Section::make('基本情報')
+                ($embedded ? Forms\Components\Group::make()->columnSpanFull() : Forms\Components\Section::make('基本情報'))
                     ->schema([
                         Forms\Components\Select::make('_artist_id')
                             ->label('アーティスト')
@@ -881,7 +884,7 @@ class DbSetlistResource extends Resource
                                 }
                             })
                             // ライブ情報の編集画面の中（パターンが1つ）では、アーティスト・ツアーは決まっているので出さない
-                            ->hidden(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistEditor)
+                            ->hidden(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistForm)
                             ->dehydrated(false),
 
                         Forms\Components\Select::make('tour_id')
@@ -897,7 +900,7 @@ class DbSetlistResource extends Resource
                             ->searchable()
                             ->native(false)
                             ->required()
-                            ->hidden(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistEditor)
+                            ->hidden(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistForm)
                             ->dehydratedWhenHidden(),
 
                         // 段・グループは画面に出さない（ライブ情報の編集画面のパターンの一覧で、ドラッグで動かす）。
@@ -930,10 +933,6 @@ class DbSetlistResource extends Resource
                         // 1行（改行の入ったタイトルは無い）
                         Forms\Components\TextInput::make('subtitle')
                             ->label('タイトル')
-                            // スケジュールが無いツアーだけ、日付と地名をここに書く
-                            ->helperText(fn (Get $get) => count(static::scheduleOptions($get('tour_id'))) > 0
-                                ? null
-                                : 'このツアーにはスケジュールが無いので、「7.17 大阪」のように日付と地名をここに書きます（最初の空白より後ろが小さいグレー文字になります）。')
                             ->maxLength(500)
                             ->columnSpanFull(),
 
@@ -967,10 +966,7 @@ class DbSetlistResource extends Resource
                         Forms\Components\Hidden::make('tab_artist_id'),
                         Forms\Components\Hidden::make('tab_label'),
                     ])
-                    ->columns(2)
-                    // ライブ情報の編集画面の中では、初めは閉じておく（見出しを押すと開く）
-                    ->collapsible(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistEditor)
-                    ->collapsed(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistEditor),
+                    ->columns(2),
 
                 Forms\Components\Tabs::make('setlist_input_mode')
                     ->contained(false)
@@ -982,8 +978,8 @@ class DbSetlistResource extends Resource
                     ->tabs([
                         Forms\Components\Tabs\Tab::make('通常入力')
                             ->schema([
-                Forms\Components\Section::make('セットリスト')
-                    ->extraAttributes(['class' => 'setlist-input-frame'])
+                // ライブ情報の編集画面の中では、外側の「セットリスト」と重なるので囲み・見出しを出さない
+                ($embedded ? Forms\Components\Group::make() : Forms\Components\Section::make('セットリスト')->extraAttributes(['class' => 'setlist-input-frame']))
                     ->schema([
                         Forms\Components\Repeater::make('setlist')
                             ->live(debounce: 0)
