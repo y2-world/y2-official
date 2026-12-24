@@ -15,7 +15,7 @@ class UserArtistController extends Controller
     public function index()
     {
         $artists = JapaneseNameSorter::sortBy(
-            UserArtist::visibleTo()->withCount(['concerts', 'songs'])->get()
+            UserArtist::visibleTo()->withCount(['concerts' => fn ($q) => $q->where('type', 0), 'songs'])->get()
         );
 
         // 公式の Database のアーティスト（公開していて、曲かライブがあるもの）も、マイページで作られたアーティストと混ぜて名前順に並べる。
@@ -24,7 +24,8 @@ class UserArtistController extends Controller
             ->where(fn ($q) => $q->whereHas('songs')->orWhereIn('id', \App\Models\DbConcert::select('artist_id')))
             ->get();
         $songCounts = \App\Models\DbSong::whereIn('artist_id', $officialArtists->pluck('id'))->selectRaw('artist_id, count(*) as c')->groupBy('artist_id')->pluck('c', 'artist_id');
-        $tourCounts = \App\Models\DbConcert::whereIn('artist_id', $officialArtists->pluck('id'))->selectRaw('artist_id, count(*) as c')->groupBy('artist_id')->pluck('c', 'artist_id');
+        // ツアーの数は、公式の Database の一覧と同じく type=0（ツアー）だけ（単発ライブ・イベントは数えない）
+        $tourCounts = \App\Models\DbConcert::whereIn('artist_id', $officialArtists->pluck('id'))->where('type', 0)->selectRaw('artist_id, count(*) as c')->groupBy('artist_id')->pluck('c', 'artist_id');
         $cards = JapaneseNameSorter::sortBy(
             $officialArtists->map(fn ($a) => (object) [
                 'name' => $a->name,
