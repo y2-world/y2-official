@@ -9,7 +9,7 @@
                     <h1 class="database-title" style="white-space: nowrap;">Database</h1>
                     <p class="database-subtitle" style="margin: 4px 0 0;">アーティストのライブ・楽曲データベース</p>
                 </div>
-                <div class="setlists-search-pc" style="min-width: 320px; position: relative; overflow: visible; flex-shrink: 0;">
+                <div class="setlists-search-pc card-slider-hero-search" style="min-width: 320px; position: relative; overflow: visible; flex-shrink: 0;">
                     @livewire('database-song-search')
                 </div>
             </div>

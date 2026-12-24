@@ -1,46 +1,48 @@
 {{-- アーティストのカード（Database のトップ・マイページの Database）を、スマホの幅では横に並べてスワイプで送る。
-     1枚ずつ止まり、次のカードの端が右に見える。下にアーティスト名の目次（横にスクロール。今のカードの名前に色が付き、押すとそのカードへ）。パソコンの幅は今までどおり縦横に並べる。
+     1枚ずつ止まり、次のカードの端が右に見える。下にアーティスト名の目次（横にスクロール。今のカードの名前に色が付き、押すとそのカードへ）。パソコンの幅も同じ（カードは 380px）。
      最後に見ていたカード（アーティスト名）をブラウザに覚えておき、次に開いたときはそのカードから（並びは名前順のまま）
      使い方：カードを並べる .row に class="card-slider" を付けて、この部品を読む --}}
 @once
 <style>
-@media (max-width: 767px) {
-    /* 位置（offsetLeft）をこの枠の中で測れるように position: relative */
-    .card-slider {
-        position: relative;
-        flex-wrap: nowrap !important;
-        justify-content: flex-start !important;
-        overflow-x: auto;
-        scroll-snap-type: x mandatory;
-        scrollbar-width: none;
-        margin-left: -15px !important;
-        margin-right: -15px !important;
-        padding: 4px 8vw 16px;
-        gap: 12px;
-        -webkit-overflow-scrolling: touch;
-    }
-    .card-slider::-webkit-scrollbar { display: none; }
-    .card-slider > [class*="col-"] {
-        flex: 0 0 84vw;
-        max-width: 84vw;
-        padding: 0;
-        margin-bottom: 0 !important;
-        scroll-snap-align: center;
-    }
-    .card-slider > [class*="col-"] > .database-card { height: 100%; }
-    /* 目次があるので、上のアーティストのプルダウンはスマホでは出さない */
-    .card-slider-page .timeline-filter-row { display: none !important; }
-    /* 楽曲の検索は、見出しの右の虫めがねで開く */
-    .card-slider-page .card-slider-search:not(.is-open) { display: none !important; }
-    .card-slider-search-toggle { display: inline-flex !important; }
-    .card-slider-dots { position: relative; display: flex; gap: 6px; margin: 6px -15px 24px; padding: 2px 15px; overflow-x: auto; scrollbar-width: none; }
-    .card-slider-dots::-webkit-scrollbar { display: none; }
-    .card-slider-dots button { flex: 0 0 auto; padding: 4px 12px; border: 1px solid transparent; border-radius: 16px; background: none; color: #999; font-size: .8rem; white-space: nowrap; transition: color .2s, background .2s; }
-    .card-slider-dots button.is-active { color: #667eea; border-color: #667eea; background: #fff; }
+/* パソコンの幅もスマホと同じ（横に送るカード・下に名前の目次・プルダウンなし・検索は見出しの右の虫めがね） */
+/* 位置（offsetLeft）をこの枠の中で測れるように position: relative */
+.card-slider {
+    position: relative;
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    margin-left: -15px !important;
+    margin-right: -15px !important;
+    padding: 4px 8vw 16px;
+    gap: 12px;
+    -webkit-overflow-scrolling: touch;
 }
+.card-slider::-webkit-scrollbar { display: none; }
+.card-slider > [class*="col-"] {
+    flex: 0 0 84vw;
+    max-width: 84vw;
+    padding: 0;
+    margin-bottom: 0 !important;
+    scroll-snap-align: center;
+}
+.card-slider > [class*="col-"] > .database-card { height: 100%; }
+/* 目次があるので、上のアーティストのプルダウンは出さない */
+.card-slider-page .timeline-filter-row { display: none !important; }
+/* 楽曲の検索は、見出しの右の虫めがねで開く（見出しの右の検索欄は出さない） */
+.card-slider-page .card-slider-search:not(.is-open) { display: none !important; }
+.card-slider-page .card-slider-search.is-open { display: block !important; }
+.card-slider-hero-search { display: none !important; }
+.card-slider-search-toggle { display: inline-flex !important; }
+.card-slider-dots { position: relative; display: flex; gap: 6px; margin: 6px -15px 24px; padding: 2px 15px; overflow-x: auto; scrollbar-width: none; }
+.card-slider-dots::-webkit-scrollbar { display: none; }
+.card-slider-dots button { flex: 0 0 auto; padding: 4px 12px; border: 1px solid transparent; border-radius: 16px; background: none; color: #999; font-size: .8rem; white-space: nowrap; transition: color .2s, background .2s; }
+.card-slider-dots button.is-active { color: #667eea; border-color: #667eea; background: #fff; }
+/* パソコンの幅：カードは 380px。端のカードも真ん中に止まるよう、左右の余白は (幅 - カード) / 2 */
 @media (min-width: 768px) {
-    .card-slider-dots { display: none; }
-    .card-slider-search-toggle { display: none !important; }
+    .card-slider { padding: 4px calc(50% - 190px) 16px; }
+    .card-slider > [class*="col-"] { flex: 0 0 380px; max-width: 380px; }
 }
 </style>
 <script>
