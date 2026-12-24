@@ -16,7 +16,7 @@
 <div class="space-y-6">
     <div>
         <div class="mb-2 flex flex-wrap items-center gap-3">
-            <x-filament::button size="sm" color="gray" icon="heroicon-o-plus" class="ms-auto"
+            <x-filament::button size="sm" color="gray" icon="heroicon-o-plus"
                 wire:click="mountAction('addFesPerformer', { field: 'fes_setlist' })">
                 出演者を追加
             </x-filament::button>
@@ -28,7 +28,7 @@
         <div>
             <div class="mb-2 flex flex-wrap items-center gap-3">
                 <span class="text-base font-semibold">アンコール{{ count($encoreGroups) > 1 ? $g + 1 : '' }}</span>
-                <x-filament::button size="sm" color="gray" icon="heroicon-o-plus" class="ms-auto"
+                <x-filament::button size="sm" color="gray" icon="heroicon-o-plus"
                     wire:click="mountAction('addFesPerformer', { field: 'fes_encore', group: {{ $g }} })">
                     出演者を追加
                 </x-filament::button>

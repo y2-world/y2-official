@@ -4,7 +4,7 @@
 @endphp
 {{-- イベントの出演者（日付・会場ごとのまとまり）。ドラッグで出演順（すぐ保存）。まとまりの会場はイベントの会場から選ぶ（「保存」で出演者のライブに書き込む） --}}
 <div class="space-y-6">
-    @forelse ($livewire->fesLineup as $dayIndex => $day)
+    @foreach ($livewire->fesLineup as $dayIndex => $day)
         @php
             $options = collect($fesVenues)->when(filled($day['venue']) && !in_array($day['venue'], $fesVenues, true), fn ($c) => $c->push($day['venue']))->unique()->values();
         @endphp
@@ -34,9 +34,6 @@
                         class="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white px-4 py-2 dark:border-white/10 dark:bg-white/5">
                         <span x-sortable-handle class="cursor-move"><x-filament::icon icon="heroicon-m-bars-2" class="h-5 w-5 text-gray-400" /></span>
                         <span class="font-medium">{{ $row['name'] }}</span>
-                        @unless ($row['hasSetlist'])
-                            <x-filament::badge color="danger">セトリなし</x-filament::badge>
-                        @endunless
                         <span class="ms-auto flex gap-3 text-sm">
                             {{-- そのライブのライブ情報（1組分の編集画面）と、その日のセットリスト（無ければ追加） --}}
                             <x-filament::link :href="$row['editUrl']" icon="heroicon-o-pencil-square">ライブ情報を編集</x-filament::link>
@@ -46,7 +43,5 @@
                 @endforeach
             </ul>
         </div>
-    @empty
-        <p>出演者がいません。</p>
-    @endforelse
+    @endforeach
 </div>

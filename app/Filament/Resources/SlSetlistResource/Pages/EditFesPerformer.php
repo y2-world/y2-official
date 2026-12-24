@@ -47,7 +47,8 @@ class EditFesPerformer extends Page
             abort_unless($items !== null, 404);
             $this->form->fill([
                 'corner_label' => $items[0]['corner_label'] ?? (filled($this->corner) ? $this->corner : null),
-                'items' => \App\Support\RepeaterKeys::byUuid($items),
+                // まだ曲が無いときは、1曲目の空の行を出しておく
+                'items' => \App\Support\RepeaterKeys::byUuid($items ?: [['_uuid' => (string) \Illuminate\Support\Str::uuid(), 'type' => 'song']]),
                 '_bulk' => SlSetlistResource::bulkMixedText($items, []),
                 '_added' => [],
             ]);
@@ -62,7 +63,8 @@ class EditFesPerformer extends Page
             'artists' => SlSetlistResource::performerState($block['artist'] ?? null, $block['co_artists'] ?? null),
             'artist' => $block['artist'] ?? null,
             'label' => $block['label'] ?? null,
-            'songs' => \App\Support\RepeaterKeys::byUuid($songs),
+            // まだ曲が無いときは、1曲目の空の行を出しておく
+            'songs' => \App\Support\RepeaterKeys::byUuid($songs ?: [['_uuid' => (string) \Illuminate\Support\Str::uuid()]]),
             '_bulk' => implode("\n", array_values(array_filter(array_map(fn ($item) => SlSetlistResource::bulkLineTextPublic((array) $item), $songs), fn ($l) => $l !== ''))),
             '_added' => [],
         ]);
@@ -207,10 +209,10 @@ class EditFesPerformer extends Page
         }
         $this->record->{$this->field} = $items;
         $this->record->save();
-        $this->data['_added'] = [];
-        $this->data['songs'] = \App\Support\RepeaterKeys::byUuid(array_values((array) ($this->block()['songs'] ?? [])));
 
         Notification::make()->title('保存しました')->success()->send();
+        // 保存したら出演者の一覧に戻る
+        $this->redirect(SlSetlistResource::getUrl('edit', ['record' => $this->record]));
     }
 
     // 曲ごとのまとまりの保存：まだ無いアーティスト（一括入力の新しい名前）と、一括入力で入った曲を登録して、その行を書き換える（新しく足すページは入れる）
@@ -256,15 +258,7 @@ class EditFesPerformer extends Page
         $this->record->save();
         Notification::make()->title('保存しました')->success()->send();
 
-        // 1曲目が変わると行のキーも変わるので、開き直す（曲が無くなったら一覧へ）
-        $key = isset($songs[0]['_uuid']) ? 'songs-' . $songs[0]['_uuid'] : null;
-        if ($key !== $this->key) {
-            $this->redirect($key ? SlSetlistResource::getUrl('performer', ['record' => $this->record, 'field' => $this->field, 'key' => $key])
-                : SlSetlistResource::getUrl('edit', ['record' => $this->record]));
-
-            return;
-        }
-        $this->data['_added'] = [];
-        $this->data['items'] = \App\Support\RepeaterKeys::byUuid((array) $this->runItems());
+        // 保存したら出演者の一覧に戻る
+        $this->redirect(SlSetlistResource::getUrl('edit', ['record' => $this->record]));
     }
 }
