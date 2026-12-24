@@ -63,15 +63,18 @@ class ManageArtistConcerts extends ListRecords
             return $this->fesGroupsCache;
         }
         if (AdminData::isMember()) {
-            return $this->fesGroupsCache = ['hidden' => [], 'counts' => []];
+            return $this->fesGroupsCache = ['hidden' => [], 'counts' => [], 'names' => []];
         }
         $concerts = \App\Models\DbConcert::query()->whereNotNull('artist_id')->get(['id', 'title', 'artist_id', 'type', 'fes', 'is_guest', 'guest_of'])
             ->groupBy(fn ($c) => \App\Support\FesLineup::key($c->title));
         $hidden = [];
         $counts = [];
+        $names = [];
+        $artistNames = \App\Models\Artist::pluck('name', 'id');
         foreach ($concerts as $group) {
             // ほかのアーティストのワンマンへのゲスト出演（フェスでない）は、出演者に数えない
-            $artists = $group->reject(fn ($c) => $c->is_guest && !$c->fes)->pluck('artist_id')->unique()->count();
+            $artistIds = $group->reject(fn ($c) => $c->is_guest && !$c->fes)->sortBy('id')->pluck('artist_id')->unique();
+            $artists = $artistIds->count();
             if ($artists < 2) {
                 continue;
             }
@@ -80,12 +83,14 @@ class ManageArtistConcerts extends ListRecords
                 continue;
             }
             $counts[$fesRows->first()->id] = $artists;
+            // 出演者の名前（登録した順）
+            $names[$fesRows->first()->id] = $artistIds->map(fn ($id) => $artistNames[$id] ?? null)->filter()->values()->all();
             foreach ($fesRows->slice(1) as $c) {
                 $hidden[] = $c->id;
             }
         }
 
-        return $this->fesGroupsCache = ['hidden' => $hidden, 'counts' => $counts];
+        return $this->fesGroupsCache = ['hidden' => $hidden, 'counts' => $counts, 'names' => $names];
     }
 
     protected function getHeaderActions(): array
@@ -105,12 +110,13 @@ class ManageArtistConcerts extends ListRecords
     {
         return DbConcertResource::table($table)
             ->columns([
-                // まとめたフェスは空欄（アーティストで絞り込んだときは、そのアーティスト）
+                // まとめたフェスは出演者を全部（アーティストで絞り込んだときは、そのアーティスト）
                 Tables\Columns\TextColumn::make('artist.name')
                     ->label('アーティスト')
-                    ->state(fn ($record) => !$this->selectedArtistId() && isset($this->fesGroups()['counts'][$record->id])
-                        ? null
-                        : $record->artist?->name),
+                    ->state(fn ($record) => !$this->selectedArtistId() && isset($this->fesGroups()['names'][$record->id])
+                        ? implode('、', $this->fesGroups()['names'][$record->id])
+                        : $record->artist?->name)
+                    ->wrap(),
                 Tables\Columns\TextColumn::make('title')
                     ->label('ツアー・ライブ情報')
                     ->width('18rem')

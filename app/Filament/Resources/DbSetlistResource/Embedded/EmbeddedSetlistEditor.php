@@ -33,4 +33,10 @@ class EmbeddedSetlistEditor extends EditDbSetlist implements EmbeddedSetlistForm
     {
         $this->dispatch('draft-autosave-clear');
     }
+
+    // ライブ情報の編集画面の中なので、保存しても画面は移らない
+    protected function getRedirectUrl(): ?string
+    {
+        return null;
+    }
 }

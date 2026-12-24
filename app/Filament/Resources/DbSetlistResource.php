@@ -888,7 +888,7 @@ class DbSetlistResource extends Resource
                             ->dehydrated(false),
 
                         Forms\Components\Select::make('tour_id')
-                            ->label('ツアー')
+                            ->label('タイトル')
                             ->default(fn () => request()->query('tour_id'))
                             ->options(fn(Get $get) => AdminData::query('concert')->when(
                                 $get('_artist_id'),

@@ -66,6 +66,12 @@ class EditDbSetlist extends EditRecord
         return DbSetlistResource::splitEncoreForFormData($data);
     }
 
+    // 保存したら、そのセットリストのライブ情報の編集画面に戻る（パターンの一覧・編集はその中）
+    protected function getRedirectUrl(): ?string
+    {
+        return $this->record->tour_id ? \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $this->record->tour_id]) : null;
+    }
+
     protected function afterSave(): void
     {
         $this->clearDraftAutosave();
