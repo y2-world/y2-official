@@ -29,10 +29,12 @@ class FesLineup
         // ゲスト出演はメインアーティストの名前で出すが、メインアーティスト本人のライブも並ぶときは、同じ名前が2つになるのでゲストのアーティスト名で出す
         // ほかのアーティストのライブにタブのパターン（共演コーナーなど）があれば、そのアーティストの右隣にタブも並べる（押すとそのライブのそのタブへ）
         // タブとアーティストの名前は、そのライブのパターン番号の順（position。アーティストの名前は mainPosition）
-        $splitByConcert = DbSetlist::with('tabArtist')->whereIn('tour_id', $concerts->pluck('id')->reject(fn ($id) => $id === $concert->id))
+        // 開いているライブも入れる（出演順が入っているかを、分けた出番のキーでも見るため。ボタンはライブのページ側で作る）
+        $splitByConcert = DbSetlist::with('tabArtist')->whereIn('tour_id', $concerts->pluck('id'))
             ->orderBy('row')->orderBy('order_no')->get()
             ->groupBy('tour_id')
-            ->map(fn ($setlists) => DbSetlist::splitTabs($setlists));
+            // 同じ日の別々の出番（オープニングと本編など）は、アーティスト名のボタンを1つずつ
+            ->map(fn ($setlists, $tourId) => DbSetlist::separateSameDayMains(DbSetlist::splitTabs($setlists), $concerts->firstWhere('id', $tourId)?->stageName()));
         $tabsByConcert = $splitByConcert->map(fn ($split, $tourId) => $split['tabs']
                 ->filter(fn ($tab) => $tab['setlists']->contains(fn ($model) => !empty($model->setlist) || !empty($model->encore)))
                 ->map(fn ($tab) => ['name' => $tab['name'], 'url' => route('live.show', $tourId) . '?part=' . $tab['key'], 'position' => $tab['position'], 'setlistId' => (int) $tab['setlists']->first()->id])
@@ -52,6 +54,8 @@ class FesLineup
             'first' => $entries[$other->id]->first()['date'] ?? substr((string) $other->date1, 0, 10),
             'tabs' => $tabsByConcert[$other->id] ?? [],
             'mainPosition' => $splitByConcert[$other->id]['mainPosition'] ?? -1,
+            // 本編（タブでないパターン）のボタンを出すか。同じ日の別々の出番に分けたときは出さない（分けた出番はタブと同じに並ぶ）
+            'hasMain' => !isset($splitByConcert[$other->id]) || $splitByConcert[$other->id]['main']->isNotEmpty() || $splitByConcert[$other->id]['tabs']->isEmpty(),
         ])->values();
         // アーティストの名前とタブの並び：イベントの出演順（最初に出た日）が入っていればその順、無ければパターン番号の順
         $rows = $rows->map(function ($row) use ($positions) {
@@ -158,6 +162,8 @@ class FesLineup
                     $days = array_filter((array) ($model->schedule_dates ?? []));
                     return $days === [] || collect($days)->contains(fn ($day) => str_starts_with((string) $day, $date));
                 })->values());
+                // 同じ日の別々の出番（オープニングと本編など）は、1つずつ別の行（名前はアーティスト名）
+                $split = DbSetlist::separateSameDayMains($split, $name);
                 $base = ['id' => (int) $id, 'artist_id' => (int) $member->artist_id, 'venue' => $venue];
                 if ($split['main']->isNotEmpty() || $split['tabs']->isEmpty()) {
                     $days[$date][] = $base + ['key' => 'c' . $id, 'setlistId' => null, 'name' => $name,
@@ -196,7 +202,8 @@ class FesLineup
     {
         $key = static::key($concert->title);
         $memberIds = static::members($concert)->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $tabConcert = DbSetlist::whereIn('tour_id', $memberIds)->get()->filter(fn ($model) => $model->isTab())
+        // タブのパターンと、同じ日の別々の出番として分けたパターン（「s パターン id」で来る）
+        $tabConcert = DbSetlist::whereIn('tour_id', $memberIds)->get()
             ->mapWithKeys(fn ($model) => [(int) $model->id => (int) $model->tour_id]);
         $rows = [];
         foreach ($rowKeys as $rowKey) {

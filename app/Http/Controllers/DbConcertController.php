@@ -203,7 +203,7 @@ class DbConcertController extends Controller
         $songs = DbSong::orderBy('sort_order', 'asc')->get();
         $tourSetlists = DbSetlist::where('tour_id', $id)->orderBy('order_no', 'asc')->get();
         // タブのパターン（共演コーナーなど、同じ公演の一部）は本編と分けて別のタブに出す。Summary は本編だけで作る
-        ['main' => $tourSetlists, 'tabs' => $setlistTabs, 'mainPosition' => $setlistMainPosition] = DbSetlist::splitTabs($tourSetlists);
+        ['main' => $tourSetlists, 'tabs' => $setlistTabs, 'mainPosition' => $setlistMainPosition, 'positions' => $setlistPatternPositions] = DbSetlist::splitTabs($tourSetlists);
 
         // Summaryテキスト表示（tab=summary）で、各rowを「Row 1」のような機械的な
         // 番号ではなく、そのrowに設定されたグループ名（例: 「ホール・アリーナ公演」）
@@ -289,10 +289,19 @@ class DbConcertController extends Controller
         $eventLinked = (int) $tours->type === 2 && !($tours->is_guest && blank($tours->guest_of)) && \App\Support\FesLineup::members($tours)->count() >= 2;
         // このライブのボタン（アーティストとタブ）の並び：イベントの出演順（最初に出た日）が入っていればその順
         $firstDate = collect($tours->parseScheduleEntries())->pluck('date')->filter()->map(fn ($d) => substr((string) $d, 0, 10))->sort()->first();
+        // フェス・イベントで同じ日の別々の出番（オープニングと本編など）があれば、本編のパターンもアーティスト名のボタンに1つずつ分ける（Summary などは今までどおり $tourSetlists で作る）
+        $setlistMainHidden = false;
+        if ((int) $tours->type === 2 && ($tours->fes || $tours->is_guest)) {
+            $separated = DbSetlist::separateSameDayMains(['main' => $tourSetlists, 'tabs' => $setlistTabs, 'mainPosition' => $setlistMainPosition, 'positions' => $setlistPatternPositions], $tours->stageName());
+            if ($separated['main']->isEmpty() && $tourSetlists->isNotEmpty()) {
+                $setlistTabs = $separated['tabs'];
+                $setlistMainHidden = true;
+            }
+        }
         $setlistButtonOrder = \App\Support\FesLineup::buttonOrder(
             \App\Support\FesLineup::positions(\App\Support\FesLineup::key($tours->title)), (int) $tours->id, $firstDate,
             $setlistTabs->mapWithKeys(fn ($tab) => [(int) $tab['setlists']->first()->id => $tab['position']])->all(), $setlistMainPosition);
 
-        return view('db_concerts.show', compact('songs', 'previous', 'next', 'previousUrl', 'nextUrl', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'liveStats', 'fesLineup', 'setlistTabs', 'setlistMainPosition', 'setlistButtonOrder', 'eventLinked'));
+        return view('db_concerts.show', compact('songs', 'previous', 'next', 'previousUrl', 'nextUrl', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'liveStats', 'fesLineup', 'setlistTabs', 'setlistMainPosition', 'setlistButtonOrder', 'eventLinked', 'setlistMainHidden'));
     }
 }

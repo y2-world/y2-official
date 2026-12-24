@@ -159,9 +159,13 @@ class EmbeddedTourSetlists extends Component implements HasActions, HasForms
     private function patternItem($pattern): array
     {
         $html = \App\Support\PatternTitle::compactHtml($pattern);
-        // タイトルも公演日も出演者（フェスのアーティスト・コーナー名）も無いときは「セットリスト 1」「セットリスト 2」（上からの番号）
+        // タイトルも公演日も出演者（フェスのアーティスト・コーナー名）も無いときは「セットリスト 1」「セットリスト 2」（上からの番号）。
+        // フェス・イベントは同じ日に何回か出ることがあるので番号にせず、アーティスト名
         if ($html === '') {
-            $html = 'セットリスト ' . ($this->patternNumbers[$pattern->id] ?? '');
+            $tour = $pattern->tour;
+            $html = $tour && (int) $tour->type === 2 && ($tour->fes || $tour->is_guest) && filled($tour->stageName())
+                ? e($tour->stageName())
+                : 'セットリスト ' . ($this->patternNumbers[$pattern->id] ?? '');
         }
 
         return [

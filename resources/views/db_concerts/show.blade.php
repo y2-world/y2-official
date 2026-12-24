@@ -142,7 +142,8 @@
             $setlistTabs = $setlistTabs ?? collect();
             $hasSetlistTabs = $setlistTabs->isNotEmpty();
             // タブでないパターンに曲が無いとき（パターンが全部タブなど）は、このライブのアーティストのタブを出さず、最初のタブを開いておく
-            $mainEmpty = $tourSetlists->every(fn ($model) => empty($model->setlist) && empty($model->encore));
+            // 同じ日の別々の出番を1つずつのボタンにしたとき（$setlistMainHidden）も、本編のボタンは出さない
+            $mainEmpty = !empty($setlistMainHidden) || $tourSetlists->every(fn ($model) => empty($model->setlist) && empty($model->encore));
             // ボタン（このライブのアーティストとタブ）はパターン番号の順。このライブのアーティストのボタンは、タブを付けていないパターンの最初の位置に出す。
             // 開いたときは、いちばん左のボタンのセトリ
             // 公式のライブは、イベントの出演順が入っていればその順（$setlistButtonOrder）
@@ -178,7 +179,11 @@
                             } elseif ($row['current']) {
                                 $lineupButtons->push(['kind' => 'current', 'row' => $row, 'sort' => $sortOf($setlistButtonOrder['main'] ?? [0, -1])]);
                             } else {
-                                foreach (collect($row['tabs'] ?? [])->push(['name' => $row['name'], 'url' => $row['url'], 'position' => $row['mainPosition'] ?? -1]) as $otherButton) {
+                                $otherButtons = collect($row['tabs'] ?? []);
+                                if ($row['hasMain'] ?? true) {
+                                    $otherButtons->push(['name' => $row['name'], 'url' => $row['url'], 'position' => $row['mainPosition'] ?? -1]);
+                                }
+                                foreach ($otherButtons as $otherButton) {
                                     $lineupButtons->push(['kind' => 'other', 'row' => $row, 'button' => $otherButton, 'sort' => $sortOf($otherButton['position'])]);
                                 }
                             }
@@ -672,14 +677,14 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!cols.length) return;
             if (!isPc) {
                 cols.forEach(function (col) {
-                    col.style.width = ''; col.style.minWidth = ''; col.style.marginRight = '';
+                    col.style.width = ''; col.style.minWidth = ''; col.style.maxWidth = ''; col.style.marginRight = '';
                     var list = col.querySelector('ol.live-column');
                     if (list) list.style.minWidth = '';
                 });
                 return;
             }
             if (row.offsetParent === null) return;
-            cols.forEach(function (col) { col.style.minWidth = '0'; col.style.width = 'max-content'; });
+            cols.forEach(function (col) { col.style.minWidth = '0'; col.style.maxWidth = ''; col.style.width = 'max-content'; });
             // Setlists のパターンは曲目（ol）の幅で測る（公演日の見出しは、その幅の中でたたむ）。Summary は段のタイトルも含めた列の幅
             var maxWidth = 0;
             cols.forEach(function (col) {
@@ -691,7 +696,7 @@ document.addEventListener('DOMContentLoaded', function () {
             });
             cols.forEach(function (col) {
                 var list = col.querySelector('ol.live-column');
-                col.style.minWidth = ''; col.style.width = ''; col.style.marginRight = '';
+                col.style.minWidth = ''; col.style.width = ''; col.style.maxWidth = ''; col.style.marginRight = '';
                 if (list) list.style.minWidth = '';
             });
             // 公演日の見出しが曲名より長いときは、見出しの幅（列の幅まで）も入れる（見出しが右にはみ出して、全体が右に寄って見えるため）
@@ -715,8 +720,12 @@ document.addEventListener('DOMContentLoaded', function () {
             var overflows = row.scrollWidth > row.clientWidth;
             var gap = last.getBoundingClientRect().width - Math.ceil(maxWidth);
             // はみ出す段（左から並べる）は詰めない
+            // 右の余りは列の幅を縮めて詰める（右の余白をマイナスにすると、列の箱がはみ出して横スクロールが出る）
             if (!overflows && gap > 0) {
-                last.style.marginRight = (parseFloat(getComputedStyle(last).marginLeft) - gap) + 'px';
+                var trimmed = (last.getBoundingClientRect().width - gap) + 'px';
+                last.style.minWidth = '0'; last.style.width = trimmed; last.style.maxWidth = trimmed;
+                var lastList = last.querySelector('ol.live-column');
+                if (lastList) lastList.style.minWidth = '0';
             }
             row.style.justifyContent = overflows ? 'flex-start' : 'safe center';
         });
