@@ -14,9 +14,7 @@ class CreateDbSetlist extends CreateRecord
 
     protected static string $resource = DbSetlistResource::class;
 
-    private ?string $pendingRowTitle = null;
     // 入力されたパターン番号（日付が無いパターンの置き場所。空なら段の最後）
-    private $wantedOrderNo = null;
     public ?int $returnToTourId = null;
     // Yuki's Setlists の「パターンを追加」から開いたとき、その参加記録（曲を入れた状態で開き、保存のときにまとめて登録する）
     public ?int $fromSlSetlistId = null;
@@ -99,10 +97,27 @@ class CreateDbSetlist extends CreateRecord
         }
 
         $data = DbSetlistResource::mergeEncoreFormData($data);
-        $this->pendingRowTitle = $data['row_title'] ?? null;
-        unset($data['row_title']);
-        $this->wantedOrderNo = $data['order_no'] ?? null;
-        $data['order_no'] = \App\Support\PatternOrder::temporaryNumber($data['tour_id'] ?? null, $data['row'] ?? 1);
+        // 段・グループは一覧の「セットリストを追加」から渡されたもの。グループはその段のものだけ
+        $data['row'] = max(1, (int) ($data['row'] ?? 1));
+        if (!empty($data['group_id']) && !\App\Support\PatternOrder::groups($data['tour_id'] ?? null, $data['row'])->has((int) $data['group_id'])) {
+            $data['group_id'] = null;
+        }
+        $data['group_id'] = !empty($data['group_id']) ? (int) $data['group_id'] : null;
+        // 一覧で追加したばかりのグループ（名前だけ）は、ここで作る
+        $groupTitle = trim((string) ($data['_group_title'] ?? ''));
+        unset($data['_group_title']);
+        if (!$data['group_id'] && $groupTitle !== '' && mb_strlen($groupTitle) <= 255 && !empty($data['tour_id'])
+            && \App\Support\AdminData::query('concert')->whereKey($data['tour_id'])->exists()) {
+            $model = \App\Support\AdminData::model('setlistRow');
+            $data['group_id'] = (int) $model::create([
+                \App\Support\AdminData::column('setlistRow', 'tour_id') => (int) $data['tour_id'],
+                'row' => $data['row'],
+                // 番号はあとで先頭のパターンの番号に合わせる（今はほかと重ならない仮の番号）
+                'order_no' => -1000000 - (int) (\App\Support\AdminData::query('setlistRow')->max('id') + 1),
+                'title' => $groupTitle,
+            ])->id;
+        }
+        $data['order_no'] = \App\Support\PatternOrder::temporaryNumber($data['tour_id'] ?? null, $data['row']);
 
         // マイページの人が作るセットリストは、その人のもの
         return $data + \App\Support\AdminData::ownerAttributes('setlist');
@@ -116,6 +131,7 @@ class CreateDbSetlist extends CreateRecord
         $artistId = $state['_artist_id'] ?? null;
         $tourId = $state['tour_id'] ?? null;
         $row = $state['row'] ?? 1;
+        $groupId = $state['group_id'] ?? null;
 
         parent::create($another);
 
@@ -124,16 +140,22 @@ class CreateDbSetlist extends CreateRecord
                 '_artist_id' => $artistId,
                 'tour_id' => $tourId,
                 'row' => $row,
+                // 保存のときに作ったグループにも、続けて入れる
+                'group_id' => $this->createdGroupId ?? $groupId,
             ]);
         }
     }
 
+    // 保存したパターンのグループ（「保存して次を作成」で引き継ぐ）
+    private ?int $createdGroupId = null;
+
     protected function afterCreate(): void
     {
         $this->clearDraftAutosave();
+        $this->createdGroupId = $this->record->group_id ? (int) $this->record->group_id : null;
 
-        \App\Support\AdminData::setRowTitle($this->record->tour_id, $this->record->row, $this->record->order_no, $this->pendingRowTitle);
-        \App\Support\PatternOrder::reorder($this->record->tour_id, $this->record->row, [$this->record->id => $this->wantedOrderNo]);
+        // 公演日が無いパターンは段の最後に
+        \App\Support\PatternOrder::reorder($this->record->tour_id, $this->record->row, [$this->record->id => null]);
     }
 
     protected function getRedirectUrl(): string

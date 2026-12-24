@@ -83,6 +83,23 @@ class YukiSetlistRows
     //（Database にその日のライブがある公演だけ。マイページと同じ）
     private static ?array $postedIcons = null;
 
+    // 公演ページの見出しのボタン用：投稿の印のリンク（['url', 'label', 'icon']）。出さないときは null
+    public static function postedLink(?string $date): ?array
+    {
+        $date = $date ? substr($date, 0, 10) : null;
+        if (!$date || !\Illuminate\Support\Facades\Auth::guard('external')->check()) {
+            return null;
+        }
+        static::loadPostedIcons();
+        if (isset(static::$postedIcons['posted'][$date])) {
+            return ['url' => static::$postedIcons['posted'][$date], 'label' => '投稿済み', 'icon' => 'fa-pen-to-square'];
+        }
+
+        return isset(static::$postedIcons['addable'][$date])
+            ? ['url' => route('mypage.attendances.create', ['date' => $date]), 'label' => '投稿を追加', 'icon' => 'fa-plus']
+            : null;
+    }
+
     public static function postedIcon(?string $date): string
     {
         $date = $date ? substr($date, 0, 10) : null;

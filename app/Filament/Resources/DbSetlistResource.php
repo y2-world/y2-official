@@ -900,31 +900,15 @@ class DbSetlistResource extends Resource
                             ->hidden(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistEditor)
                             ->dehydratedWhenHidden(),
 
-                        Forms\Components\TextInput::make('row')
-                            ->label('段')
-                            ->numeric()
-                            ->default(1)
-                            ->minValue(1)
-                            ->required(),
-
-                        Forms\Components\TextInput::make('order_no')
-                            ->label('パターン番号')
-                            // 保存のときに段の中を公演日の順に並べ直す（PatternOrder）。番号は日付が無いパターン（A・B など）のときだけ使う
-                            ->numeric()
-                            ->minValue(1),
-
-                        Forms\Components\TextInput::make('row_title')
-                            ->label('段のグループタイトル')
-                            ->placeholder('例: アリーナ公演')
-                            ->maxLength(255)
-                            ->columnSpanFull()
-                            ->afterStateHydrated(function ($set, $record) {
-                                if (!$record) {
-                                    return;
-                                }
-                                $title = AdminData::rowTitle($record->tour_id, $record->row, $record->order_no);
-                                $set('row_title', $title ?? '');
-                            }),
+                        // 段・グループは画面に出さない（ライブ情報の編集画面のパターンの一覧で、ドラッグで動かす）。
+                        // 一覧の段・グループの「セットリストを追加」から開いたときは、その段・グループに作る（作るときだけ使う。編集の保存では変えない）
+                        Forms\Components\Hidden::make('row')
+                            ->default(fn () => max(1, (int) request()->query('row', 1))),
+                        Forms\Components\Hidden::make('group_id')
+                            ->default(fn () => request()->query('group_id') ?: null),
+                        // 一覧で「グループを追加」したばかりのグループ（まだ保存していない）の名前。保存のときにグループを作る
+                        Forms\Components\Hidden::make('_group_title')
+                            ->default(fn () => request()->query('group_title') ?: null),
 
                         // ツアーにスケジュールがあるときは、パターンの公演日をスケジュールから選ぶ（schedule_dates に保存）。
                         // 画面ではスケジュールから「5.30 大阪城ホール」「4.6 大阪城ホール 1部」と出すので、タイトルに日付や会場を書く必要はない
@@ -943,14 +927,13 @@ class DbSetlistResource extends Resource
                             )) ?: null)
                             ->columnSpanFull(),
 
-                        Forms\Components\Textarea::make('subtitle')
+                        // 1行（改行の入ったタイトルは無い）
+                        Forms\Components\TextInput::make('subtitle')
                             ->label('タイトル')
                             // スケジュールが無いツアーだけ、日付と地名をここに書く
                             ->helperText(fn (Get $get) => count(static::scheduleOptions($get('tour_id'))) > 0
                                 ? null
                                 : 'このツアーにはスケジュールが無いので、「7.17 大阪」のように日付と地名をここに書きます（最初の空白より後ろが小さいグレー文字になります）。')
-                            ->rows(2)
-                            ->autosize()
                             ->maxLength(500)
                             ->columnSpanFull(),
 

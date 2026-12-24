@@ -9,15 +9,19 @@ use Illuminate\Support\Facades\DB;
 // 日付が読めないパターン（A・B など）は、いま保存したものなら入力した番号の位置（空欄なら段の最後）に置く。
 // ほかの日付が読めないパターンは、番号ではなく「すぐ前にあったパターンの後ろ」に置いたままにする
 // （番号のままだと、日付のあるパターンを足したときに段の最後にあった B が途中にずれる）。
-// 段のグループタイトルはパターン番号に結び付いているので、並び直しても同じパターンに付いたままにする
+// 段のグループ（パターンの group_id）は、グループごとにまとめて並べる（グループに入っていないパターンが先、そのあとグループの順）。
+// グループの中は公演日の順。グループの行の order_no は、そのグループの先頭のパターンの番号に合わせる（公開のページはこの番号で区切りを出す）
 class PatternOrder
 {
     // $pinned: [いま保存したパターンの id => 入力した番号（null なら段の最後）]
-    public static function reorder($tourId, $row, array $pinned = []): void
+    // $groupOrder: グループの並びを変えるときの、グループの id の並び（null なら今の並び）
+    public static function reorder($tourId, $row, array $pinned = [], ?array $groupOrder = null): void
     {
         $tour = AdminData::query('concert')->find($tourId);
         $patterns = AdminData::query('setlist')->ofTour($tourId)->where('row', $row)->orderBy('order_no')->get();
         if (!$tour || $patterns->isEmpty()) {
+            self::syncGroups($tourId, $row, collect());
+
             return;
         }
 
@@ -49,16 +53,58 @@ class PatternOrder
             array_splice($ordered, max(0, min($slot - 1, count($ordered))), 0, [$pattern]);
         }
 
+        // グループごとにまとめる（グループに入っていないパターンが先）。グループの順は $groupOrder、無ければ今の並び（グループの行の番号）
+        $groups = self::groups($tourId, $row);
+        $rank = $groupOrder !== null
+            ? array_flip(array_values(array_filter($groupOrder, fn ($id) => $groups->has($id))))
+            : $groups->sortBy('order_no')->keys()->flip()->all();
+        $rankOf = fn ($pattern) => $pattern->group_id && isset($rank[$pattern->group_id]) ? $rank[$pattern->group_id] + 1 : 0;
+        $position = array_flip(array_map(fn ($p) => $p->id, $ordered));
+        usort($ordered, fn ($a, $b) => [$rankOf($a), $position[$a->id]] <=> [$rankOf($b), $position[$b->id]]);
+
         $newNumbers = [];
         foreach ($ordered as $i => $pattern) {
             $newNumbers[$pattern->id] = $i + 1;
         }
         self::renumber($tourId, $row, $patterns, $newNumbers);
+        self::syncGroups($tourId, $row, collect($ordered)->map(fn ($p) => ['group_id' => $rank === [] ? null : ($p->group_id && isset($rank[$p->group_id]) ? (int) $p->group_id : null), 'order_no' => $newNumbers[$p->id]]));
+    }
+
+    // 段のグループ（id => グループの行）
+    public static function groups($tourId, $row): \Illuminate\Support\Collection
+    {
+        return AdminData::query('setlistRow')->where(AdminData::column('setlistRow', 'tour_id'), $tourId)->where('row', $row)->get()->keyBy('id');
+    }
+
+    // グループの行の番号を、グループの先頭のパターンの番号にする。パターンが無くなったグループは消す。
+    // ほかの段のグループを指しているパターン（段を変えたパターン）は、グループから外す
+    private static function syncGroups($tourId, $row, \Illuminate\Support\Collection $ordered): void
+    {
+        $groups = self::groups($tourId, $row);
+        AdminData::query('setlist')->ofTour($tourId)->where('row', $row)->whereNotNull('group_id')
+            ->whereNotIn('group_id', $groups->keys()->all() ?: [0])->update(['group_id' => null]);
+        $firstNumbers = $ordered->filter(fn ($p) => $p['group_id'])->groupBy('group_id')->map(fn ($ps) => $ps->min('order_no'));
+        DB::transaction(function () use ($groups, $firstNumbers) {
+            foreach ($groups as $id => $group) {
+                if (!$firstNumbers->has($id)) {
+                    $group->newQuery()->whereKey($id)->delete();
+                } else {
+                    // 番号の重なりが許されない（ツアー・段・番号で1つ）ので、いったんマイナスの番号に逃がしてから振る
+                    $group->newQuery()->whereKey($id)->update(['order_no' => -$firstNumbers[$id]]);
+                }
+            }
+            foreach ($firstNumbers as $id => $number) {
+                if ($groups->has($id)) {
+                    $groups[$id]->newQuery()->whereKey($id)->update(['order_no' => $number]);
+                }
+            }
+        });
     }
 
     // 「セットリストを管理」の一覧でドラッグした順（$ids：段の中のパターンの id を上から）に番号を振り、そのあと reorder で並べ直す。
     // 公演日があるパターンは公演日の順に戻る（ドラッグで動かせるのは日付が無いパターンだけ）。日付が無いパターンは、ドラッグですぐ前に来たパターンの後ろに付く
-    public static function applyDraggedOrder($tourId, $row, array $ids): void
+    // $groupOrder：グループの並びも変えるとき、そのグループの id の並び（null なら今の並び）
+    public static function applyDraggedOrder($tourId, $row, array $ids, ?array $groupOrder = null): void
     {
         $patterns = AdminData::query('setlist')->ofTour($tourId)->where('row', $row)->orderBy('order_no')->get();
         $ids = array_values(array_filter($ids, fn ($id) => $patterns->contains('id', $id)));
@@ -68,33 +114,23 @@ class PatternOrder
             $newNumbers[$id] = $i + 1;
         }
         self::renumber($tourId, $row, $patterns, $newNumbers);
-        self::reorder($tourId, $row);
+        self::reorder($tourId, $row, [], $groupOrder);
     }
 
-    // パターン番号を $newNumbers（id => 番号）に変える。段のグループタイトルも同じパターンに付いたまま動かす
+    // パターン番号を $newNumbers（id => 番号）に変える（グループの行の番号は syncGroups で合わせる）
     private static function renumber($tourId, $row, $patterns, array $newNumbers): void
     {
         if ($patterns->every(fn ($p) => (int) $p->order_no === $newNumbers[$p->id])) {
             return;
         }
 
-        $tourColumn = AdminData::column('setlistRow', 'tour_id');
-        $titles = AdminData::query('setlistRow')->where($tourColumn, $tourId)->where('row', $row)->get()->keyBy('order_no');
-
         // 番号の重なりが許されない（ツアー・段・番号で1つ）ので、いったんマイナスの番号に逃がしてから振る
-        DB::transaction(function () use ($patterns, $newNumbers, $titles) {
+        DB::transaction(function () use ($patterns, $newNumbers) {
             foreach ($patterns as $pattern) {
-                $title = $titles->get($pattern->order_no);
                 $pattern->newQuery()->whereKey($pattern->id)->update(['order_no' => -$newNumbers[$pattern->id]]);
-                $title?->newQuery()->whereKey($title->id)->update(['order_no' => -$newNumbers[$pattern->id]]);
             }
-            // パターンの無い番号に残っていたグループタイトルは消す
-            $titles->filter(fn ($title) => (int) $title->order_no > 0 && !$patterns->contains('order_no', $title->order_no))
-                ->each(fn ($title) => $title->newQuery()->whereKey($title->id)->delete());
             foreach ($patterns as $pattern) {
                 $pattern->newQuery()->whereKey($pattern->id)->update(['order_no' => $newNumbers[$pattern->id]]);
-                $title = $titles->get($pattern->order_no);
-                $title?->newQuery()->whereKey($title->id)->update(['order_no' => $newNumbers[$pattern->id]]);
             }
         });
     }

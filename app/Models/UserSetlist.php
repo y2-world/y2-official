@@ -22,6 +22,8 @@ class UserSetlist extends Model
         'external_user_id',
         'order_no',
         'row',
+        // 入っている段のグループ（user_setlist_rows の id）
+        'group_id',
         'subtitle',
         'schedule_dates',
         'setlist',

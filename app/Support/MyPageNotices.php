@@ -75,7 +75,7 @@ class MyPageNotices
     }
 
     // ベルの一覧に出す通知を1件ずつ（['type' => 種類, 'key' => …, 'time' => …, 種類の中身 => [その1件]]）。
-    // 通知の履歴なので、全部の種類をまぜて新しい順に LIMIT 件（日時の無い、都道府県が未設定の会場はいちばん下）。
+    // 通知の履歴なので、全部の種類をまぜて新しい順に LIMIT 件（都道府県が未設定の会場も日時の順に）。
     // ライブ1公演の First Listens・Welcome Back・Complete は、それぞれ1件（その部分だけを残した行にする）
     public static function entries(array $notices): \Illuminate\Support\Collection
     {
@@ -89,7 +89,7 @@ class MyPageNotices
                     !empty($row['welcome']) ? ['type' => 'live', 'key' => static::welcomeKey($row['key']), 'lives' => [['first' => 0, 'completes' => []] + $row], 'time' => $row['time'] ?? null] : null,
                     $row['completes'] ? ['type' => 'live', 'key' => static::completeKey($row['key']), 'lives' => [['first' => 0, 'welcome' => []] + $row], 'time' => $row['time'] ?? null] : null,
                 ])),
-                'venue_prefecture' => collect($n['venues'])->map(fn ($v) => ['type' => 'venue_prefecture', 'key' => static::venueKey($v['venue']), 'venues' => [$v], 'time' => null]),
+                'venue_prefecture' => collect($n['venues'])->map(fn ($v) => ['type' => 'venue_prefecture', 'key' => static::venueKey($v['venue']), 'venues' => [$v], 'time' => $v['time'] ?? null]),
                 default => [],
             };
         })
@@ -97,7 +97,10 @@ class MyPageNotices
             // 種類ごとの日時（コメント・投稿は書いた日時、今日の公演は公演の日の9時、ライブは LIVE_HISTORY_FROM 以降の更新日時）。
             // 記録の無いもの（通知が来ていない）は出さない。都道府県が未設定の会場は通知の記録ではないので、そのまま
             ->map(function ($n) {
+                // 都道府県が未設定の会場は、通知を送った日時（無ければその会場の公演を登録した日時）に並べる
                 if ($n['type'] === 'venue_prefecture') {
+                    $n['time'] = static::$sentTimes[$n['key']] ?? $n['time'];
+
                     return $n;
                 }
                 $n['time'] = static::$sentTimes[$n['key']] ?? ($n['time'] && $n['time']->lt(static::RECORD_START) ? $n['time'] : null);
@@ -467,11 +470,15 @@ class MyPageNotices
     // Yuki は Yuki's Setlists の全公演、ほかの人は自分の参加記録すべて（参加予定も）
     public static function unassignedVenues(ExternalUser $user): array
     {
+        $records = $user->is_yuki
+            ? SlSetlist::whereNotNull('venue')->where('venue', '!=', '')->get(['venue', 'date', 'created_at'])
+            : $user->attendances()->whereNotNull('venue')->where('venue', '!=', '')->get(['id', 'venue', 'attended_date', 'created_at']);
         $counts = $user->is_yuki
-            ? \App\Models\VenueAlias::countByVenue(SlSetlist::whereNotNull('venue')->where('venue', '!=', '')
-                ->get(['venue', 'date'])->map(fn ($s) => [$s->venue, $s->date]))->mapWithKeys(fn ($v) => [$v->venue => $v->count])
-            : MyPageController::venueCounts($user->attendances()->whereNotNull('venue')->where('venue', '!=', '')->get(['id', 'venue', 'attended_date']));
+            ? \App\Models\VenueAlias::countByVenue($records->map(fn ($s) => [$s->venue, $s->date]))->mapWithKeys(fn ($v) => [$v->venue => $v->count])
+            : MyPageController::venueCounts($records);
+        // 通知の一覧で並べる日時：その会場（同じ会場の別の名前も）の公演をいちばん最近登録した日時
+        $times = $records->groupBy(fn ($r) => \App\Models\VenueAlias::resolve(trim((string) $r->venue)))->map(fn ($group) => $group->max('created_at'));
 
-        return VenueMap::build($counts)['unassigned'];
+        return array_map(fn ($v) => $v + ['time' => $times[\App\Models\VenueAlias::resolve(trim((string) $v['venue']))] ?? null], VenueMap::build($counts)['unassigned']);
     }
 }

@@ -135,6 +135,7 @@ class NoticePushes
         $resolved = \App\Models\VenueAlias::resolve($venue);
         $match = collect(MyPageNotices::unassignedVenues($user))->first(fn ($v) => \App\Models\VenueAlias::resolve($v['venue']) === $resolved);
         if ($match && Cache::add('push_sent:' . $user->id . ':' . MyPageNotices::venueKey($match['venue']), true, now()->addDays(MyPageNotices::LIVE_DAYS))) {
+            static::record([$user->id], MyPageNotices::venueKey($match['venue']));
             PushNotifier::send([$user->id], '都道府県が未設定の会場があります', $match['venue'], route('mypage.index'), type: 'venue', noticeKey: MyPageNotices::venueKey($match['venue']));
         }
     }

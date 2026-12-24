@@ -16,10 +16,18 @@ class VenueMap
     public static function build(Collection $venueCounts): array
     {
         $rows = VenuePrefecture::whereIn('venue', $venueCounts->keys()->all())->get(['venue', 'prefecture', 'country'])->keyBy('venue');
+        // 同じ会場の別の名前（改称する前の名前・書き方の違い。VenueAlias）で都道府県を登録していれば、それを使う
+        // （例：「福岡 PayPayドーム」で登録済みのとき、今の名前「みずほPayPayドーム福岡」の公演が増えても登録し直さなくてよい）
+        $byGroup = null;
         $prefectures = [];
         $unassigned = [];
         foreach ($venueCounts->sortDesc() as $venue => $count) {
             $row = $rows[$venue] ?? null;
+            if (!$row || !$row->prefecture) {
+                $byGroup ??= VenuePrefecture::whereNotNull('prefecture')->where('prefecture', '!=', '')->get(['venue', 'prefecture', 'country'])
+                    ->groupBy(fn ($r) => \App\Models\VenueAlias::resolve(trim($r->venue)))->map->first();
+                $row = $byGroup[\App\Models\VenueAlias::resolve(trim((string) $venue))] ?? $row;
+            }
             $code = $row?->prefecture;
             $country = trim((string) $row?->country);
             if ($code === VenuePrefecture::OVERSEAS && $country !== '') {

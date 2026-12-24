@@ -13,12 +13,9 @@ class EditDbSetlist extends EditRecord
 
     protected static string $resource = DbSetlistResource::class;
 
-    private ?string $pendingRowTitle = null;
     private ?int $previousTourId = null;
     private ?int $previousRow = null;
-    private ?int $previousOrderNo = null;
     // 入力されたパターン番号（日付が無いパターンの置き場所。空なら段の最後）
-    private $wantedOrderNo = null;
 
     protected function getHeaderActions(): array
     {
@@ -51,14 +48,15 @@ class EditDbSetlist extends EditRecord
     protected function mutateFormDataBeforeSave(array $data): array
     {
         $data = DbSetlistResource::mergeEncoreFormData($data);
-        $this->pendingRowTitle = $data['row_title'] ?? null;
-        unset($data['row_title']);
 
         $this->previousTourId = $this->record->tour_id;
         $this->previousRow = $this->record->row;
-        $this->previousOrderNo = $this->record->order_no;
-        $this->wantedOrderNo = $data['order_no'] ?? null;
-        $data['order_no'] = \App\Support\PatternOrder::temporaryNumber($data['tour_id'] ?? $this->record->tour_id, $data['row'] ?? 1);
+        // 段・グループ・番号は、ここでは変えない（パターンの一覧で動かす）。ライブを変えたときだけ、そのライブの段の最後に入れる
+        unset($data['row'], $data['group_id'], $data['order_no']);
+        if (isset($data['tour_id']) && (int) $data['tour_id'] !== (int) $this->record->tour_id) {
+            $data['group_id'] = null;
+            $data['order_no'] = \App\Support\PatternOrder::temporaryNumber($data['tour_id'], $this->record->row);
+        }
 
         return $data;
     }
@@ -74,20 +72,9 @@ class EditDbSetlist extends EditRecord
 
         $tourId = $this->record->tour_id;
         $row = $this->record->row;
-        $orderNo = $this->record->order_no;
 
-        // tour_id/row/order_noが変わった場合、元のキーに紐づいていたグループタイトルは
-        // このパターンに追従させる（別のパターンが同じキーを持つことはないため常に移動でよい）
-        $keyChanged = $this->previousTourId !== $tourId
-            || $this->previousRow !== $row
-            || $this->previousOrderNo !== $orderNo;
-        if ($keyChanged) {
-            \App\Support\AdminData::setRowTitle($this->previousTourId, $this->previousRow, $this->previousOrderNo, null);
-        }
-
-        \App\Support\AdminData::setRowTitle($tourId, $row, $orderNo, $this->pendingRowTitle);
-
-        \App\Support\PatternOrder::reorder($tourId, $row, [$this->record->id => $this->wantedOrderNo]);
+        // 公演日を変えたときのために、段の中を並べ直す（公演日が無いパターンは今の位置のまま）
+        \App\Support\PatternOrder::reorder($tourId, $row);
         if ($this->previousTourId !== $tourId || $this->previousRow !== $row) {
             \App\Support\PatternOrder::reorder($this->previousTourId, $this->previousRow);
         }

@@ -22,6 +22,10 @@
             {{-- 写真のアイコンで、カバー写真の欄（投稿の編集と同じ。右上の × で外す）を出す。見出しの角に置く（投稿のページの編集ボタンと同じ。スマホは右上、PC は右下） --}}
             <div class="hero-edit-actions">
                 @if ($canEditCover)
+                    {{-- 写真のアイコンの左に投稿の印（一覧のカードと同じ。投稿済みは投稿へ、投稿していなければ「+」で投稿を追加） --}}
+                    @if ($postedLink = \App\Support\YukiSetlistRows::postedLink($setlists->date))
+                        <a href="{{ $postedLink['url'] }}" class="hero-edit-btn hero-edit-btn--icon" title="{{ $postedLink['label'] }}" aria-label="{{ $postedLink['label'] }}"><i class="fa-solid {{ $postedLink['icon'] }}"></i></a>
+                    @endif
                     <button type="button" class="hero-edit-btn hero-edit-btn--icon" id="coverDialogOpen" title="カバー写真" aria-label="カバー写真"><i class="fa-solid fa-image"></i></button>
                 @endif
                 <a href="{{ route('filament.admin.resources.sl-setlists.edit', ['record' => $setlists->id]) }}" class="hero-edit-btn hero-edit-btn--icon" target="_blank" rel="noopener" title="管理画面で編集" aria-label="管理画面で編集"><i class="fa-solid fa-pen"></i></a>

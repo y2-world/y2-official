@@ -2518,13 +2518,13 @@ class SlSetlistResource extends Resource
             ])
             ->actions([
                 Tables\Actions\Action::make('copyToDatabase')
-                    ->label('DBにコピー')
+                    ->label('DBに反映')
                     ->icon('heroicon-o-document-duplicate')
                     ->color('gray')
                     ->visible(fn (SlSetlist $record) => !$record->fes && !$record->db_concert_id && (!empty($record->setlist) || !empty($record->encore)))
-                    ->modalHeading('データベースにコピー')
+                    ->modalHeading('データベースに反映')
                     ->modalDescription('このセットリストのツアー・ライブをデータベースに登録し、曲を入れたセットリストパターンの作成画面を開きます。曲は作成画面で保存したときに登録します。')
-                    ->modalSubmitActionLabel('コピーする')
+                    ->modalSubmitActionLabel('反映する')
                     ->form(fn (SlSetlist $record) => [
                         Forms\Components\Select::make('artist_id')
                             ->label('アーティスト')
@@ -2617,10 +2617,11 @@ class SlSetlistResource extends Resource
                             ->body("「{$tour->title}」を登録しました。セットリストを保存すると曲を登録します。")
                             ->send();
 
-                        return redirect(DbSetlistResource::getUrl('create', ['tour_id' => $tour->id, 'from_sl_setlist' => $record->id]));
+                        // 1つ目のセットリストなので、保存したらライブ情報の編集画面へ（2つ目からの「セットリストを追加」は、保存したらセットリストの編集画面）
+                        return redirect(DbSetlistResource::getUrl('create', ['tour_id' => $tour->id, 'from_sl_setlist' => $record->id, 'return_to_tour' => 1]));
                     }),
                 Tables\Actions\Action::make('addSetlistPattern')
-                    ->label('パターンを追加')
+                    ->label('セットリストを追加')
                     ->icon('heroicon-o-plus-circle')
                     ->color('gray')
                     ->visible(fn (SlSetlist $record) => !$record->fes && $record->db_concert_id && (!empty($record->setlist) || !empty($record->encore)))

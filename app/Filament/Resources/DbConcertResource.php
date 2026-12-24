@@ -20,9 +20,9 @@ class DbConcertResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-calendar';
 
-    protected static ?string $navigationLabel = 'ツアー・ライブ';
+    protected static ?string $navigationLabel = 'ツアー・ライブ情報';
 
-    protected static ?string $modelLabel = 'ツアー・ライブ';
+    protected static ?string $modelLabel = 'ツアー・ライブ情報';
 
     protected static ?string $navigationGroup = 'Database';
 

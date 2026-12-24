@@ -7,10 +7,6 @@
     <div class="database-hero database-hero--detail{{ $isOwner ? ' has-hero-edit hero-edit-top' : '' }}{{ $attendance->cover_image_url ? ' has-cover-image cover-zoomable' : '' }}"
         @if ($attendance->cover_image_url) style="--cover-image: url('{{ $attendance->cover_image_url }}');" @endif>
         <div class="container">
-            @include('database._breadcrumb', ['breadcrumbs' => [
-                ['label' => 'My Page', 'url' => route('mypage.index')],
-                ['label' => $tour->title ?? '参加記録'],
-            ]])
             @php
                 // ゲスト出演（ほかの人のステージ）は、メインアーティスト（guest_of）をタイトルの上に、単独のライブと同じ形で出す（ボタンにしない）
                 $guestStageHost = filled($tour->guest_of ?? null) ? $tour->guest_of : null;

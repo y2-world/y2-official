@@ -51,7 +51,9 @@
                     <div class="col-lg-4 mb-4">
                         <div class="database-card">
                             <h3 class="card-title">{{ $card->name }}</h3>
-                            <p class="card-description">{{ $card->songs_count }}曲@if ($card->concerts_count) / {{ $card->concerts_count }}ツアー@endif</p>
+                            @if ($card->songs_count || $card->concerts_count)
+                            <p class="card-description">{{ implode(' / ', array_filter([$card->songs_count ? $card->songs_count . '曲' : null, $card->concerts_count ? $card->concerts_count . 'ツアー' : null])) }}</p>
+                            @endif
                             {{-- ツアー（ライブ）が無いアーティストは Stats・Live を、曲が無いアーティストは Songs を出さない（公式の Database と同じ） --}}
                             <div class="card-links">
                                 @if ($card->concerts_count)

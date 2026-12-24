@@ -31,7 +31,7 @@ class ManageArtistConcerts extends ListRecords
         $selectedArtistId = $this->selectedArtistId();
         $artistName = $selectedArtistId ? AdminData::query('artist')->find($selectedArtistId)?->name : null;
 
-        return $artistName ? $artistName . ' ツアー・ライブ' : 'ツアー・ライブ';
+        return $artistName ? $artistName . ' ツアー・ライブ情報' : 'ツアー・ライブ情報';
     }
 
     private function selectedArtistId(): ?int
@@ -67,7 +67,7 @@ class ManageArtistConcerts extends ListRecords
         return DbConcertResource::table($table)
             ->columns([
                 Tables\Columns\TextColumn::make('title')
-                    ->label('ツアー・ライブ')
+                    ->label('ツアー・ライブ情報')
                     ->width('18rem')
                     ->limit(32)
                     ->tooltip(fn ($state) => $state)

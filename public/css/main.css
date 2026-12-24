@@ -6827,6 +6827,13 @@ a[rel="next"][style*="linear-gradient"]:hover {
     padding-top: 70px;
     padding-bottom: 70px;
 }
+/* PC：パンくずは写真が無い見出しと同じ位置（上から 40px）に。タイトルなどの位置は変えない */
+@media (min-width: 769px) {
+    .database-hero.has-cover-image .db-breadcrumb {
+        margin-top: -30px;
+        margin-bottom: 42px !important;
+    }
+}
 /* スマホはカバー写真があっても、ふだんの見出しと同じ高さ（上の余白を増やさない） */
 @media (max-width: 768px) {
     .database-hero.has-cover-image {

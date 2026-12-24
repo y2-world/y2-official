@@ -21,6 +21,8 @@ class DbSetlist extends Model
         'tour_id',
         'order_no',
         'row',
+        // 入っている段のグループ（db_setlist_rows の id）
+        'group_id',
         'subtitle',
         'schedule_dates',
         'setlist',

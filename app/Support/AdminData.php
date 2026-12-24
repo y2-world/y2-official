@@ -137,28 +137,6 @@ class AdminData
         return defined($model . '::ADMIN_COLUMNS') ? ($model::ADMIN_COLUMNS[$column] ?? $column) : $column;
     }
 
-    // パターンの段のグループタイトル（ツアー・段・パターン番号ごと）を入れる。空なら消す
-    public static function setRowTitle($tourId, $row, $orderNo, ?string $title): void
-    {
-        $tourColumn = self::column('setlistRow', 'tour_id');
-        $key = [$tourColumn => $tourId, 'row' => $row, 'order_no' => $orderNo];
-        $title = trim((string) $title);
-        if ($title === '') {
-            self::query('setlistRow')->where($key)->delete();
-
-            return;
-        }
-        $model = self::model('setlistRow');
-        $model::updateOrCreate($key, ['title' => $title]);
-    }
-
-    public static function rowTitle($tourId, $row, $orderNo): ?string
-    {
-        return self::query('setlistRow')
-            ->where(self::column('setlistRow', 'tour_id'), $tourId)->where('row', $row)->where('order_no', $orderNo)
-            ->value('title');
-    }
-
     // 今のテーブルにその項目があるか（マイページのテーブルに無い項目の入力欄は出さない）
     public static function has(string $kind, string $column): bool
     {

@@ -94,7 +94,7 @@ class DbSingleResource extends Resource
                             ->collapsed() // ← 初期状態で閉じる
                             ->schema([
                                 Forms\Components\TextInput::make('exception')
-                                    ->label('例外 (Instrumentalなど)')
+                                    ->label('別表記')
                                     // 入力候補：ほかのシングル・アルバムでこの曲に入れた表記（ライブの表記は出さない）
                                     ->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::discForSong($get('id')))
                                     ->columnSpanFull(),
