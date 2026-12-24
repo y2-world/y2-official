@@ -163,19 +163,39 @@
                     $lineupPillCount = $lineupRows->sum(fn ($row) => $row['current'] && $hasSetlistTabs ? ($mainEmpty ? 0 : 1) + count($setlistTabs) : 1 + count($row['tabs'] ?? []));
                 @endphp
                 <div class="fes-lineup fes-lineup--hero{{ $lineupPillCount === 1 ? ' fes-lineup--single' : '' }}">
-                    @foreach ($lineupRows as $row)
-                        @if ($row['current'] && $hasSetlistTabs)
-                            @foreach ($setlistButtons as $setlistButton)
-                                <button type="button" class="fes-lineup-artist{{ $setlistButton['key'] === $defaultSetlistTab ? ' fes-lineup-artist--current' : '' }}" data-setlist-tab="{{ $setlistButton['key'] }}">{{ $setlistButton['key'] === 'main' ? $row['name'] : $setlistButton['name'] }}</button>
-                            @endforeach
-                        @elseif ($row['current'])
+                    @php
+                        // ボタンを1列に並べる：出た日 → 出演順（入っていればボタンごと。オープニングだけ先に出た人などはほかの人と交互になる）→ アーティストの並び → パターン番号の順
+                        $lineupButtons = collect();
+                        foreach ($lineupRows->values() as $rowIndex => $row) {
+                            $sortOf = function ($position) use ($row, $rowIndex) {
+                                $position = is_array($position) ? $position : [0, $position];
+                                return [(string) ($row['first'] ?? ''), !empty($row['eventOrdered']) ? $position[0] : ($row['rowPosition'] ?? PHP_INT_MAX), $rowIndex, $position[1] ?? 0];
+                            };
+                            if ($row['current'] && $hasSetlistTabs) {
+                                foreach ($setlistButtons as $setlistButton) {
+                                    $lineupButtons->push(['kind' => 'tab', 'row' => $row, 'button' => $setlistButton, 'sort' => $sortOf($setlistButton['position'])]);
+                                }
+                            } elseif ($row['current']) {
+                                $lineupButtons->push(['kind' => 'current', 'row' => $row, 'sort' => $sortOf($setlistButtonOrder['main'] ?? [0, -1])]);
+                            } else {
+                                foreach (collect($row['tabs'] ?? [])->push(['name' => $row['name'], 'url' => $row['url'], 'position' => $row['mainPosition'] ?? -1]) as $otherButton) {
+                                    $lineupButtons->push(['kind' => 'other', 'row' => $row, 'button' => $otherButton, 'sort' => $sortOf($otherButton['position'])]);
+                                }
+                            }
+                        }
+                        $lineupButtons = $lineupButtons->sortBy('sort')->values();
+                    @endphp
+                    @foreach ($lineupButtons as $lineupButton)
+                        @php $row = $lineupButton['row']; @endphp
+                        @if ($lineupButton['kind'] === 'tab')
+                            @php $setlistButton = $lineupButton['button']; @endphp
+                            <button type="button" class="fes-lineup-artist{{ $setlistButton['key'] === $defaultSetlistTab ? ' fes-lineup-artist--current' : '' }}" data-setlist-tab="{{ $setlistButton['key'] }}">{{ $setlistButton['key'] === 'main' ? $row['name'] : $setlistButton['name'] }}</button>
+                        @elseif ($lineupButton['kind'] === 'current')
                             <button type="button" class="fes-lineup-artist fes-lineup-artist--current">{{ $row['name'] }}</button>
                         @else
-                            {{-- ほかのアーティストの名前とタブも、そのライブのパターン番号の順 --}}
-                            @foreach (collect($row['tabs'] ?? [])->push(['name' => $row['name'], 'url' => $row['url'], 'position' => $row['mainPosition'] ?? -1])->sortBy('position') as $otherButton)
-                                <a href="{{ $otherButton['url'] }}" class="fes-lineup-artist{{ $row['sameDay'] ? '' : ' fes-lineup-artist--other-day' }}"
-                                   title="{{ $row['sameDay'] ? '同じ日に出演' : '別の日に出演' }}">{{ $otherButton['name'] }}</a>
-                            @endforeach
+                            @php $otherButton = $lineupButton['button']; @endphp
+                            <a href="{{ $otherButton['url'] }}" class="fes-lineup-artist{{ $row['sameDay'] ? '' : ' fes-lineup-artist--other-day' }}"
+                               title="{{ $row['sameDay'] ? '同じ日に出演' : '別の日に出演' }}">{{ $otherButton['name'] }}</a>
                         @endif
                     @endforeach
                 </div>

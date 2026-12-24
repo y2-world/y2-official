@@ -59,6 +59,10 @@ class FesLineup
                 collect($row['tabs'])->mapWithKeys(fn ($tab) => [$tab['setlistId'] => $tab['position']])->all(), $row['mainPosition']);
             $row['mainPosition'] = $order['main'];
             $row['tabs'] = collect($row['tabs'])->map(fn ($tab) => ['position' => $order[$tab['setlistId']]] + $tab)->all();
+            // ボタンをほかのアーティストと交互に並べるための値（オープニングだけ先に出た人など）。出演順が入っていればボタンごとの出演順、無ければアーティストの位置
+            $keys = array_merge(['c' . $row['concert_id']], array_map(fn ($tab) => 's' . $tab['setlistId'], $row['tabs']));
+            $row['eventOrdered'] = collect($keys)->contains(fn ($key) => isset($positions[$key][$row['first']]));
+            $row['rowPosition'] = $positions['c' . $row['concert_id']][$row['first']] ?? PHP_INT_MAX;
 
             return $row;
         });
