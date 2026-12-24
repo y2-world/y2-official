@@ -4821,6 +4821,27 @@ body.stamp-deco-open {
     outline-offset: 2px;
 }
 
+/* 長押しの画面のバージョン：選んだものの右に星（塗りつぶしがタイトルに出すもの）。選んでいないものには出さない */
+.stamp-title-choice-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.stamp-title-main {
+    flex-shrink: 0;
+    padding: 2px 4px;
+    color: #c4c8f0;
+    visibility: hidden;
+}
+
+.stamp-title-choice.is-current .stamp-title-main {
+    visibility: visible;
+}
+
+.stamp-title-choice.is-main .stamp-title-main {
+    color: #667eea;
+}
+
 /* スマホでは触れたところに hover の色が残り、選んでいないのに選んだように見えるので、マウスのときだけ */
 @media (hover: hover) {
     .stamp-deco-choice:hover {
@@ -7124,6 +7145,13 @@ tr.table-empty-row > td {
 .attendance-setlist-cards {
     max-width: 770px;
     margin: 0 auto;
+}
+
+/* 参加記録・Yuki's Setlists の公演のページ：タブ（Setlists・Analyze・Timeline・Comments）の並びも中身も、セトリの一覧と同じ幅（PC は最大 770px で中央）。
+   情報の少ないセトリ・コメントが間延びしないよう、ページの列ごと細くする。stats のページ（926px）は別 */
+.row > .live-detail-column {
+    flex: 0 0 100%;
+    max-width: 794px; /* 770px ＋ 左右の余白 12px ずつ */
 }
 
 /* Yuki's Setlists のアーティストのページ：ツアーごとにまとめる表示（一覧の表示＝細いカードのときだけ）。

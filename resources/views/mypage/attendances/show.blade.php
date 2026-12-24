@@ -139,7 +139,7 @@
 
     <div class="container database-year-content">
         <div class="row justify-content-center">
-            <div class="col-xl-9">
+            <div class="col-xl-9 live-detail-column">
                 @if ($attendance->is_planned)
                     {{-- 参加予定：セットリストはまだ無い。公演日より前は「参加予定」、公演日以降は本人に「セットリストを追加」を出す --}}
                     <div style="text-align: center; padding: 30px 0 10px;">

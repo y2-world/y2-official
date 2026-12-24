@@ -85,7 +85,7 @@
 
     <div class="container database-year-content">
         <div class="row justify-content-center">
-            <div class="col-xl-9">
+            <div class="col-xl-9 live-detail-column">
 
                 @php
                     $artistNameToId = [];

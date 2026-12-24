@@ -88,6 +88,7 @@
                                     data-color-id="{{ $stamp['color_id'] ?? '' }}"
                                     data-base-title="{{ $stamp['base_title'] ?? $stamp['title'] }}"
                                     data-title-key="{{ $stamp['title_key'] ?? '' }}"
+                                    data-title-keys="{{ json_encode($stamp['title_keys'] ?? [], JSON_UNESCAPED_UNICODE) }}"
                                     @if (!empty($stamp['color_id']) && ($deco = $stampColors->firstWhere('id', $stamp['color_id']))) style="--stamp-deco: {{ $deco->color }};" @endif
                                     @if (!empty($stamp['versions'])) data-versions="{{ json_encode($stamp['versions'], JSON_UNESCAPED_UNICODE) }}" @endif
                                     @if (!empty($stamp['track_titles'])) data-track-titles="{{ json_encode($stamp['track_titles'], JSON_UNESCAPED_UNICODE) }}" @endif

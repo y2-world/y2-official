@@ -126,10 +126,8 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         const hasThemes = !!pickModal.querySelector('.js-stamp-deco-choice[data-color-id]:not([data-color-id=""])');
-        // 長押しで選んだバージョンはテーマで絞り込んだときだけ出るので、選択肢もそのときだけ出す
-        const filterSelect = document.getElementById('stampFilterSelect');
-        const inTheme = !!filterSelect && filterSelect.value.indexOf('color:') === 0;
-        const titleOptions = inTheme ? stampTitleOptions(slot) : [];
+        // バージョン（選んだバージョンは、テーマのタイトルと、シングル・アルバムで絞り込んだときの枠に使うので、どの絞り込みでも選べる）
+        const titleOptions = stampTitleOptions(slot);
         // テーマがまだ無く、曲名も選べないときは、テーマを作る画面を開く
         if (!hasThemes && titleOptions.length < 2) {
             openModal(editModal);
@@ -141,16 +139,26 @@ document.addEventListener('DOMContentLoaded', function () {
         const titleSection = document.getElementById('stampTitlePickSection');
         const titleChoices = document.getElementById('stampTitleChoices');
         titleChoices.innerHTML = '';
+        // バージョンは複数選べる（押すたびに選ぶ・外す）。選んだものの右の星で、タイトルに出すものを選ぶ（塗りつぶしの星がタイトル）
         titleOptions.forEach(function (option) {
             const button = document.createElement('button');
             button.type = 'button';
-            button.className = 'stamp-deco-choice js-stamp-title-choice';
+            button.className = 'stamp-deco-choice stamp-title-choice js-stamp-title-choice';
             button.dataset.titleKey = option.key;
-            // まとめた表記のほうを選んで保存してあることもあるので、表記で比べる
-            button.classList.toggle('is-current', sameVersionKey(option.title) === sameVersionKey(slot._defaultTitle));
-            button.textContent = option.title;
+            button.dataset.title = option.title;
+            const text = document.createElement('span');
+            text.className = 'stamp-title-choice-text';
+            text.textContent = option.title;
+            const star = document.createElement('span');
+            star.className = 'stamp-title-main js-stamp-title-main';
+            star.setAttribute('role', 'button');
+            star.setAttribute('aria-label', 'タイトルにする');
+            star.innerHTML = '<i class="fa-regular fa-star"></i>';
+            button.appendChild(text);
+            button.appendChild(star);
             titleChoices.appendChild(button);
         });
+        markTitleChoices(slot);
         titleSection.hidden = titleOptions.length < 2;
         // テーマは、曲名と並べるときだけ見出しを付ける。テーマが無いときは出さない
         document.getElementById('stampThemePickLabel').hidden = titleOptions.length < 2 || !hasThemes;
@@ -161,6 +169,23 @@ document.addEventListener('DOMContentLoaded', function () {
         openModal(pickModal);
     }
     window.openStampPicker = openStampPicker;
+
+    // バージョンの選択肢に、選んでいるもの（is-current）とタイトルに出すもの（is-main）の印を付ける。
+    // まとめた表記のほうを選んで保存してあることもあるので、表記で比べる。何も選んでいなければ、タイトルに出している表記だけ選んでいる
+    function markTitleChoices(slot) {
+        const selected = (slot._titleKeys || []).map(function (k) { return sameVersionKey(k ? slot._versions[k] : slot._baseTitle); });
+        const main = sameVersionKey(slot._defaultTitle);
+        if (selected.indexOf(main) === -1) {
+            selected.push(main);
+        }
+        document.querySelectorAll('#stampTitleChoices .js-stamp-title-choice').forEach(function (choice) {
+            const title = sameVersionKey(choice.dataset.title);
+            const isMain = title === main;
+            choice.classList.toggle('is-current', selected.indexOf(title) !== -1);
+            choice.classList.toggle('is-main', isMain);
+            choice.querySelector('.js-stamp-title-main').innerHTML = isMain ? '<i class="fa-solid fa-star"></i>' : '<i class="fa-regular fa-star"></i>';
+        });
+    }
 
     // 記号の違いだけの表記（「’」と「'」、「～」と「〜」など。iPhone と Mac で入力が変わる）は同じ表記とみなす
     function sameVersionKey(title) {
@@ -297,23 +322,39 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (pickModal) {
-        // 曲名の表記を選んだとき
+        // バージョンを押したとき：押したバージョンを選ぶ・外す。星を押したときは、そのバージョンをタイトルにする（選んでいなければ選ぶ）。
+        // 選んだらすぐ保存し、画面は閉じない（続けてほかのバージョンも選べる）
         pickModal.addEventListener('click', function (e) {
             const choice = e.target.closest('.js-stamp-title-choice');
             if (!choice || !pickingSlot) {
                 return;
             }
             const slot = pickingSlot;
-            const titleKey = choice.dataset.titleKey;
             const choices = Array.from(pickModal.querySelectorAll('.js-stamp-title-choice'));
-            const previous = choices.find(function (c) { return c.classList.contains('is-current'); });
-            choices.forEach(function (c) { c.classList.toggle('is-current', c === choice); });
-            const shownAt = Date.now();
-            saveStampMark(slot, { title_key: titleKey || null }).then(function () {
-                window.stampBookSetTitle(slot, titleKey);
-                setTimeout(function () { closeModal(pickModal); }, Math.max(0, 350 - (Date.now() - shownAt)));
-            }).catch(function () {
-                choices.forEach(function (c) { c.classList.toggle('is-current', c === previous); });
+            const toMain = !!e.target.closest('.js-stamp-title-main');
+            const selected = choices.filter(function (c) { return c.classList.contains('is-current'); });
+            let mainChoice = choices.find(function (c) { return c.classList.contains('is-main'); });
+            let next;
+            if (toMain) {
+                next = selected.indexOf(choice) === -1 ? selected.concat([choice]) : selected;
+                mainChoice = choice;
+            } else if (selected.indexOf(choice) === -1) {
+                next = selected.concat([choice]);
+            } else {
+                next = selected.filter(function (c) { return c !== choice; });
+                // タイトルにしていたバージョンを外したら、残りの最初をタイトルに（全部外したら元の曲名）
+                if (choice === mainChoice) {
+                    mainChoice = next[0] || null;
+                }
+            }
+            const titleKey = mainChoice ? mainChoice.dataset.titleKey : '';
+            const titleKeys = next.map(function (c) { return c.dataset.titleKey; });
+            const before = { titleKey: slot.dataset.titleKey || '', titleKeys: (slot._titleKeys || []).slice() };
+            window.stampBookSetTitle(slot, titleKey, titleKeys);
+            markTitleChoices(slot);
+            saveStampMark(slot, { title_key: titleKey || null, title_keys: titleKeys }).catch(function () {
+                window.stampBookSetTitle(slot, before.titleKey, before.titleKeys);
+                markTitleChoices(slot);
                 alert('保存できませんでした');
             });
         });

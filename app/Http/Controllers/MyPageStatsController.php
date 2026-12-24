@@ -668,7 +668,7 @@ class MyPageStatsController extends Controller
     public function saveStampMark(Request $request, $artistId)
     {
         $data = $request->validate(\App\Support\StampDeco::markRules());
-        abort_unless(\App\Support\StampDeco::saveMark(Auth::guard('external')->id(), $artistId, (int) $data['song_id'], \Illuminate\Support\Arr::only($data, ['color_id', 'title_key'])), 404);
+        abort_unless(\App\Support\StampDeco::saveMark(Auth::guard('external')->id(), $artistId, (int) $data['song_id'], \Illuminate\Support\Arr::only($data, ['color_id', 'title_key', 'title_keys'])), 404);
 
         return response()->json(['ok' => true]);
     }

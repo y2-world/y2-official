@@ -44,9 +44,48 @@ class ManageArtistConcerts extends ListRecords
         return $this->artistId;
     }
 
+    // 2組以上出ているフェスは、どのアーティストの行から開いてもイベント全体と出演者の画面になるので、1行にまとめる（いちばん小さい id の行を残す）。
+    // アーティストで絞り込んだときは、そのアーティストの行を出す
     protected function getTableQuery(): ?Builder
     {
-        return AdminData::query('concert');
+        $hidden = $this->selectedArtistId() ? [] : $this->fesGroups()['hidden'];
+
+        return AdminData::query('concert')->when($hidden !== [], fn ($q) => $q->whereNotIn('id', $hidden));
+    }
+
+    private ?array $fesGroupsCache = null;
+
+    // フェスのまとまり（FesLineup::members・EditDbConcert::isFesMode と同じ決め方）。
+    // hidden：まとめて出さない行の id、counts：残す行の id => 出演アーティストの数
+    private function fesGroups(): array
+    {
+        if ($this->fesGroupsCache !== null) {
+            return $this->fesGroupsCache;
+        }
+        if (AdminData::isMember()) {
+            return $this->fesGroupsCache = ['hidden' => [], 'counts' => []];
+        }
+        $concerts = \App\Models\DbConcert::query()->whereNotNull('artist_id')->get(['id', 'title', 'artist_id', 'type', 'fes', 'is_guest', 'guest_of'])
+            ->groupBy(fn ($c) => \App\Support\FesLineup::key($c->title));
+        $hidden = [];
+        $counts = [];
+        foreach ($concerts as $group) {
+            // ほかのアーティストのワンマンへのゲスト出演（フェスでない）は、出演者に数えない
+            $artists = $group->reject(fn ($c) => $c->is_guest && !$c->fes)->pluck('artist_id')->unique()->count();
+            if ($artists < 2) {
+                continue;
+            }
+            $fesRows = $group->filter(fn ($c) => (int) $c->type === 2 && $c->fes && !($c->is_guest && blank($c->guest_of)))->sortBy('id');
+            if ($fesRows->count() < 1) {
+                continue;
+            }
+            $counts[$fesRows->first()->id] = $artists;
+            foreach ($fesRows->slice(1) as $c) {
+                $hidden[] = $c->id;
+            }
+        }
+
+        return $this->fesGroupsCache = ['hidden' => $hidden, 'counts' => $counts];
     }
 
     protected function getHeaderActions(): array
@@ -66,6 +105,12 @@ class ManageArtistConcerts extends ListRecords
     {
         return DbConcertResource::table($table)
             ->columns([
+                // まとめたフェスは空欄（アーティストで絞り込んだときは、そのアーティスト）
+                Tables\Columns\TextColumn::make('artist.name')
+                    ->label('アーティスト')
+                    ->state(fn ($record) => !$this->selectedArtistId() && isset($this->fesGroups()['counts'][$record->id])
+                        ? null
+                        : $record->artist?->name),
                 Tables\Columns\TextColumn::make('title')
                     ->label('ツアー・ライブ情報')
                     ->width('18rem')
@@ -76,7 +121,6 @@ class ManageArtistConcerts extends ListRecords
                 ...DbConcertResource::typeColumns(),
                 Tables\Columns\TextColumn::make('date1')->label('開始日')->date('Y.m.d')->sortable(),
                 Tables\Columns\TextColumn::make('date2')->label('終了日')->date('Y.m.d')->sortable(),
-                DbConcertResource::updatedAtColumn(),
             ])
             ->filters([
                 Tables\Filters\SelectFilter::make('artist_id')
