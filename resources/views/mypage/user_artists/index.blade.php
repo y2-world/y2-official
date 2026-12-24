@@ -51,9 +51,8 @@
                     <div class="col-lg-4 mb-4">
                         <div class="database-card">
                             <h3 class="card-title">{{ $card->name }}</h3>
-                            @if ($card->songs_count || $card->concerts_count)
-                            <p class="card-description">{{ implode(' / ', array_filter([$card->songs_count ? $card->songs_count . '曲' : null, $card->concerts_count ? $card->concerts_count . 'ツアー' : null])) }}</p>
-                            @endif
+                            {{-- 曲もツアーも無いときは数を出さない（ボタンの位置がほかのカードと同じになるよう、行は空けておく） --}}
+                        <p class="card-description">@if ($card->songs_count || $card->concerts_count){{ implode(' / ', array_filter([$card->songs_count ? $card->songs_count . '曲' : null, $card->concerts_count ? $card->concerts_count . 'ツアー' : null])) }}@else&nbsp;@endif</p>
                             {{-- ツアー（ライブ）が無いアーティストは Stats・Live を、曲が無いアーティストは Songs を出さない（公式の Database と同じ） --}}
                             <div class="card-links">
                                 @if ($card->concerts_count)

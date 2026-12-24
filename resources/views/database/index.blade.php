@@ -43,9 +43,8 @@
                         @if ($artist->kana)
                             <p class="card-description">{{ $artist->kana }}</p>
                         @endif
-                        @if ($artist->songs_count || $artist->tours_count)
-                        <p class="card-description">{{ implode(' / ', array_filter([$artist->songs_count ? $artist->songs_count . '曲' : null, $artist->tours_count ? $artist->tours_count . 'ツアー' : null])) }}</p>
-                        @endif
+                        {{-- 曲もツアーも無いときは数を出さない（ボタンの位置がほかのカードと同じになるよう、行は空けておく） --}}
+                        <p class="card-description">@if ($artist->songs_count || $artist->tours_count){{ implode(' / ', array_filter([$artist->songs_count ? $artist->songs_count . '曲' : null, $artist->tours_count ? $artist->tours_count . 'ツアー' : null])) }}@else&nbsp;@endif</p>
                         {{-- ツアー（ライブ）が無いアーティストは Stats・Live を、曲が無いアーティストは Songs を出さない --}}
                         {{-- リンクの名前の前にアイコン（Stats は setlists の Stats ボタンと同じ棒グラフ、Live はアーティストの Database のページの Live と同じギター） --}}
                         <div class="card-links">
