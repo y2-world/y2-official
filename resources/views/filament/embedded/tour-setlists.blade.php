@@ -110,5 +110,10 @@
         </div>
     </div>
 
-    <x-filament-actions::modals />
+    {{-- ポップアップは、ライブ情報のフォームの中に入れ子にならないよう、ページの一番外（body）へ移す（入れ子だとポップアップやライブ情報の「保存」が効かない） --}}
+    @teleport('body')
+        <div>
+            <x-filament-actions::modals />
+        </div>
+    @endteleport
 </div>
