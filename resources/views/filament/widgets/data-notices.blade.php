@@ -1,11 +1,10 @@
-{{-- ダッシュボードの「通知」（DataNotices）。都道府県が未設定の会場・紐付いているのにタイトルが違う曲 --}}
+{{-- ダッシュボードの「通知」（DataNotices）。種類ごとのタブ：都道府県が未設定の会場・会場名・公演名・曲名の違い --}}
 <x-filament-widgets::widget>
     <x-filament::section>
         <x-slot name="heading">通知</x-slot>
         <style>
             .dn-list { display: flex; flex-direction: column; }
             .dn-row { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem 0; border-top: 1px solid rgba(128,128,128,.2); }
-            .dn-row:first-child { border-top: none; padding-top: 0; }
             .dn-icon { flex: none; width: 2rem; height: 2rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center; }
             .dn-icon svg { width: 1.1rem; height: 1.1rem; }
             .dn-icon.is-venue { background: #fdeaea; color: #e53e3e; }
@@ -20,15 +19,30 @@
             .dn-save, .dn-dismiss { flex: none; display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 9999px; opacity: .6; }
             .dn-save:hover, .dn-dismiss:hover { opacity: 1; background: rgba(128,128,128,.15); }
             .dn-save svg, .dn-dismiss svg { width: 1rem; height: 1rem; }
+            .dn-note { font-size: .75rem; opacity: .6; }
             .dn-empty { font-size: .875rem; opacity: .7; }
         </style>
 
-        @if (empty($entries))
-            <p class="dn-empty">通知はありません</p>
-        @else
+        @php
+            $tabs = ['venue' => '都道府県', 'venuepair' => '会場名', 'tourtitle' => '公演名', 'songtitle' => '曲名'];
+            $counts = collect($entries)->countBy('type');
+            $tabActive = collect($tabs)->map(fn ($label, $type) => "tab === '{$type}'")->all();
+            $first = collect(array_keys($tabs))->first(fn ($t) => ($counts[$t] ?? 0) > 0) ?? 'venue';
+        @endphp
+        <div x-data="{ tab: @js($first) }">
+            <x-filament::tabs style="margin-bottom: 1rem">
+                @foreach ($tabs as $type => $label)
+                    <x-filament::tabs.item :alpine-active="$tabActive[$type]" x-on:click="tab = '{{ $type }}'" :badge="($counts[$type] ?? 0) ?: null">{{ $label }}</x-filament::tabs.item>
+                @endforeach
+            </x-filament::tabs>
+            @foreach ($tabs as $type => $label)
+                @if (!($counts[$type] ?? 0))
+                    <p class="dn-empty" x-show="tab === @js($type)" x-cloak>通知はありません</p>
+                @endif
+            @endforeach
             <div class="dn-list">
                 @foreach ($entries as $e)
-                    <div class="dn-row" wire:key="{{ $e['key'] }}">
+                    <div class="dn-row" wire:key="{{ $e['key'] }}" x-show="tab === @js($e['type'])">
                         @if ($e['type'] === 'venue')
                             <span class="dn-icon is-venue"><x-filament::icon icon="heroicon-o-map-pin" /></span>
                             <div class="dn-main" x-data="{ overseas: false, country: '' }">
@@ -62,6 +76,19 @@
                                         </span>
                                 </span>
                             </div>
+                        @elseif ($e['type'] === 'tourtitle')
+                            <span class="dn-icon is-song"><x-filament::icon icon="heroicon-o-ticket" /></span>
+                            <a class="dn-main dn-link" href="{{ \App\Filament\Resources\SlSetlistResource::getUrl('edit', ['record' => $e['id']]) }}">
+                                <span class="dn-msg">紐付いているツアーと公演名が違います</span>
+                                <span class="dn-sub">{{ $e['from'] }} → {{ $e['to'] }}</span>
+                            </a>
+                        @elseif ($e['type'] === 'venuepair')
+                            <span class="dn-icon is-venue"><x-filament::icon icon="heroicon-o-map-pin" /></span>
+                            <a class="dn-main dn-link" href="{{ \App\Filament\Resources\VenueAliasResource::getUrl() }}">
+                                <span class="dn-msg">{{ $e['reason'] === 'schedule' ? 'スケジュールと会場名が違います' : '同じ会場かもしれない名前があります' }}</span>
+                                <span class="dn-sub">{{ $e['a'] }} ／ {{ $e['b'] }}</span>
+                                @if ($e['note'])<span class="dn-sub dn-note">{{ $e['note'] }}</span>@endif
+                            </a>
                         @else
                             <span class="dn-icon is-song"><x-filament::icon icon="heroicon-o-musical-note" /></span>
                             <a class="dn-main dn-link" href="{{ \App\Filament\Resources\SlSongResource::getUrl('edit', ['record' => $e['id']]) }}">
@@ -73,6 +100,6 @@
                     </div>
                 @endforeach
             </div>
-        @endif
+        </div>
     </x-filament::section>
 </x-filament-widgets::widget>
