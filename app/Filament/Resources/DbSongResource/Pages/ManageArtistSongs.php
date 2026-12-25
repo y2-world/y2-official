@@ -34,6 +34,13 @@ class ManageArtistSongs extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            // 公開側のこのアーティストの楽曲一覧（マイページの人はマイページの一覧）
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => \App\Support\AdminData::isMember() ? route('mypage.user_artists.songs', $this->artistId) : route('database.songs', $this->artistId))
+                ->openUrlInNewTab(),
             // Filament標準のCreateAction（クラス自体）はListRecords::configureCreateAction()が
             // 「resourceにcreateページがあれば必ずそのURLへ遷移させる」よう自動でurl()を上書きしてしまい、
             // モーダルでの独自フォーム作成ができない。そのため汎用のActionを使う。

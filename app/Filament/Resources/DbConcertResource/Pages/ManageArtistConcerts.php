@@ -96,6 +96,14 @@ class ManageArtistConcerts extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            // 公開側のこのアーティストのライブ一覧（マイページの人はマイページの一覧）。アーティストを選んでいるときだけ
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => \App\Support\AdminData::isMember() ? route('mypage.user_artists.live', $this->selectedArtistId()) : route('database.live', $this->selectedArtistId()))
+                ->visible(fn () => (bool) $this->selectedArtistId())
+                ->openUrlInNewTab(),
             Actions\Action::make('createConcert')
                 ->label('ツアー・ライブ情報を追加')
                 ->icon('heroicon-o-plus')

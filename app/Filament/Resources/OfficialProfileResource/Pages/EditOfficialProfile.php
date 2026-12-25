@@ -21,6 +21,13 @@ class EditOfficialProfile extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            // 公開側のプロフィール（トップページのプロフィールの欄。/profile は表示用のファイルが無く開けない）
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => url('/#profile'))
+                ->openUrlInNewTab(),
             // 削除アクションを削除
         ];
     }

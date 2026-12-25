@@ -13,6 +13,13 @@ class EditDbSingle extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            // 公開側のシングルのページ（マイページの人はマイページのシングルのページ）
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => \App\Support\AdminData::isMember() ? route('mypage.user_singles.show', $this->record->getKey()) : route('singles.show', $this->record->getKey()))
+                ->openUrlInNewTab(),
             Actions\DeleteAction::make(),
         ];
     }

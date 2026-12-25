@@ -13,6 +13,13 @@ class EditExternalUser extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            // マイページのこの人のプロフィール
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => route('mypage.users.show', $this->record->getKey()))
+                ->openUrlInNewTab(),
             Actions\DeleteAction::make(),
         ];
     }

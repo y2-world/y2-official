@@ -13,6 +13,13 @@ class EditOfficialRelease extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            // 公開側のディスコグラフィーのページ
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => url('/music/' . $this->record->getKey()))
+                ->openUrlInNewTab(),
             Actions\DeleteAction::make(),
         ];
     }

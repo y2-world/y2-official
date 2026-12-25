@@ -13,6 +13,13 @@ class EditArtist extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            // 公開側のアーティストのページ（マイページの人はマイページのアーティストのページ）
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => \App\Support\AdminData::isMember() ? route('mypage.user_artists.show', $this->record->getKey()) : route('database.artist', $this->record->getKey()))
+                ->openUrlInNewTab(),
             Actions\DeleteAction::make(),
         ];
     }
