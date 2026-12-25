@@ -2315,6 +2315,14 @@ class SlSetlistResource extends Resource
                             ->searchable()
                             ->native(false)
                             ->options(fn ($state) => static::fesArtistOptions(null, (array) $state))
+                            // アーティスト欄と同じく、＋ボタンから新しいアーティストを登録できる
+                            ->createOptionForm([
+                                Forms\Components\TextInput::make('name')
+                                    ->label('アーティスト名')
+                                    ->required()
+                                    ->maxLength(255),
+                            ])
+                            ->createOptionUsing(fn (array $data) => \App\Models\Artist::create(['name' => $data['name']])->id)
                             ->dehydrated(false)
                             ->visible(fn (Forms\Get $get, string $operation) => $operation === 'create' && !$get('_mixed')),
                         // ふつうのフェス：Database のイベントの編集と同じ「出演者」の一覧（セットリストはダイアログで）
