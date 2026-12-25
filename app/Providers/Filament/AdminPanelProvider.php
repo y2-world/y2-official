@@ -78,6 +78,7 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::HEAD_END,
                 fn (): string => '<style>
                     .choices__inner .choices__input--cloned:placeholder-shown{min-width:100%!important}
+                    .db-reflected .fi-link-icon,.db-reflected svg{color:rgb(22 163 74)!important}
                     @media(max-width:640px){
                         .setlist-input-frame .p-6{padding:1rem!important}
                         .setlist-input-tabs{width:100%;min-width:0}

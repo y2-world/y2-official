@@ -2576,6 +2576,8 @@ class SlSetlistResource extends Resource
                     ->label('DB反映済み')
                     ->icon('heroicon-o-check-circle')
                     ->color('gray')
+                    // チェックだけ緑（AdminPanelProvider の .db-reflected）
+                    ->extraAttributes(['class' => 'db-reflected'])
                     ->disabled()
                     ->visible(fn (SlSetlist $record) => (bool) $record->fes && static::fesAllAdded($record)),
                 Tables\Actions\Action::make('copyToDatabase')
@@ -2686,6 +2688,7 @@ class SlSetlistResource extends Resource
                     ->label(fn (SlSetlist $record) => static::duplicatePattern($record) ? 'DB反映済み' : 'セットリストを追加')
                     ->icon(fn (SlSetlist $record) => static::duplicatePattern($record) ? 'heroicon-o-check-circle' : 'heroicon-o-plus-circle')
                     ->disabled(fn (SlSetlist $record) => static::duplicatePattern($record) !== null)
+                    ->extraAttributes(fn (SlSetlist $record) => static::duplicatePattern($record) ? ['class' => 'db-reflected'] : [])
                     ->color('gray')
                     ->visible(fn (SlSetlist $record) => !$record->fes && $record->db_concert_id && (!empty($record->setlist) || !empty($record->encore)))
                     // 押しただけでは登録しない。曲を入れた状態でパターンの作成画面を開き、直してから保存したときにまとめて登録する

@@ -111,6 +111,16 @@
     .hub-notice-entry.is-new.is-seen { background: transparent; }
     /* まだ押して開いていないお知らせは、背景に色（押したら消える。都道府県の会場は押して開くものではないので付けない） */
     .hub-notice-entry:not(.is-read):not([data-venue]) { background: #eef2ff; margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+    /* 行の区切り線：色付きの行は左右にはみ出しているので、線は疑似要素で引き、どの行もパネルの内側の同じ幅にする（色付きの行の上でも見える色）。
+       いちばん上の色付きの行も、上の余白をほかの行と同じにする（アイコンが色の端にくっつかないように） */
+    .hub-notice-entry { position: relative; border-top: 0; }
+    .hub-notice-entry::before { content: ''; position: absolute; top: 0; left: 0; right: 0; border-top: 1px solid #e2e5f0; }
+    .hub-notice-entry:not(.is-read):not([data-venue])::before, .hub-notice-entry.is-new::before { left: 16px; right: 16px; }
+    .hub-notice-empty + .hub-notice-entry::before { display: none; }
+    .hub-notice-empty + .hub-notice-entry:not(.is-read):not([data-venue]) { padding-top: 10px; }
+    /* 色付きの行がいちばん上・いちばん下に来たときは、見出しの線のすぐ下・パネルの下の端まで色を付ける（白いすき間を残さない） */
+    .hub-notice-empty + .hub-notice-entry:not(.is-read):not([data-venue]) { margin-top: -8px; padding-top: 12px; }
+    #hubNoticeEntries > .hub-notice-entry:last-child:not(.is-read):not([data-venue]) { margin-bottom: -12px; padding-bottom: 14px; }
     @keyframes hub-notice-ring { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(22deg); } 30% { transform: rotate(-20deg); } 45% { transform: rotate(14deg); } 60% { transform: rotate(-10deg); } 75% { transform: rotate(5deg); } }
     @keyframes hub-notice-pop { 0% { transform: scale(0.3); } 55% { transform: scale(1.5); } 100% { transform: scale(1); } }
     @keyframes hub-notice-halo { 0% { box-shadow: 0 0 0 0 rgba(229, 62, 62, 0.7); } 100% { box-shadow: 0 0 0 12px rgba(229, 62, 62, 0); } }
@@ -391,6 +401,12 @@
     var overseasCode = @json(\App\Models\VenuePrefecture::OVERSEAS);
     function saveVenue(row, prefecture, countryName) {
         var select = row.querySelector('select');
+        // 選んだらすぐ保存して行が消えるので、先に確かめる（やめたら選ぶ前に戻す）
+        var label = select.options[select.selectedIndex].text + (countryName ? '（' + countryName + '）' : '');
+        if (!window.confirm('「' + row.dataset.venue + '」を' + label + 'で登録しますか？')) {
+            if (!countryName) select.value = '';
+            return;
+        }
         select.disabled = true;
         fetch(venueUrl, {
             method: 'POST',

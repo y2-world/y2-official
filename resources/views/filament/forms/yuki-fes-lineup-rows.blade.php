@@ -10,7 +10,7 @@
                     @if ($row['db'] ?? null)
                         @if ($row['db']['added'] ?? false)
                             {{-- 同じ曲順のパターンがもう Database にある --}}
-                            <span class="flex items-center gap-1 text-gray-400"><x-filament::icon icon="heroicon-o-check-circle" class="h-5 w-5" />DB反映済み</span>
+                            <span class="flex items-center gap-1 text-gray-400"><x-filament::icon icon="heroicon-o-check-circle" class="h-5 w-5 text-success-600" style="color: rgb(22 163 74)" />DB反映済み</span>
                         @elseif ($row['db']['concert'])
                             <x-filament::link tag="button" color="gray" icon="heroicon-o-plus-circle"
                                 wire:click="mountAction('fesAddPattern', { field: '{{ $field }}', key: '{{ $row['key'] }}' })">セットリストを追加</x-filament::link>
