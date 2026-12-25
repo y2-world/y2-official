@@ -31,7 +31,8 @@
             $tabActive = collect($tabs)->map(fn ($label, $type) => "tab === '{$type}'")->all();
             $first = collect(array_keys($tabs))->first(fn ($t) => ($counts[$t] ?? 0) > 0) ?? 'venue';
         @endphp
-        <div x-data="{ tab: @js($first) }">
+        {{-- 選んだタブはブラウザに覚えておく（画面を開き直しても同じタブ） --}}
+        <div x-data="{ tab: (@js(array_keys($tabs)).includes(localStorage.getItem('dataNoticesTab')) ? localStorage.getItem('dataNoticesTab') : @js($first)) }" x-init="$watch('tab', v => localStorage.setItem('dataNoticesTab', v))">
             <x-filament::tabs style="margin-bottom: 1rem">
                 @foreach ($tabs as $type => $label)
                     <x-filament::tabs.item :alpine-active="$tabActive[$type]" x-on:click="tab = '{{ $type }}'" :badge="($counts[$type] ?? 0) ?: null">{{ $label }}</x-filament::tabs.item>
