@@ -18,6 +18,8 @@ class CreateDbSetlist extends CreateRecord
     public ?int $returnToTourId = null;
     // Yuki's Setlists の「パターンを追加」から開いたとき、その参加記録（曲を入れた状態で開き、保存のときにまとめて登録する）
     public ?int $fromSlSetlistId = null;
+    // フェスの「DBに反映」で、同じアーティストの出番が続くとき：保存したら次の出番（'field|key'）の作成画面を開く
+    public array $fesNext = [];
 
     public function mount(): void
     {
@@ -28,6 +30,18 @@ class CreateDbSetlist extends CreateRecord
         parent::mount();
 
         $slSetlist = request()->query('from_sl_setlist') ? \App\Models\SlSetlist::find((int) request()->query('from_sl_setlist')) : null;
+        // フェスの出演者の「DBに反映」「セットリストを追加」から開いたときは、その出演者の曲だけを入れる
+        if ($slSetlist && filled(request()->query('fes_key'))) {
+            $block = \App\Filament\Resources\SlSetlistResource::fesBlockSetlist($slSetlist, (string) request()->query('fes_field'), (string) request()->query('fes_key'));
+            $tour = \App\Models\DbConcert::find((int) request()->query('tour_id'));
+            if ($block && $tour) {
+                $this->fromSlSetlistId = $slSetlist->id;
+                $this->fesNext = array_values(array_filter(explode(',', (string) request()->query('fes_next'))));
+                $this->form->fill(array_merge($this->form->getRawState(), DbSetlistResource::formDataFromSlSetlist($block['setlist'], $tour->artist_id)));
+            }
+
+            return;
+        }
         $tour = $slSetlist?->dbConcert;
         if ($slSetlist && $tour) {
             $this->fromSlSetlistId = $slSetlist->id;
@@ -160,6 +174,13 @@ class CreateDbSetlist extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
+        if ($this->fesNext !== [] && $this->fromSlSetlistId && $this->record) {
+            [$field, $key] = array_pad(explode('|', (string) $this->fesNext[0], 2), 2, '');
+
+            return DbSetlistResource::getUrl('create', ['tour_id' => $this->record->tour_id, 'from_sl_setlist' => $this->fromSlSetlistId,
+                'fes_field' => $field, 'fes_key' => $key] + ($this->returnToTourId ? ['return_to_tour' => 1] : [])
+                + (count($this->fesNext) > 1 ? ['fes_next' => implode(',', array_slice($this->fesNext, 1))] : []));
+        }
         if ($this->returnToTourId && $this->record) {
             // ライブ情報の編集画面に戻る（パターンの一覧・編集はその中）
             return \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $this->returnToTourId]);

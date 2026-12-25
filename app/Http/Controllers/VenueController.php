@@ -33,7 +33,8 @@ class VenueController extends Controller
                 'kind' => 'official',
                 'setlist_id' => $setlist->id,
                 'date' => $setlist->date,
-                'artist_name' => $setlist->artist->name ?? null,
+                // フェスはアーティスト名を出さない（Yuki's Setlists の一覧と同じ）
+                'artist_name' => $setlist->fes ? null : ($setlist->artist->name ?? null),
                 'artist_url' => $setlist->artist_id ? url('/setlists/artists', $setlist->artist_id) : null,
                 'title' => $setlist->title,
                 'url' => route('setlists.show', $setlist->id) . '?from=venue',

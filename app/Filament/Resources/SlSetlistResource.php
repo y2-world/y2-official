@@ -2490,6 +2490,8 @@ class SlSetlistResource extends Resource
                     ->sortable(),
                 Tables\Columns\TextColumn::make('artist.name')
                     ->label('アーティスト')
+                    // フェスはアーティストが入っていても出さない
+                    ->state(fn ($record) => $record->fes ? null : $record->artist?->name)
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('title')
@@ -2504,11 +2506,6 @@ class SlSetlistResource extends Resource
                     ->label('年')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\IconColumn::make('db_concert_id')
-                    ->label('DB紐付け')
-                    ->icon(fn (SlSetlist $record) => $record->fes ? null : ($record->db_concert_id !== null ? 'heroicon-o-check-circle' : 'heroicon-o-x-circle'))
-                    ->color(fn (SlSetlist $record) => $record->db_concert_id !== null ? 'success' : 'danger')
-                    ->getStateUsing(fn (SlSetlist $record) => $record->db_concert_id !== null),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('作成日')
                     ->dateTime('Y-m-d H:i')
@@ -2548,6 +2545,39 @@ class SlSetlistResource extends Resource
                     ),
             ])
             ->actions([
+                // 混合フェス：Database に同じ名前のライブがまだ無ければ、アーティストを選んで反映する
+                Tables\Actions\Action::make('fesCopyToDatabase')
+                    ->label('DBに反映')
+                    ->icon('heroicon-o-document-duplicate')
+                    ->color('gray')
+                    // 全体が混合フェスの公演だけ（編集画面に出演者の一覧が無いため）。ふつうのフェスは編集画面の出演者の行から
+                    ->visible(fn (SlSetlist $record) => (bool) $record->fes && static::isMixedFesItems((array) $record->fes_setlist, (array) $record->fes_encore)
+                        && static::fesUnlinkedPerformers($record) !== [])
+                    ->modalHeading('データベースに反映')
+                    ->modalDescription('選んだアーティストのライブをデータベースに登録し、曲を入れたセットリストパターンの作成画面を開きます。曲は作成画面で保存したときに登録します。')
+                    ->modalSubmitActionLabel('反映する')
+                    // アーティストを選ぶだけ。候補は、まだ反映していない出演者のアーティスト
+                    ->form(fn (SlSetlist $record) => static::fesToDatabaseFields($record, true))
+                    ->fillForm(fn (SlSetlist $record) => [
+                        'title' => $record->title,
+                        'date1' => $record->date,
+                        'venue' => $record->venue,
+                    ])
+                    ->action(function (array $data, SlSetlist $record, Tables\Actions\Action $action) {
+                        // 選んだアーティストの出番を全部：ライブは1つ作り、パターンは出番ごとに作成画面を続けて開く
+                        $units = static::fesUnlinkedUnitsFor($record, (int) $data['artist_id']);
+                        [$field, $key] = $units !== [] ? array_pad(explode('|', (string) $units[0], 2), 2, '') : ['', ''];
+                        $url = $units !== [] ? static::createFesConcert($record, $data, $field, $key, $action, array_slice($units, 1)) : null;
+
+                        return $url ? redirect($url) : null;
+                    }),
+                // フェス：出演者が全員、同じ曲順のパターンまで Database にあれば「DB反映済み」（押せない。単独ライブと同じ）
+                Tables\Actions\Action::make('fesAdded')
+                    ->label('DB反映済み')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('gray')
+                    ->disabled()
+                    ->visible(fn (SlSetlist $record) => (bool) $record->fes && static::fesAllAdded($record)),
                 Tables\Actions\Action::make('copyToDatabase')
                     ->label('DBに反映')
                     ->icon('heroicon-o-document-duplicate')
@@ -2652,8 +2682,10 @@ class SlSetlistResource extends Resource
                         return redirect(DbSetlistResource::getUrl('create', ['tour_id' => $tour->id, 'from_sl_setlist' => $record->id, 'return_to_tour' => 1]));
                     }),
                 Tables\Actions\Action::make('addSetlistPattern')
-                    ->label('セットリストを追加')
-                    ->icon('heroicon-o-plus-circle')
+                    // 同じ曲順のパターンがもうあれば「DB反映済み」（押せない。フェスの出演者の行と同じ）
+                    ->label(fn (SlSetlist $record) => static::duplicatePattern($record) ? 'DB反映済み' : 'セットリストを追加')
+                    ->icon(fn (SlSetlist $record) => static::duplicatePattern($record) ? 'heroicon-o-check-circle' : 'heroicon-o-plus-circle')
+                    ->disabled(fn (SlSetlist $record) => static::duplicatePattern($record) !== null)
                     ->color('gray')
                     ->visible(fn (SlSetlist $record) => !$record->fes && $record->db_concert_id && (!empty($record->setlist) || !empty($record->encore)))
                     // 押しただけでは登録しない。曲を入れた状態でパターンの作成画面を開き、直してから保存したときにまとめて登録する
@@ -2728,6 +2760,283 @@ class SlSetlistResource extends Resource
         return array_key_exists($record->id, static::$duplicatePatterns)
             ? static::$duplicatePatterns[$record->id]
             : static::$duplicatePatterns[$record->id] = static::findDuplicatePattern($record);
+    }
+
+    // フェスの出演者のまとまり（block）を、その出演者だけのセットリストにしたもの（保存しない。本編の出演者は本編、アンコールの出演者はアンコールに入れる。
+    // 本編の最後とアンコールが同じアーティストなら、合わせて1つ）。
+    // 出演者のページの「DBに反映」「セットリストを追加」で、パターンの作成画面に曲を入れるのに使う。出演者が無い・曲ごとのまとまりなら null
+    public static function fesBlockSetlist(SlSetlist $record, string $field, string $key): ?array
+    {
+        $field = $field === 'fes_encore' ? 'fes_encore' : 'fes_setlist';
+        $items = array_values((array) $record->{$field});
+        $unit = \App\Support\YukiFesUnits::find($items, $key);
+        if (!$unit) {
+            return null;
+        }
+        // 混合フェス（曲ごとに歌った人）：そのまとまりの曲を全部入れる。アーティストは最初に歌った人（ダイアログで選び直せる）
+        if ($unit['kind'] === 'songs') {
+            $songs = array_slice($items, $unit['from'], $unit['to'] - $unit['from'] + 1);
+            $artistId = (int) (collect($songs)->map(fn ($item) => ((array) $item)['artist'] ?? null)->first(fn ($id) => is_numeric($id) && (int) $id) ?? 0);
+            $main = $field === 'fes_setlist' ? $songs : [];
+            $encore = $field === 'fes_encore' ? $songs : [];
+            // 本編の最後のまとまりとアンコールがどちらも曲ごとなら、合わせて1つ（本編＋アンコール。Golden Circle など）
+            $mainItems = array_values((array) $record->fes_setlist);
+            $mainUnits = \App\Support\YukiFesUnits::units($mainItems);
+            $last = $mainUnits !== [] ? end($mainUnits) : null;
+            $encoreSongs = array_values(array_filter((array) $record->fes_encore, fn ($item) => (((array) $item)['type'] ?? 'block') === 'song'));
+            if ($last && $last['kind'] === 'songs' && $encoreSongs !== [] && ($field === 'fes_encore' || $last['key'] === $key)) {
+                $main = array_slice($mainItems, $last['from'], $last['to'] - $last['from'] + 1);
+                $encore = $encoreSongs;
+            }
+            $setlist = $record->replicate();
+            $setlist->setlist = array_map(fn ($item) => (array) $item, $main);
+            $setlist->encore = array_map(fn ($item) => (array) $item, $encore);
+
+            return ['setlist' => $setlist, 'artist_id' => $artistId ?: null, 'mixed' => true, 'empty' => $main === [] && $encore === []];
+        }
+        $block = (array) $items[$unit['from']];
+        $artistId = is_numeric($block['artist'] ?? null) ? (int) $block['artist'] : 0;
+        if (!$artistId) {
+            return null;
+        }
+        $songs = array_values((array) ($block['songs'] ?? []));
+        $main = $field === 'fes_setlist' ? $songs : [];
+        $encore = $field === 'fes_encore' ? $songs : [];
+        // 本編の最後の出演者と同じアーティストがアンコールにもいれば、1つのステージ（本編＋アンコール）として合わせる（B'z presents UNITE の B'z など）
+        $mainItems = array_values((array) $record->fes_setlist);
+        $mainUnits = \App\Support\YukiFesUnits::units($mainItems);
+        $lastMain = $mainUnits !== [] && end($mainUnits)['kind'] === 'block' ? (array) $mainItems[end($mainUnits)['from']] : null;
+        $encoreSongs = collect((array) $record->fes_encore)->filter(fn ($item) => (((array) $item)['type'] ?? 'block') === 'block' && (int) (((array) $item)['artist'] ?? 0) === $artistId)
+            ->flatMap(fn ($item) => array_values((array) (((array) $item)['songs'] ?? [])))->values()->all();
+        if ($lastMain && (int) ($lastMain['artist'] ?? 0) === $artistId && $encoreSongs !== []
+            && ($field === 'fes_encore' || ($lastMain['_uuid'] ?? null) === ($block['_uuid'] ?? null))) {
+            $main = array_values((array) ($lastMain['songs'] ?? []));
+            $encore = $encoreSongs;
+        }
+        $setlist = $record->replicate();
+        $setlist->setlist = $main;
+        $setlist->encore = $encore;
+
+        return ['setlist' => $setlist, 'artist_id' => $artistId, 'mixed' => false, 'empty' => $main === [] && $encore === []];
+    }
+
+    // フェスの出演者のアーティスト（出演順・重なりなし。混合フェスは曲ごとの歌った人）。[id => 名前, …]
+    public static function fesPerformerArtists(SlSetlist $record): array
+    {
+        $ids = [];
+        foreach (['fes_setlist', 'fes_encore'] as $field) {
+            foreach ((array) $record->{$field} as $item) {
+                $item = (array) $item;
+                foreach (array_merge([$item['artist'] ?? null], (array) ($item['artists'] ?? [])) as $id) {
+                    if (is_numeric($id) && (int) $id) $ids[(int) $id] = true;
+                }
+            }
+        }
+        $names = \App\Models\Artist::whereIn('id', array_keys($ids))->pluck('name', 'id');
+
+        return collect(array_keys($ids))->filter(fn ($id) => isset($names[$id]))->mapWithKeys(fn ($id) => [$id => $names[$id]])->all();
+    }
+
+    // フェスの出演者が全員、Database に同じ曲順のパターンまであるか（出演者がいなければ false）
+    private static function fesAllAdded(SlSetlist $record): bool
+    {
+        $any = false;
+        foreach (['fes_setlist', 'fes_encore'] as $field) {
+            foreach (\App\Support\YukiFesUnits::units(array_values((array) $record->{$field})) as $unit) {
+                $block = static::fesBlockSetlist($record, $field, $unit['key']);
+                if (!($block['artist_id'] ?? null) || $block['empty']) continue;
+                $tour = static::fesUnitConcert($record, $field, $unit['key']);
+                if (!$tour || !static::fesBlockDuplicatePattern($block['setlist'], $tour)) return false;
+                $any = true;
+            }
+        }
+
+        return $any;
+    }
+
+    // フェスの出演者のうち、Database に同じ名前のライブがまだ無いもの（「DBに反映」できる出演者）。['fes_setlist|キー' => 出演者名, …]
+    public static function fesUnlinkedPerformers(SlSetlist $record): array
+    {
+        $out = [];
+        foreach (['fes_setlist', 'fes_encore'] as $field) {
+            $items = array_values((array) $record->{$field});
+            foreach (\App\Support\YukiFesUnits::units($items) as $unit) {
+                $block = (array) $items[$unit['from']];
+                // 曲がまだ無い出演者は出さない（単独ライブも曲が無ければ「DBに反映」を出さない）
+                $unitSetlist = static::fesBlockSetlist($record, $field, $unit['key']);
+                if (!($unitSetlist['artist_id'] ?? null) || $unitSetlist['empty'] || static::fesUnitConcert($record, $field, $unit['key'])) continue;
+                $name = $unit['kind'] === 'songs'
+                    ? (filled($block['corner_label'] ?? null) ? (string) $block['corner_label'] : '混合フェス')
+                    : (static::blockPerformerName($block) ?? '');
+                $out["{$field}|{$unit['key']}"] = $name . ($field === 'fes_encore' ? '（アンコール）' : '');
+            }
+        }
+
+        return $out;
+    }
+
+    // まだ反映していない出演者のアーティスト（混合フェスのまとまりは、歌った人全員）。[id => [field, key], …]（そのアーティストの最初のまとまり）
+    private static function fesUnlinkedArtistIds(SlSetlist $record): array
+    {
+        $out = [];
+        foreach (array_keys(static::fesUnlinkedPerformers($record)) as $performer) {
+            [$field, $key] = array_pad(explode('|', (string) $performer, 2), 2, '');
+            $items = array_values((array) $record->{$field});
+            $unit = \App\Support\YukiFesUnits::find($items, $key);
+            if (!$unit) continue;
+            foreach (array_slice($items, $unit['from'], $unit['to'] - $unit['from'] + 1) as $item) {
+                $item = (array) $item;
+                foreach (array_merge([$item['artist'] ?? null], (array) ($item['artists'] ?? [])) as $id) {
+                    if (is_numeric($id) && (int) $id) $out[(int) $id] ??= [$field, $key];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    // 一覧の「DBに反映」で選んだアーティストの、まだ反映していない出番全部。['field|key', …]（出演順）。
+    // 出演者のまとまりがあればそれ（混合フェスのまとまりは入れない）。無ければ、そのアーティストが歌った曲ごとのまとまり。
+    // 本編の最後とアンコールを合わせて1つにする出番（fesBlockSetlist）は1つだけ
+    public static function fesUnlinkedUnitsFor(SlSetlist $record, int $artistId): array
+    {
+        $blocks = [];
+        $mixed = [];
+        $seen = [];
+        foreach (array_keys(static::fesUnlinkedPerformers($record)) as $performer) {
+            [$field, $key] = array_pad(explode('|', (string) $performer, 2), 2, '');
+            $unitSetlist = static::fesBlockSetlist($record, $field, $key);
+            if (!$unitSetlist) continue;
+            $items = array_values((array) $record->{$field});
+            $unit = \App\Support\YukiFesUnits::find($items, $key);
+            $ids = [];
+            foreach (array_slice($items, $unit['from'], $unit['to'] - $unit['from'] + 1) as $item) {
+                $item = (array) $item;
+                foreach (array_merge([$item['artist'] ?? null], (array) ($item['artists'] ?? [])) as $id) {
+                    if (is_numeric($id)) $ids[(int) $id] = true;
+                }
+            }
+            if (!isset($ids[$artistId])) continue;
+            $sig = json_encode([$unitSetlist['mixed'], $unitSetlist['setlist']->setlist, $unitSetlist['setlist']->encore]);
+            if (isset($seen[$sig])) continue;
+            $seen[$sig] = true;
+            if ($unitSetlist['mixed']) {
+                $mixed[] = $performer;
+            } elseif ((int) $unitSetlist['artist_id'] === $artistId) {
+                $blocks[] = $performer;
+            }
+        }
+
+        return $blocks !== [] ? $blocks : $mixed;
+    }
+
+    // フェスの出演者の「DBに反映」のダイアログ（単独ライブの「DBに反映」と同じ項目。タイプはフェスなので選ばない：イベント・フェスで登録する）
+    public static function fesToDatabaseFields(?SlSetlist $record, bool $unlinkedOnly = false): array
+    {
+        return [
+            Forms\Components\Select::make('artist_id')
+                ->label('アーティスト')
+                // 候補はそのフェスの出演者だけ（出演順）。一覧から開いたときは、まだ反映していない出演者のアーティストだけ
+                ->options(fn () => !$record ? [] : ($unlinkedOnly
+                    ? array_intersect_key(static::fesPerformerArtists($record), static::fesUnlinkedArtistIds($record))
+                    : static::fesPerformerArtists($record)))
+                ->required()
+                ->native(false)
+                ->searchable(),
+            Forms\Components\TextInput::make('title')
+                ->label('タイトル')
+                ->required()
+                ->maxLength(255),
+            \App\Filament\Forms\TypedDate::make('date1', '開始日')
+                ->required(),
+            \App\Filament\Forms\TypedDate::make('date2', '終了日')
+                ->rules([\App\Filament\Forms\TypedDate::afterStart()]),
+            Forms\Components\TextInput::make('venue')
+                ->label('会場')
+                ->maxLength(255),
+            Forms\Components\Textarea::make('schedule')
+                ->label('スケジュール')
+                ->rows(6),
+        ];
+    }
+
+    // フェスの出演者のライブ（フェス）を登録して、その出演者の曲を入れたパターンの作成画面の URL を返す（$next：続けて作る出番 'field|key'）。
+    // 同じアーティストに同じ名前のツアー・ライブがもうあれば、作らずに知らせて止める（単独ライブと同じ）
+    public static function createFesConcert(SlSetlist $record, array $data, string $field, string $key, $action, array $next = []): ?string
+    {
+        $unit = static::fesBlockSetlist($record, $field, $key);
+        if (!$unit) return null;
+        $normalized = static::normalizeTourTitle($data['title']);
+        $duplicate = DbConcert::where('artist_id', $data['artist_id'])->get(['id', 'title'])
+            ->first(fn (DbConcert $c) => static::normalizeTourTitle($c->title) === $normalized);
+        if ($duplicate) {
+            Notification::make()
+                ->danger()
+                ->title('同じ名前のツアー・ライブがすでにあります')
+                ->body("「{$duplicate->title}」はもうデータベースに登録されています。タイトルを確かめてください。")
+                ->send();
+            $action->halt();
+        }
+        $tour = DbConcert::create([
+            'artist_id' => $data['artist_id'],
+            'title' => $data['title'],
+            'type' => 2,
+            'fes' => true,
+            // 混合フェスは「混合フェス・ゲスト出演」
+            'is_guest' => $unit['mixed'],
+            'date1' => $data['date1'],
+            'date2' => $data['date2'] ?? null,
+            'venue' => $data['venue'] ?? null,
+            'schedule' => $data['schedule'] ?? null,
+        ]);
+        Notification::make()
+            ->success()
+            ->title('ツアー・ライブを登録しました')
+            ->body("「{$tour->title}」を登録しました。セットリストを保存すると曲を登録します。")
+            ->send();
+
+        return DbSetlistResource::getUrl('create', ['tour_id' => $tour->id, 'from_sl_setlist' => $record->id,
+            'fes_field' => $field, 'fes_key' => $key, 'return_to_tour' => 1] + ($next !== [] ? ['fes_next' => implode(',', $next)] : []));
+    }
+
+    // その出演者の、同じ名前のツアー・ライブ（「DBに反映」で同じ名前を作らないときと同じ比べ方）。無ければ null
+    public static function fesBlockConcert(SlSetlist $record, int $artistId): ?DbConcert
+    {
+        $normalized = static::normalizeTourTitle((string) $record->title);
+
+        return DbConcert::where('artist_id', $artistId)->orderBy('id')->get(['id', 'title', 'artist_id'])
+            ->first(fn (DbConcert $c) => static::normalizeTourTitle($c->title) === $normalized);
+    }
+
+    // 出演者の行（field・key）の、Database の同じ名前のライブ。混合フェスのまとまりは「混合フェス・ゲスト出演」のライブ（アーティストは問わない）。無ければ null
+    public static function fesUnitConcert(SlSetlist $record, string $field, string $key): ?DbConcert
+    {
+        $unit = static::fesBlockSetlist($record, $field, $key);
+        if (!$unit) {
+            return null;
+        }
+        if ($unit['mixed']) {
+            $normalized = static::normalizeTourTitle((string) $record->title);
+
+            return DbConcert::where('is_guest', true)->orderBy('id')->get(['id', 'title', 'artist_id'])
+                ->first(fn (DbConcert $c) => static::normalizeTourTitle($c->title) === $normalized);
+        }
+
+        return $unit['artist_id'] ? static::fesBlockConcert($record, $unit['artist_id']) : null;
+    }
+
+    // フェスの出演者のセットリストと曲順がまったく同じ、そのライブの今のパターン。無ければ null
+    public static function fesBlockDuplicatePattern(SlSetlist $blockSetlist, DbConcert $tour): ?DbSetlist
+    {
+        $blockSetlist->setRelation('dbConcert', $tour);
+
+        return static::findDuplicatePattern($blockSetlist);
+    }
+
+    // フェスの出演者のパターンの名前（重複のダイアログ用）
+    public static function fesPatternLabel(?DbSetlist $pattern): string
+    {
+        return static::patternLabel($pattern);
     }
 
     private static function findDuplicatePattern(SlSetlist $record): ?DbSetlist

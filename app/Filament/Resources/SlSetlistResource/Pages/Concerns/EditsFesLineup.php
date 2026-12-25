@@ -41,6 +41,11 @@ trait EditsFesLineup
                 'group' => $unit['group'],
                 'encoreStart' => $unit['encoreStart'],
                 'url' => SlSetlistResource::getUrl('performer', ['record' => $record, 'field' => $field, 'key' => $unit['key']]),
+                // Database：出演者のまとまりだけ。同じ名前のライブがまだ無ければ「DBに反映」、あれば「セットリストを追加」（単独ライブと同じ）
+                // 曲がまだ無い出演者には出さない（単独ライブと同じ）
+                'db' => ($unitSetlist = SlSetlistResource::fesBlockSetlist($record, $field, $unit['key'])) && $unitSetlist['artist_id'] && !$unitSetlist['empty']
+                    ? $this->fesRowDatabase($record, $field, $unit['key'])
+                    : null,
             ];
         }
 
@@ -55,6 +60,94 @@ trait EditsFesLineup
         $record->{$field} = YukiFesUnits::reorder((array) $record->{$field}, array_map('strval', $keys), $field === 'fes_encore' ? (int) $group : null);
         $record->save();
         Notification::make()->title('出演順を保存しました')->success()->send();
+    }
+
+    // 出演者の「DBに反映」：単独ライブの「DBに反映」と同じダイアログで、その出演者のライブ（フェス）を登録し、その出演者の曲を入れたパターンの作成画面を開く
+    public function fesToDatabaseAction(): Action
+    {
+        return Action::make('fesToDatabase')
+            ->label('DBに反映')
+            ->modalHeading('データベースに反映')
+            ->modalDescription('この出演者のライブをデータベースに登録し、曲を入れたセットリストパターンの作成画面を開きます。曲は作成画面で保存したときに登録します。')
+            ->modalSubmitActionLabel('反映する')
+            ->form(fn () => SlSetlistResource::fesToDatabaseFields($this->lineupRecord()))
+            ->fillForm(function (array $arguments): array {
+                $record = $this->lineupRecord();
+
+                return [
+                    'artist_id' => $this->fesBlockArguments($arguments)['artist_id'] ?? null,
+                    'title' => $record?->title,
+                    'date1' => $record?->date,
+                    'venue' => $record?->venue,
+                ];
+            })
+            ->action(function (array $data, array $arguments, Action $action): void {
+                $record = $this->lineupRecord();
+                $field = (string) ($arguments['field'] ?? '');
+                $key = (string) ($arguments['key'] ?? '');
+                // 同じアーティストのほかの出番（まだ反映していないもの）も、続けて作成画面を開く
+                $next = $record ? array_values(array_diff(SlSetlistResource::fesUnlinkedUnitsFor($record, (int) $data['artist_id']), ["{$field}|{$key}"])) : [];
+                $url = $record ? SlSetlistResource::createFesConcert($record, $data, $field, $key, $action, $next) : null;
+                if ($url) $this->redirect($url);
+            });
+    }
+
+    // 出演者の「セットリストを追加」：その出演者の同じ名前のライブに、曲を入れたパターンの作成画面を開く。同じ曲順のパターンがもうあれば先に知らせる（単独ライブと同じ）
+    public function fesAddPatternAction(): Action
+    {
+        $duplicate = function (array $arguments): ?\App\Models\DbSetlist {
+            $block = $this->fesBlockArguments($arguments);
+            $tour = $block ? SlSetlistResource::fesUnitConcert($this->lineupRecord(), (string) $arguments['field'], (string) $arguments['key']) : null;
+
+            return $tour ? SlSetlistResource::fesBlockDuplicatePattern($block['setlist'], $tour) : null;
+        };
+
+        return Action::make('fesAddPattern')
+            ->label('セットリストを追加')
+            ->requiresConfirmation(fn (array $arguments) => $duplicate($arguments) !== null)
+            ->modalHidden(fn (array $arguments) => $duplicate($arguments) === null)
+            ->modalHeading('セットリストが重複しています')
+            ->modalDescription(function (array $arguments) use ($duplicate) {
+                $pattern = $duplicate($arguments);
+
+                return ($pattern && \App\Models\DbSetlist::where('tour_id', $pattern->tour_id)->count() > 1
+                    ? '「' . SlSetlistResource::fesPatternLabel($pattern) . '」と' : '') . 'セットリストが重複しています。それでも追加しますか？';
+            })
+            ->modalSubmitActionLabel('それでも追加する')
+            ->modalWidth(\Filament\Support\Enums\MaxWidth::Large)
+            ->extraModalFooterActions(fn (array $arguments) => ($pattern = $duplicate($arguments)) ? [
+                Action::make('editDuplicatePattern')
+                    ->label('編集画面に移動')
+                    ->color('gray')
+                    ->url(\App\Filament\Resources\DbSetlistResource::getUrl('edit', ['record' => $pattern])),
+            ] : [])
+            ->action(function (array $arguments): void {
+                $record = $this->lineupRecord();
+                $block = $this->fesBlockArguments($arguments);
+                $tour = $block ? SlSetlistResource::fesUnitConcert($record, (string) $arguments['field'], (string) $arguments['key']) : null;
+                if (!$tour) return;
+                $this->redirect(\App\Filament\Resources\DbSetlistResource::getUrl('create', ['tour_id' => $tour->id, 'from_sl_setlist' => $record->id,
+                    'fes_field' => $arguments['field'], 'fes_key' => $arguments['key']]));
+            });
+    }
+
+    // 出演者の行の Database：['concert' => 同じ名前のライブの id か null, 'added' => 同じ曲順のパターンがもうあるか]
+    private function fesRowDatabase(SlSetlist $record, string $field, string $key): array
+    {
+        $tour = SlSetlistResource::fesUnitConcert($record, $field, $key);
+        $block = $tour ? SlSetlistResource::fesBlockSetlist($record, $field, $key) : null;
+
+        return ['concert' => $tour?->id, 'added' => $block && SlSetlistResource::fesBlockDuplicatePattern($block['setlist'], $tour) !== null];
+    }
+
+    // ボタンから渡された出演者（field・key）の、その出演者だけのセットリストとアーティスト。無ければ null
+    private function fesBlockArguments(array $arguments): ?array
+    {
+        $record = $this->lineupRecord();
+
+        return $record && isset($arguments['field'], $arguments['key'])
+            ? SlSetlistResource::fesBlockSetlist($record, (string) $arguments['field'], (string) $arguments['key'])
+            : null;
     }
 
     // 出演者を追加：全アーティストから選ぶ（2人以上で歌ったステージは複数）。足したら、その出演者のページを開く
