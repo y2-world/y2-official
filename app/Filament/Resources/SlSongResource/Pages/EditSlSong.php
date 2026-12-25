@@ -15,6 +15,13 @@ class EditSlSong extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            // 公開側のこの曲のページ（Yuki's Setlists の曲）
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => url('/setlists/songs/' . $this->record->getKey()))
+                ->openUrlInNewTab(),
             Actions\DeleteAction::make()
                 ->before(fn ($action, $record) => SlSongResource::blockDeleteIfUsed($action, $record)),
         ];

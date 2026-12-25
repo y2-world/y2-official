@@ -29,6 +29,15 @@ class EditDbSong extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            // 公開側のこの曲のページ（マイページの人はマイページの曲のページ）
+            Actions\Action::make('viewPage')
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->url(fn () => $this->record instanceof \App\Models\DbSong
+                    ? route('songs.show', $this->record->getKey())
+                    : route('mypage.user_songs.show', $this->record->getKey()))
+                ->openUrlInNewTab(),
             Actions\DeleteAction::make()
                 ->before(fn ($action, $record) => DbSongResource::blockDeleteIfUsed($action, $record)),
         ];
