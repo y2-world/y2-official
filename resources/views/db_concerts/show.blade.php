@@ -127,7 +127,7 @@
                     </select>
                 </div>
                 {{-- パターン一覧アイコン（PC表示）：横スクロールが発生している時だけJSで表示する --}}
-                <div id="pcPatternListIconWrap" class="pc" style="display: none; position: relative; width: 36px; height: 36px;">
+                <div id="pcPatternListIconWrap" style="position: relative; width: 36px; height: 36px;">
                     <div style="pointer-events: none; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; border-radius: 50%; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
                         <i class="fa-solid fa-bars" style="font-size: 14px;"></i>
                     </div>
@@ -1032,11 +1032,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    // PCでもウィンドウ幅やスクロール有無に関わらず常にパターン一覧アイコンを表示する
-    var pcIconWrap = document.getElementById('pcPatternListIconWrap');
-    if (pcIconWrap) {
-        pcIconWrap.style.display = 'flex';
-    }
 
     var summaryOverlay = document.getElementById('setlistSummaryOverlay');
     if (summaryOverlay) {
@@ -1115,6 +1110,9 @@ function closeSetlistSummary() {
     /* 見出しブロックの右下のアイコン（編集・パターン一覧）：横に並べる（スマホも右下） */
     .database-hero-icons { position: absolute; bottom: -14px; right: 8px; display: flex; gap: 8px; z-index: 2; }
     .database-hero-icons .database-edit-button { position: relative; top: auto; right: auto; bottom: auto; left: auto; }
+    /* パターン一覧アイコンは、スマホ用（.sp：991px まで）と PC 用（992px から）のどちらか1つだけ出す */
+    #pcPatternListIconWrap { display: none; }
+    @media (min-width: 992px) { #pcPatternListIconWrap { display: block; } }
     .venue-find-highlight {
         background: #ffe95c;
         color: #333;
