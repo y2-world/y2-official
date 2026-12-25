@@ -514,6 +514,8 @@ footer {
     border: 2px solid #fff;
     pointer-events: none;
 }
+/* 「Admin」の件数（管理画面のダッシュボードの通知）。文字のすぐ右に */
+.admin-nav-link .mypage-notice-badge { position: relative; top: -1px; right: auto; display: inline-block; margin-left: 4px; vertical-align: middle; height: 16px; min-width: 16px; padding: 0 3px; font-size: 0.55rem; line-height: 14px; border-width: 1px; }
 /* メニューのボタン：画面の右端にくっつかないよう離す（右上の点も画面の端で切れない） */
 @media (max-width: 991px) {
     .navbar > .navbar-toggler { margin-right: 14px; }

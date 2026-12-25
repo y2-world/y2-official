@@ -76,7 +76,15 @@ class SlSongResource extends Resource
                     ->searchable()
                     ->preload()
                     ->native(false)
-                    ->nullable(),
+                    ->nullable()
+                    // 紐付いている Database の曲があれば、その曲の編集へ（Database の曲の画面にある Yuki's Setlists への移動と同じ）
+                    ->suffixAction(
+                        Forms\Components\Actions\Action::make('openDbSong')
+                            ->icon('heroicon-m-arrow-top-right-on-square')
+                            ->tooltip('Database の曲を編集')
+                            ->url(fn (Forms\Get $get) => filled($get('db_song_id')) ? route('filament.admin.resources.db-songs.edit', ['record' => $get('db_song_id')]) : null)
+                            ->visible(fn (Forms\Get $get) => filled($get('db_song_id')))
+                    ),
             ]);
     }
 

@@ -73,11 +73,13 @@
             @php
                 $mypageNoticeCount = auth('external')->check() ? \App\Support\MyPageNotices::count(\App\Support\MyPageNotices::for(auth('external')->user())) : 0;
                 $hasMypageNotice = $mypageNoticeCount > 0;
+                // 管理画面のダッシュボードの通知（都道府県が未設定の会場など）があれば「Admin」にも件数
+                $adminNoticeCount = auth('external')->check() ? count(\App\Filament\Widgets\DataNotices::entriesFor(auth('external')->user())) : 0;
             @endphp
             <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent"
                 aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
                 <div class="navbar-toggler-icon"></div>
-                @if ($hasMypageNotice)<span class="mypage-notice-dot"></span>@endif
+                @if ($hasMypageNotice || $adminNoticeCount)<span class="mypage-notice-dot"></span>@endif
             </button>
             <div class="sns-nav">
                 {{-- <a href="https://www.facebook.com/yuki92496?locale=ja_JP" target="_blank"><i class="fab fa-facebook"></i></a>
@@ -122,7 +124,7 @@
                             target="_blank">Blog</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ url('/admin') }}" target="_blank">Admin</a>
+                        <a class="nav-link admin-nav-link" href="{{ url('/admin') }}" target="_blank"><span>Admin</span>@if ($adminNoticeCount)<span class="mypage-notice-badge" aria-label="通知 {{ $adminNoticeCount }}件">{{ $adminNoticeCount }}</span>@endif</a>
                     </li>
                     {{-- <li class="nav-item">
                         <a class="nav-link" href="{{ url('/filament') }}" target="_blank">Admin</a>

@@ -44,15 +44,7 @@ class MyPageNotices
             ->mapWithKeys(fn ($m) => [substr($m->key, 5) => $m->created_at])->all();
         static::$readKeys = $marks->filter(fn ($k) => str_starts_with($k, 'read:'))->mapWithKeys(fn ($k) => [substr($k, 5) => true])->all();
         static::$seenKeys = $marks->filter(fn ($k) => str_starts_with($k, 'seen:'))->mapWithKeys(fn ($k) => [substr($k, 5) => true])->all();
-        // 都道府県が未設定の会場（その場で都道府県を選べる）
-        if ($venues = static::unassignedVenues($user)) {
-            // × で消したものは出さない（'venue:会場名の sha1'）
-            $hidden = MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'like', 'venue:%')->pluck('key')->flip();
-            $venues = array_values(array_filter($venues, fn ($v) => !isset($hidden[static::venueKey($v['venue'])])));
-            if ($venues) {
-                $notices[] = ['type' => 'venue_prefecture', 'venues' => $venues];
-            }
-        }
+        // 都道府県が未設定の会場は、管理画面のダッシュボードの通知（DataNotices）に移した
         // 最近登録したライブでできたこと（First Listens・Complete）。× で消すまで出す
         if ($rows = static::liveEvents($user)) {
             $notices[] = ['type' => 'live', 'lives' => $rows];

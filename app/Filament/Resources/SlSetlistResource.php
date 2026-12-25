@@ -2127,7 +2127,11 @@ class SlSetlistResource extends Resource
                             ->nullable()
                             ->live()
                             ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set, string $operation) => $operation === 'create' ? static::autoPickSchedule($get, $set) : null)
-                            ->hidden(fn (Forms\Get $get) => (bool) $get('fes'))
+                            // ふだんはタイトルから自動で決まるので出さない。タイトルを選んでも決まらなかったとき（同じ名前のツアーが複数で公演日でも決まらない、
+                            // ツアー名と違うタイトルなど）だけ出す。フェスは出さない
+                            ->hidden(fn (Forms\Get $get) => (bool) $get('fes') || blank($get('title'))
+                                || (filled($get('db_concert_id')) && DbConcert::whereKey($get('db_concert_id'))->value('title') === $get('title')))
+                            ->dehydratedWhenHidden()
                             ->columnSpanFull(),
 
                     ])
