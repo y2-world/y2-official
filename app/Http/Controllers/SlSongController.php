@@ -49,6 +49,39 @@ class SlSongController extends Controller
             $heardCounts = SlSong::heardCounts((int) $song->artist_id);
             $songListens['count_rank'] = ['rank' => 1 + count(array_filter($heardCounts, fn ($count) => $count > $songListens['count'])), 'of' => count($heardCounts)];
         }
+        // 別曲として扱う表記（SeparateTitles）がある曲は、Database の曲のページと同じく Analyze に「All / 曲名 / 表記」のタブを出す。
+        // 聴いた記録は Yuki's Live Attendances のタブと同じ公演で、そのとき聴いた表記で分ける。回数の順位は Database の曲のページと同じ（Yuki's Setlists の全部の記録で）
+        $analyzeTitles = [];
+        $separatedTitles = $dbSong ? \App\Support\SeparateTitles::virtualsOf((int) $dbSong->id) : [];
+        if ($separatedTitles && ($songStats || $songListens)) {
+            $splitTopics = new \App\Support\ArtistTopics((int) $dbSong->artist_id);
+            $expand = fn ($items) => collect($items ?? [])->flatMap(fn ($item) => ($item['type'] ?? 'song') === 'block' ? ($item['songs'] ?? []) : [$item])->all();
+            $rows = $setlists->filter(fn ($s) => $s->date && substr((string) $s->date, 0, 10) <= now()->toDateString())->map(function ($s) use ($song, $dbSong, $expand) {
+                $ids = [];
+                foreach (array_merge($s->setlist ?? [], $s->encore ?? [], $expand($s->fes_setlist), $expand($s->fes_encore)) as $item) {
+                    if ((string) ($item['song'] ?? '') === (string) $song->id) {
+                        $ids[] = \App\Support\SeparateTitles::idFor((int) $dbSong->id, $item['alternative_title'] ?? null);
+                    }
+                }
+
+                return ['date' => substr((string) $s->date, 0, 10), 'title' => $s->title, 'url' => route('setlists.show', $s->id), 'song_ids' => array_values(array_unique($ids))];
+            })->values()->all();
+            $yukiHeard = \App\Support\SeparateTitles::splitHeard((new StatsController())
+                ->yukiHeard($dbSong->artist, SlSetlist::where('date', '<=', now()->toDateString())->get())['heard']);
+            foreach ([(int) $dbSong->id => $dbSong->title] + $separatedTitles as $id => $label) {
+                $stats = $splitTopics->songStats($id);
+                $listens = \App\Support\ArtistTopics::songListens($id, $rows);
+                if ($listens && ($rank = \App\Support\ArtistTopics::listenRank($id, $yukiHeard))) {
+                    $listens['count_rank'] = $rank;
+                }
+                if ($stats || $listens) {
+                    $analyzeTitles[] = ['label' => $label, 'songStats' => $stats, 'songListens' => $listens];
+                }
+            }
+            if ($analyzeTitles) {
+                array_unshift($analyzeTitles, ['label' => 'All', 'songStats' => $songStats, 'songListens' => $songListens]);
+            }
+        }
         $hasAnalyzeTab = $songStats || $songListens;
         if ($hasAnalyzeTab && $request->query('tab') === 'analyze') {
             $initialTab = 'analyze';
@@ -156,6 +189,7 @@ class SlSongController extends Controller
         return view('sl_songs.show', compact(
             'songStats',
             'songListens',
+            'analyzeTitles',
             'hasAnalyzeTab',
             'partialPatterns',
             'onlyPatterns',

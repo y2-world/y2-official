@@ -106,7 +106,11 @@
 
                 @if ($hasAnalyzeTab)
                     <div id="song-analyze-panel" style="display: {{ $initialTab === 'analyze' ? 'block' : 'none' }};">
-                        @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => "Yuki's Listens"])
+                        @if (!empty($analyzeTitles))
+                            @include('songs._analyze_titles', ['analyzeTitles' => $analyzeTitles, 'initialTitle' => $initialTitle, 'listensLabel' => "Yuki's Listens"])
+                        @else
+                            @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => "Yuki's Listens"])
+                        @endif
                     </div>
                 @endif
 
