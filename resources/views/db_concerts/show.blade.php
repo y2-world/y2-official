@@ -332,7 +332,10 @@
              スマホで Summary を最初に開くのは、特定のセトリ（?view=standard・?pattern=）を開くとき以外 --}}
         @php
             $hasSummaryTab = $liveTabsMode && isset($setlistSummaries) && $setlistSummaries->count();
-            $hasLiveStats = !empty($liveStats) && collect($liveStats)->only(['returns', 'debuts', 'lateDebuts', 'onlyHere', 'notPlayedSince', 'yetToHear'])->contains(fn ($rows) => count($rows));
+            // Analyze：General（ライブの stats）と Personal（ログインしている人の参戦歴と Yet to Hear）。どちらかがあればタブを出す
+            $hasGeneralStats = !empty($liveStats) && collect($liveStats)->only(['returns', 'debuts', 'lateDebuts', 'onlyHere', 'notPlayedSince', 'yetToHear'])->contains(fn ($rows) => count($rows));
+            $hasPersonalStats = !empty($personalStats) && (count($personalStats['attendances']) || count($personalStats['yetToHear']));
+            $hasLiveStats = $hasGeneralStats || $hasPersonalStats;
             $hasTimeline = !empty($liveStats['releaseYears'] ?? []);
         @endphp
         @if ($hasSummaryTab || $hasLiveStats || $hasTimeline)
@@ -400,7 +403,27 @@
                     <div class="row justify-content-center">
                         {{-- Analyze・Timeline は1列なので、Yuki's Setlists・参加記録のページと同じ幅（PC は最大 770px で中央。live-detail-column） --}}
                         <div class="col-xl-9 live-detail-column">
-                            @include('mypage.attendances._live_stats', ['liveStats' => $liveStats, 'liveStatsSongUrl' => fn ($id) => $songUrl($id), 'liveStatsTourUrl' => $liveUrl])
+                            @php $analyzeDefault = $hasGeneralStats ? 'general' : 'personal'; @endphp
+                            @if ($hasPersonalStats)
+                                {{-- General / Personal のタブ（フェスのアーティストのタブと同じ形） --}}
+                                <div class="live-analyze-tabs" style="display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;">
+                                    @foreach (['general' => 'General', 'personal' => 'Personal'] as $analyzeKey => $analyzeLabel)
+                                        @if ($analyzeKey === 'personal' || $hasGeneralStats)
+                                            <button type="button" class="live-analyze-tab-btn{{ $analyzeKey === $analyzeDefault ? ' is-active' : '' }}" data-analyze-tab="{{ $analyzeKey }}">{{ $analyzeLabel }}</button>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            @endif
+                            @if ($hasGeneralStats)
+                                <div data-analyze-panel="general" @if ($analyzeDefault !== 'general') hidden @endif>
+                                    @include('mypage.attendances._live_stats', ['liveStats' => $liveStats, 'liveStatsSongUrl' => fn ($id) => $songUrl($id), 'liveStatsTourUrl' => $liveUrl])
+                                </div>
+                            @endif
+                            @if ($hasPersonalStats)
+                                <div data-analyze-panel="personal" @if ($analyzeDefault !== 'personal') hidden @endif>
+                                    @include('db_concerts._personal_stats', ['personalStats' => $personalStats, 'liveStatsSongUrl' => fn ($id) => $songUrl($id), 'liveStatsTourUrl' => $liveUrl])
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>

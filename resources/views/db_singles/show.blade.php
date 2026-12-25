@@ -54,7 +54,8 @@
         {{-- 前後リンク --}}
         {{-- 曲目のカードと同じ幅（参加記録の詳細と同じ） --}}
         <div class="row justify-content-center">
-        <div class="col-xl-9" style="display: flex; justify-content: space-between; margin-top: 40px; padding-bottom: 40px;">
+        {{-- 前後リンクの幅は、ライブ・曲のページと同じ（PC は最大 770px で中央。左右の余白 12px ずつを足して 794px） --}}
+        <div class="col-xl-9" style="display: flex; justify-content: space-between; margin-top: 40px; padding-bottom: 40px; max-width: 794px; margin-left: auto; margin-right: auto;">
             @if(isset($previous))
                 <a href="{{ route('singles.show', $previous->id)}}" rel="prev"
                    style="display: inline-flex; align-items: center; padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 25px; text-decoration: none; font-weight: 500; transition: all 0.3s ease;">

@@ -4,10 +4,11 @@
                   'keepTab' => true なら、その Previous/Next のリンクにもこのタブの ?tab= を付ける（同じ Previous/Next を使うタブどうしで、移った先も同じタブで開くため）,
                   'filters' => false なら表記・DOUBLE ENCORE の絞り込み（.song-list-filters）を隠す], ...]
      $openTab：開いているタブの key。中身・#・Previous/Next の最初の表示は、ページの側で開いているタブに合わせておく --}}
-<div class="song-performance-tabs song-tabs-bar" data-song-tabs='@json($songTabs)' style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px;">
+{{-- 大きさ・位置はライブのページのタブ（mypage.attendances._live_tabs）と同じ：文字 0.8rem・余白 上下6px 左右16px、真ん中、紫の帯から 27px 下、下も 27px --}}
+<div class="song-performance-tabs song-tabs-bar" data-song-tabs='@json($songTabs)' style="display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; margin-bottom: 27px;">
     @foreach ($songTabs as $tab)
         <button type="button" class="song-performance-tab-btn @if($openTab === $tab['key']) is-active @endif" data-tab-key="{{ $tab['key'] }}" data-tab-target="{{ $tab['target'] }}"
-            style="padding: 8px 16px; border-radius: 20px; font-weight: 500; cursor: pointer; {{ $openTab === $tab['key'] ? 'border: none; background: #667eea; color: white;' : 'border: 1px solid #667eea; background: white; color: #667eea;' }}">
+            style="padding: 6px 16px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; cursor: pointer; {{ $openTab === $tab['key'] ? 'border: none; background: #667eea; color: white;' : 'border: 1px solid #667eea; background: white; color: #667eea;' }}">
             {{ $tab['label'] }}
         </button>
     @endforeach
@@ -24,11 +25,9 @@
         scrollbar-width: none;
     }
     .song-tabs-bar::-webkit-scrollbar { display: none; }
-    /* 大きさは上の表記の絞り込みのボタン（.song-title-filter-btn）と同じ（文字14px・余白 上下6px 左右14px） */
+    /* 大きさは PC と同じ（ライブのページのタブと同じ） */
     .song-tabs-bar .song-performance-tab-btn {
         flex: 0 0 auto;
-        padding: 6px 14px !important;
-        font-size: 14px;
         white-space: nowrap;
     }
 }

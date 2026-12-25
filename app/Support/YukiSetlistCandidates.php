@@ -156,6 +156,34 @@ class YukiSetlistCandidates
     }
 
     // そのアーティストのその日を含むライブ
+    // そのライブにつながる Yuki's Setlists の公演（ライブのページの Analyze の Personal の参戦歴。これからの公演も）。日付の順。
+    // つなぎ方は投稿の候補（for）と同じ：Yuki's Setlists で Database のライブを選んでいればそれ、無ければその日のそのアーティストのライブ
+    public static function setlistsFor(DbConcert $tour): \Illuminate\Support\Collection
+    {
+        $from = substr((string) $tour->date1, 0, 10);
+        $to = substr((string) ($tour->date2 ?: $tour->date1), 0, 10);
+        if ($from === '') {
+            return collect();
+        }
+
+        return SlSetlist::whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->chronological()->get()
+            ->filter(function (SlSetlist $setlist) use ($tour) {
+                $date = substr((string) $setlist->date, 0, 10);
+                $entries = static::stageEntries($setlist) ?: array_map(fn ($id) => ['artist_id' => $id, 'label' => null], array_filter([(int) $setlist->artist_id]));
+                foreach ($entries as ['artist_id' => $artistId, 'label' => $label]) {
+                    if ($label !== null || (int) $artistId !== (int) $tour->artist_id) {
+                        continue;
+                    }
+                    $linked = ($setlist->db_concert_id && !$setlist->fes ? DbConcert::find($setlist->db_concert_id) : null) ?? static::tourOn((int) $artistId, $date);
+                    if ($linked && (int) $linked->id === (int) $tour->id) {
+                        return true;
+                    }
+                }
+
+                return false;
+            })->values();
+    }
+
     private static function tourOn(int $artistId, string $date): ?DbConcert
     {
         $on = fn ($query) => $query->whereDate('date1', '<=', $date)

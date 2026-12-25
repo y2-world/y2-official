@@ -61,15 +61,16 @@
             }
         </style>
         {{-- 別表記で演奏されたことがある曲は、公式の楽曲ページと同じく「All / 表記1 / 表記2」で絞り込む（Analyze では隠す） --}}
-        <div class="song-list-filters" @if ($secondTab === 'analyze') style="display: none;" @endif>
-        @include('songs._title_filter', ['songTitle' => $song->title])
-        </div>
         {{-- タブは Database の曲のページと共通（songs._tabs）。Analyze の #・Previous/Next は Live Performances と同じ --}}
         @include('songs._tabs', ['openTab' => $secondTab, 'songTabs' => array_values(array_filter([
             ['key' => 'performances', 'target' => 'live-performances-panel', 'label' => 'Live Performances', 'query' => null, 'number' => 'song-number-performances', 'nav' => 'song-nav-performances', 'keepTab' => true],
             ['key' => 'mine', 'target' => 'second-tab-panel', 'label' => $secondTabLabel, 'query' => 'mine', 'number' => 'song-number-mine', 'nav' => 'song-nav-mine'],
             $songStats ? ['key' => 'analyze', 'target' => 'song-analyze-panel', 'label' => 'Analyze', 'query' => 'analyze', 'number' => 'song-number-performances', 'nav' => 'song-nav-performances', 'keepTab' => true, 'filters' => false] : null,
         ]))])
+{{-- 表記の絞り込みは一覧のタブだけで使う（Analyze では隠す）ので、タブの下に置く --}}
+        <div class="song-list-filters" @if ($secondTab === 'analyze') style="display: none;" @endif>
+        @include('songs._title_filter', ['songTitle' => $song->title])
+        </div>
 
         <div id="live-performances-panel" style="display: {{ $secondTab === 'performances' ? 'block' : 'none' }};">
             @include('songs._performance_tours', ['tourUrl' => fn ($tour) => route('mypage.user_concerts.show', ['id' => $tour->id, 'from' => 'song-' . $song->id])])

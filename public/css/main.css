@@ -7319,3 +7319,37 @@ tr.table-empty-row > td {
 .setlist-tab-artist-link i {
     font-size: 0.7rem;
 }
+
+/* 曲のページの Analyze：ライブのページの Analyze・Yuki's Setlists・参加記録のページと同じ幅（PC は最大 770px で中央）。
+   Database・Yuki's Setlists・マイページの曲のページと、参加記録の一覧の曲の表示で共通 */
+/* Live Performances・Yuki's / My Live Attendances の表も、いったん同じ 770px にしてみる（2026-12-25） */
+#song-analyze-panel,
+#live-performances-panel,
+#second-tab-panel {
+    max-width: 770px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* スマホの見出しの丸いアイコンのボタン（検索・パターン一覧・編集など）は小さめ（36px → 30px） */
+@media (max-width: 767px) {
+    .database-hero [style*="width: 36px"][style*="height: 36px"],
+    .database-hero .database-edit-button {
+        width: 30px !important;
+        height: 30px !important;
+        min-width: 30px !important;
+    }
+    .database-hero [style*="width: 36px"][style*="height: 36px"] i,
+    .database-hero .database-edit-button i {
+        font-size: 12px !important;
+    }
+}
+
+/* 曲のページの Previous / Next：ライブのページ・Yuki's Setlists・参加記録のページと同じ幅（PC は最大 770px で中央） */
+.song-nav-performances,
+.song-nav-second,
+.song-nav-mine {
+    max-width: 770px;
+    margin-left: auto !important;
+    margin-right: auto !important;
+}

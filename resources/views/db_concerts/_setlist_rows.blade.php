@@ -307,7 +307,7 @@
     @if ($useRowTabs)
         @once
         <style>
-        .setlist-row-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: -12px 0 6px; }
+        .setlist-row-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: -12px 0 14px; }
         .setlist-row-tab-btn { padding: 5px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 500; cursor: pointer; border: 1px solid #c3cbf3; background: white; color: #667eea; }
         .setlist-row-tab-btn.is-active { border-color: #667eea; background: #eef0fd; }
         .setlist-row-panel[hidden] { display: none !important; }

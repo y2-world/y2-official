@@ -31,7 +31,8 @@
          カードを押すとその日のセトリを開く（ライブのページと同じ部品）。開いた中にそのアーティストのライブのページへのボタン --}}
     <div class="container database-content">
         <div class="row justify-content-center">
-            <div class="col-lg-8">
+            {{-- 幅はライブ・曲のページと同じ（PC は最大 770px で中央。live-detail-column） --}}
+            <div class="col-lg-8 live-detail-column">
                 {{-- 日付の見出しの下に、会場ごとの小見出し。日付が1つなら日付の見出しは出さない。会場が1つなら会場の小見出しは出さない --}}
                 @php $singleDate = collect($groups)->pluck('date')->unique()->count() === 1; $prevDate = null; @endphp
                 @foreach ($groups as $group)

@@ -97,14 +97,29 @@ class UserConcertController extends Controller
         // Summary・Analyze・Timeline のタブ（公式の Database のライブのページと同じ。そのアーティストに登録されたライブ・シングル・アルバムで見る）
         $liveTopics = new \App\Support\ArtistTopics((int) $tours->user_artist_id, true);
         $liveStats = $liveTopics->tourStats((int) $tours->id) + ['firstHeard' => [], 'welcomeBack' => []];
-        // Yet to Hear：このライブで演奏された曲のうち、アーティストを登録した人がまだ生で聴いていない曲（その人の参加記録で。My Statistics の Yet to Hear と同じ決まり）
-        $ownerAttendances = \App\Models\ExternalUserAttendance::where('external_user_id', $artist->external_user_id)
-            ->with('userSetlist.concert')
-            ->whereHas('userSetlist.concert', fn ($q) => $q->where('user_artist_id', $tours->user_artist_id))
-            ->get();
-        $liveStats['yetToHear'] = $liveTopics->tourNotYetHeard((int) $tours->id, \App\Support\ArtistTopics::heardFromAttendances($ownerAttendances, true));
+        // Analyze の General のタブには Yet to Hear を出さない。Personal のタブ（ログインしている人）に、参戦歴と、その人がまだ生で聴いていない曲（その人の参加記録で。My Statistics の Yet to Hear と同じ決まり）
+        $liveStats['yetToHear'] = [];
+        $personalStats = null;
+        if ($viewer = auth('external')->user()) {
+            $viewerAttendances = \App\Models\ExternalUserAttendance::where('external_user_id', $viewer->id)
+                ->with('userSetlist.concert')
+                ->whereHas('userSetlist.concert', fn ($q) => $q->where('user_artist_id', $tours->user_artist_id))
+                ->get();
+            $mine = \App\Models\ExternalUserAttendance::where('external_user_id', $viewer->id)
+                ->where(fn ($q) => $q->where('user_concert_id', $tours->id)->orWhereHas('userSetlist', fn ($s) => $s->where('user_concert_id', $tours->id)))
+                ->orderBy('attended_date')->orderBy('id')->get();
+            $personalStats = [
+                'attendances' => $mine->map(fn ($a) => [
+                    'date' => $a->attended_date?->format('Y.m.d'),
+                    'venue' => $a->venue,
+                    'planned' => $a->is_upcoming_plan,
+                    'url' => route('mypage.attendances.show', $a),
+                ])->all(),
+                'yetToHear' => array_values($liveTopics->tourNotYetHeard((int) $tours->id, \App\Support\ArtistTopics::heardFromAttendances($viewerAttendances, true))),
+            ];
+        }
 
-        return view('db_concerts.show', compact('songs', 'previous', 'next', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'songUrl', 'liveStats', 'setlistTabs', 'setlistMainPosition') + [
+        return view('db_concerts.show', compact('songs', 'previous', 'next', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'songUrl', 'liveStats', 'setlistTabs', 'setlistMainPosition', 'personalStats') + [
             'liveUrl' => fn ($tourId) => route('mypage.user_concerts.show', $tourId),
             'artistUrl' => route('mypage.user_artists.show', $artist->id),
             'breadcrumbs' => [

@@ -281,7 +281,46 @@ class DbConcertController extends Controller
             ? $liveTopics->tourNotYetHeard((int) $tours->id, app(StatsController::class)->yukiHeard($statsArtist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get())['heard'])
             : [];
         uksort($yetToHear, fn ($a, $b) => [(string) ($yetToHear[$b]['last']['date'] ?? ''), $a] <=> [(string) ($yetToHear[$a]['last']['date'] ?? ''), $b]);
-        $liveStats['yetToHear'] = array_values($yetToHear);
+        // Analyze の General のタブ（ライブの stats）には Yet to Hear を出さない。Personal のタブ（ログインしている人だけ）に参戦歴と一緒に出す
+        $liveStats['yetToHear'] = [];
+        $personalStats = null;
+        if ($viewer = auth('external')->user()) {
+            // 参戦歴：このライブの、ログインしている人の参加記録（参加予定も）。参加日の順
+            $mine = \App\Models\ExternalUserAttendance::where('external_user_id', $viewer->id)
+                ->where(fn ($q) => $q->where('db_concert_id', $tours->id)->orWhereHas('dbSetlist', fn ($s) => $s->where('tour_id', $tours->id)))
+                ->orderBy('attended_date')->orderBy('id')->get();
+            // Yet to Hear：Yuki は今までどおり Yuki's Setlists の記録、ほかの人はその人の参加記録で（My Statistics の Yet to Hear と同じ決まり）
+            if ($viewer->is_yuki) {
+                $personalYet = $yetToHear;
+            } else {
+                $heard = \App\Support\ArtistTopics::heardFromAttendances($viewer->attendances()->with('dbSetlist.tour')
+                    ->whereHas('dbSetlist.tour', fn ($q) => $q->ofSongArtist($statsArtistId))->get());
+                $personalYet = $liveTopics->tourNotYetHeard((int) $tours->id, $heard);
+                uksort($personalYet, fn ($a, $b) => [(string) ($personalYet[$b]['last']['date'] ?? ''), $a] <=> [(string) ($personalYet[$a]['last']['date'] ?? ''), $b]);
+            }
+            // 参戦歴：Yuki は Yuki's Setlists の公演（Yuki の参加の記録はそちら）、ほかの人はマイページの参加記録
+            // 会場は、自分がその会場に行った記録へ：参加記録の一覧を会場だけで絞ったもの（アーティストは絞らない。Yuki の一覧は Yuki's Setlists の全公演）
+            $venueUrl = fn ($venue) => trim((string) $venue) === '' ? null : route('mypage.attendances.index', ['venue' => trim((string) $venue)]);
+            $attendanceRows = $viewer->is_yuki
+                ? \App\Support\YukiSetlistCandidates::setlistsFor($tours)->map(fn ($setlist) => [
+                    'date' => date('Y.m.d', strtotime((string) $setlist->date)),
+                    'venue' => trim((string) $setlist->venue),
+                    'venueUrl' => $venueUrl(trim((string) $setlist->venue)),
+                    'planned' => substr((string) $setlist->date, 0, 10) > now()->toDateString(),
+                    'url' => route('setlists.show', $setlist->id),
+                ])->all()
+                : $mine->map(fn ($a) => [
+                    'date' => $a->attended_date?->format('Y.m.d'),
+                    'venue' => $a->venue,
+                    'venueUrl' => $venueUrl((string) $a->venue),
+                    'planned' => $a->is_upcoming_plan,
+                    'url' => route('mypage.attendances.show', $a),
+                ])->all();
+            $personalStats = [
+                'attendances' => $attendanceRows,
+                'yetToHear' => array_values($personalYet),
+            ];
+        }
 
         // フェス・イベント：同じ名前のライブを持っているほかのアーティスト（参加アーティスト）
         $fesLineup = \App\Support\FesLineup::for($tours);
@@ -302,6 +341,6 @@ class DbConcertController extends Controller
             \App\Support\FesLineup::positions(\App\Support\FesLineup::key($tours->title)), (int) $tours->id, $firstDate,
             $setlistTabs->mapWithKeys(fn ($tab) => [(int) $tab['setlists']->first()->id => $tab['position']])->all(), $setlistMainPosition);
 
-        return view('db_concerts.show', compact('songs', 'previous', 'next', 'previousUrl', 'nextUrl', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'liveStats', 'fesLineup', 'setlistTabs', 'setlistMainPosition', 'setlistButtonOrder', 'eventLinked', 'setlistMainHidden'));
+        return view('db_concerts.show', compact('songs', 'previous', 'next', 'previousUrl', 'nextUrl', 'summaryMode', 'tours', 'tourSetlists', 'artist', 'setlistSummaries', 'summaryRows', 'from', 'tab', 'summaryRowTitles', 'summaryPickedPatterns', 'liveStats', 'fesLineup', 'setlistTabs', 'setlistMainPosition', 'setlistButtonOrder', 'eventLinked', 'setlistMainHidden', 'personalStats'));
     }
 }

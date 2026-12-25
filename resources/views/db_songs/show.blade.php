@@ -72,9 +72,6 @@
             }
         </style>
         {{-- 表記・DOUBLE ENCORE の絞り込みは一覧のタブだけ（Analyze では隠す） --}}
-        <div class="song-list-filters" @if ($initialTab === 'analyze') style="display: none;" @endif>
-        @include('songs._title_filter', ['songTitle' => $songs->title, 'showDoubleEncoreToggle' => $isHikigatariArtist])
-        </div>
         @if ($hasSongTabs)
             @include('songs._tabs', ['openTab' => $isSecondTab ? 'second' : $initialTab, 'songTabs' => array_values(array_filter([
                 ['key' => 'performances', 'target' => 'live-performances-panel', 'label' => 'Live Performances', 'query' => null, 'number' => 'song-number-performances', 'nav' => 'song-nav-performances', 'keepTab' => true],
@@ -85,6 +82,10 @@
             <h3 style="margin-top: 0; margin-bottom: 15px;">Live Performances</h3>
         @endif
 
+{{-- 表記の絞り込みは一覧のタブだけで使う（Analyze では隠す）ので、タブの下に置く --}}
+        <div class="song-list-filters" @if ($initialTab === 'analyze') style="display: none;" @endif>
+        @include('songs._title_filter', ['songTitle' => $songs->title, 'showDoubleEncoreToggle' => $isHikigatariArtist])
+        </div>
         <div class="song-list-filters" @if ($initialTab === 'analyze') style="display: none;" @endif>
         @include('songs._double_encore_toggle')
         </div>

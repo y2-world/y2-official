@@ -9,11 +9,12 @@
 @php $showDoubleEncoreToggle = $showDoubleEncoreToggle ?? false; @endphp
 @if ($performanceTitles || $showDoubleEncoreToggle)
     @if ($performanceTitles)
-    <div class="song-performance-tabs song-title-filter" style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px;">
+    {{-- タブの下の段（ライブのページの段のタブと同じ大きさ・上下の間） --}}
+    <div class="song-performance-tabs song-title-filter" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: -16px 0 14px;">
         @foreach ($performanceTitles ? array_merge([null], $performanceTitles) : [] as $filterTitle)
             @php $isActive = $filterTitle === $initialTitle; @endphp
             <button type="button" class="song-title-filter-btn" data-title="{{ $filterTitle }}"
-                style="padding: 6px 14px; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; {{ $isActive ? 'border: none; background: #764ba2; color: white;' : 'border: 1px solid #764ba2; background: white; color: #764ba2;' }}">
+                style="padding: 5px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 500; cursor: pointer; {{ $isActive ? 'border: none; background: #764ba2; color: white;' : 'border: 1px solid #764ba2; background: white; color: #764ba2;' }}">
                 {{ $filterTitle ?? 'All' }}
             </button>
         @endforeach

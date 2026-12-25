@@ -76,9 +76,6 @@
                     }
                 </style>
                 {{-- 表記・DOUBLE ENCORE の絞り込みは一覧のタブだけ（Analyze では隠す） --}}
-                <div class="song-list-filters" @if ($initialTab === 'analyze') style="display: none;" @endif>
-                @include('songs._title_filter', ['songTitle' => $song->title, 'showDoubleEncoreToggle' => $isHikigatariArtist])
-                </div>
                 {{-- 最初のタブは Yuki's Live Attendances（URL の ?tab= なし）。Analyze の #・Previous/Next は Yuki's Live Attendances と同じ --}}
                 @include('songs._tabs', ['openTab' => $initialTab, 'songTabs' => array_values(array_filter([
                     $hasLivePerformancesTab ? ['key' => 'performances', 'target' => 'live-performances-panel', 'label' => 'Live Performances', 'query' => 'performances', 'number' => 'song-number-performances', 'nav' => 'song-nav-performances'] : null,
@@ -86,6 +83,10 @@
                     $hasAnalyzeTab ? ['key' => 'analyze', 'target' => 'song-analyze-panel', 'label' => 'Analyze', 'query' => 'analyze', 'number' => 'song-number-mine', 'nav' => 'song-nav-mine', 'keepTab' => true, 'filters' => false] : null,
                 ]))])
 
+{{-- 表記の絞り込みは一覧のタブだけで使う（Analyze では隠す）ので、タブの下に置く --}}
+                <div class="song-list-filters" @if ($initialTab === 'analyze') style="display: none;" @endif>
+                @include('songs._title_filter', ['songTitle' => $song->title, 'showDoubleEncoreToggle' => $isHikigatariArtist])
+                </div>
                 <div class="song-list-filters" @if ($initialTab === 'analyze') style="display: none;" @endif>
                 @include('songs._double_encore_toggle')
                 </div>
