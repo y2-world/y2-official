@@ -398,7 +398,8 @@
                 {{-- タブと最初の枠の間は、参加記録・Yuki's Setlists のページと同じ 8px（タブの下の余白だけ） --}}
                 <div class="container database-year-content" style="padding-top: 0;">
                     <div class="row justify-content-center">
-                        <div class="col-xl-9">
+                        {{-- Analyze・Timeline は1列なので、Yuki's Setlists・参加記録のページと同じ幅（PC は最大 770px で中央。live-detail-column） --}}
+                        <div class="col-xl-9 live-detail-column">
                             @include('mypage.attendances._live_stats', ['liveStats' => $liveStats, 'liveStatsSongUrl' => fn ($id) => $songUrl($id), 'liveStatsTourUrl' => $liveUrl])
                         </div>
                     </div>
@@ -409,7 +410,8 @@
             <div data-live-tab-panel="timeline" hidden>
                 <div class="container database-year-content" style="padding-top: 0;">
                     <div class="row justify-content-center">
-                        <div class="col-xl-9">
+                        {{-- Analyze・Timeline は1列なので、Yuki's Setlists・参加記録のページと同じ幅（PC は最大 770px で中央。live-detail-column） --}}
+                        <div class="col-xl-9 live-detail-column">
                             @include('mypage.attendances._live_timeline', ['releaseYears' => $liveStats['releaseYears'], 'liveStatsSongUrl' => fn ($id) => $songUrl($id)])
                         </div>
                     </div>
@@ -542,8 +544,8 @@
                         {!! nl2br(e($tours->text)) !!}
                     @endif
                 </div>
-                {{-- 前後リンク --}}
-                <div style="display: flex; justify-content: space-between; margin-top: 40px; padding-bottom: 40px;">
+                {{-- 前後リンク（幅は Yuki's Setlists・参加記録のページと同じ。PC は最大 770px で中央） --}}
+                <div style="display: flex; justify-content: space-between; margin-top: 40px; padding-bottom: 40px; max-width: 770px; margin-left: auto; margin-right: auto;">
                     @php
                         // 会場のページから来たときは、同じ会場の前後の公演のリンク（コントローラーで作る）
                         $previousUrl ??= isset($previous) ? $liveUrl($previous->id) . $previousQuery : null;
