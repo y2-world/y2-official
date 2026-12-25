@@ -37,10 +37,11 @@
                 @include('db_songs._song_info', ['dbSong' => $dbSong, 'hideCredit' => true])
             @endif
 
-            {{-- 見出しブロックの右下のアイコン：編集（管理画面のこの曲の編集へ。Database の曲のページと同じく Yuki でログインしているときだけ）と虫眼鏡（SP表示のみ） --}}
+            {{-- 見出しブロックの右下のアイコン：編集（Database の曲のページと同じく、管理画面の Database の曲の編集へ。Database の曲につながっていない曲は Yuki's Setlists の曲の編集へ。
+                 Yuki でログインしているときだけ）と虫眼鏡（SP表示のみ） --}}
             <div class="database-hero-icons">
             @if (\App\Support\YukiSetlistRows::viewerIsYuki() || (auth('web')->check() && !auth('web')->user()->external_user_id))
-                <a href="{{ route('filament.admin.resources.sl-songs.edit', ['record' => $song->id]) }}" class="database-edit-button" target="_blank" rel="noopener" aria-label="管理画面で編集" title="管理画面で編集">
+                <a href="{{ $dbSong ? route('filament.admin.resources.db-songs.edit', ['record' => $dbSong->id]) : route('filament.admin.resources.sl-songs.edit', ['record' => $song->id]) }}" class="database-edit-button" target="_blank" rel="noopener" aria-label="管理画面で編集" title="管理画面で編集">
                     <i class="fa-solid fa-pen"></i>
                 </a>
             @endif

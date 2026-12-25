@@ -61,7 +61,6 @@ class SlSongResource extends Resource
                 // アーティストにはしないので、アーティストの候補には出ない。セットリストでは「アーティスト表記あり」の行だけ「曲名 / アーティスト」
                 Forms\Components\TextInput::make('credit')
                     ->label('アーティスト表記名')
-                    ->placeholder('例：藤ヶ谷太輔')
                     ->maxLength(255),
 
                 Forms\Components\Select::make('db_song_id')

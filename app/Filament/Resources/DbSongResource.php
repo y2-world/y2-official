@@ -56,7 +56,6 @@ class DbSongResource extends Resource
                 // 曲名にアーティストを入れずに済むように（例：あなたと → 絢香 × コブクロ）。セットリストでは「曲名 / アーティスト」
                 Forms\Components\TextInput::make('credit')
                     ->label('アーティスト表記名')
-                    ->placeholder('例：絢香 × コブクロ')
                     ->maxLength(255),
                 // 別に数える表記：ライブで使った別表記のうち、スタンプ帳・曲のページの Analyze で別の曲のように数えるもの（SeparateTitles）。
                 // 曲は1つのまま（曲一覧・回数・収録はまとめたまま）。別表記がある曲だけ出す
@@ -141,6 +140,14 @@ class DbSongResource extends Resource
                     ->native(false)
                     ->placeholder('選択してください')
                     ->nullable()
+                    // 紐付いている Yuki's Setlists の曲があれば、その曲の編集へ（曲のページのペンはどちらもこの画面に来るので、ここから移れるように）
+                    ->suffixAction(
+                        Forms\Components\Actions\Action::make('openSlSong')
+                            ->icon('heroicon-m-arrow-top-right-on-square')
+                            ->tooltip("Yuki's Setlists の曲を編集")
+                            ->url(fn (Get $get) => filled($get('sl_song_id')) ? route('filament.admin.resources.sl-songs.edit', ['record' => $get('sl_song_id')]) : null)
+                            ->visible(fn (Get $get) => filled($get('sl_song_id')))
+                    )
                     ->columnSpanFull(),
 
                 // 1対1が前提のため、通常はslSongsが2件以上になることはない。もし2件以上ある場合、
