@@ -17,6 +17,10 @@ class VenueUnused extends Page implements HasTable
 {
     use InteractsWithTable;
 
+    // 検索語を URL に持つ（タブを変えても検索を残す）
+    #[\Livewire\Attributes\Url]
+    public $tableSearch = '';
+
     protected static string $resource = VenueAliasResource::class;
 
     protected static string $view = 'filament.venue-aliases.unused';
@@ -30,7 +34,7 @@ class VenueUnused extends Page implements HasTable
 
     public function getSubheading(): ?\Illuminate\Contracts\Support\Htmlable
     {
-        return view('filament.venue-aliases.tabs', ['active' => 'unused']);
+        return view('filament.venue-aliases.tabs', ['active' => 'unused', 'search' => $this->tableSearch]);
     }
 
     public function table(Table $table): Table

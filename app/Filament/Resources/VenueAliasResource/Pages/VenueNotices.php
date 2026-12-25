@@ -18,6 +18,10 @@ class VenueNotices extends Page implements HasTable
 {
     use InteractsWithTable;
 
+    // 検索語を URL に持つ（タブを変えても検索を残す）
+    #[\Livewire\Attributes\Url]
+    public $tableSearch = '';
+
     protected static string $resource = VenueAliasResource::class;
 
     protected static string $view = 'filament.venue-aliases.notices';
@@ -31,7 +35,7 @@ class VenueNotices extends Page implements HasTable
 
     public function getSubheading(): ?\Illuminate\Contracts\Support\Htmlable
     {
-        return view('filament.venue-aliases.tabs', ['active' => 'notices']);
+        return view('filament.venue-aliases.tabs', ['active' => 'notices', 'search' => $this->tableSearch]);
     }
 
     public function entries(): array
@@ -62,7 +66,8 @@ class VenueNotices extends Page implements HasTable
                 Tables\Columns\TextColumn::make('venue')->label('会場名')->state(fn () => '')->placeholder('未設定')->wrap(),
                 Tables\Columns\TextColumn::make('alias_list')->label('別名')
                     ->state(fn ($record) => e($record->a) . '<br>' . e($record->b))
-                    ->html()->wrap(),
+                    ->html()->wrap()
+                    ->searchable(query: fn ($query, string $search) => $query->where(fn ($q) => $q->where('a', 'ilike', "%{$search}%")->orWhere('b', 'ilike', "%{$search}%"))),
             ])
             // 行を押すとその組の画面
             ->recordUrl(fn ($record) => VenueAliasResource::getUrl('notice', ['pair' => $record->pair]))

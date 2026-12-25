@@ -40,6 +40,8 @@ class EditVenueAlias extends EditRecord implements HasTable
         return $form->schema([
             Forms\Components\TextInput::make('venue')
                 ->label('会場名')
+                // ボタンの「〜に変更」を欄に合わせる
+                ->live(debounce: 500)
                 ->required()
                 ->maxLength(255)
                 ->rules([fn () => function (string $attribute, $value, \Closure $fail) {
@@ -94,12 +96,11 @@ class EditVenueAlias extends EditRecord implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            // 1行目は会場名そのもの（id 0）、その下に別名。行を1つチェックすると、その表記が会場名の欄に入る
+            // 1行目は会場名そのもの（id 0。チェックなし）、その下に別名。チェックした行を統合・別の会場とする（会場名の欄はチェックでは変わらない）
             ->query(fn () => VenueAlias::query()->fromSub(
                 \Illuminate\Support\Facades\DB::query()->fromRaw('(select 0 as id, ?::text as alias, ?::text as venue union all select id, alias, venue from venue_aliases where venue = ?) as t', [$this->getRecord()->venue, $this->getRecord()->venue, $this->getRecord()->venue])->select('id', 'alias', 'venue'),
                 'venue_aliases'
             ))
-            ->heading('内訳')
             ->columns([
                 Tables\Columns\TextColumn::make('alias')->label('表記')
                     ->description(fn (VenueAlias $record) => (int) $record->id === 0 ? '会場名' : null)
@@ -114,22 +115,40 @@ class EditVenueAlias extends EditRecord implements HasTable
                     }),
             ])
             ->bulkActions([
+                // ボタンは「（会場名の欄）に変更」
                 Tables\Actions\BulkAction::make('unify')
-                    ->label('統合')
+                    ->label(fn () => filled(trim((string) ($this->data['venue'] ?? ''))) ? '「' . trim((string) $this->data['venue']) . '」に変更' : '変更')
                     ->icon('heroicon-o-arrows-pointing-in')
                     ->requiresConfirmation()
-                    ->modalHeading('統合')
-                    // 会場名の欄の表記に、ほかの表記をすべてそろえる
-                    ->modalDescription(function () {
+                    ->modalHeading('変更')
+                    // チェックした表記を、会場名の欄の表記にそろえる（会場名の欄はチェックでは変わらない）
+                    ->modalDescription(function (Collection $records) {
                         $target = trim((string) ($this->data['venue'] ?? ''));
-                        $others = array_values(array_diff($this->allNames(), [$target]));
+                        $names = collect($this->unifyNames($records->pluck('alias')->all(), $target));
 
-                        return $target === '' ? '会場名を入れてください'
-                            : new \Illuminate\Support\HtmlString(e('「' . implode('」「', $others) . '」を「' . $target . '」に統合します。') . '<br>よろしいですか？');
+                        return $target === '' ? '会場名を入力してください'
+                            : ($names->isEmpty() ? '会場名と違う表記を選んでください'
+                            : new \Illuminate\Support\HtmlString(e('「' . $names->implode('」「') . '」を「' . $target . '」に変更します。') . '<br>よろしいですか？'));
                     })
-                    ->modalSubmitActionLabel('統合')
-                    ->action(fn () => $this->unify()),
+                    ->modalSubmitActionLabel('変更')
+                    ->action(fn (Collection $records) => $this->unify($records->pluck('alias')->all())),
+                // 別の会場とする：ボタンは画面の下（キャンセルの隣）。表の上のボタンは隠し、下のボタンから押す
+                Tables\Actions\BulkAction::make('separate')
+                    ->label('別の会場とする')
+                    ->color('gray')
+                    ->extraAttributes(['data-separate-action' => true, 'style' => 'display:none'])
+                    ->requiresConfirmation()
+                    ->modalHeading('別の会場とする')
+                    ->modalDescription(function (Collection $records) {
+                        $names = $records->filter(fn ($r) => (int) $r->id !== 0)->pluck('alias');
+
+                        return $names->isEmpty() ? '会場名の行は外せません。別名の行を選んでください'
+                            : new \Illuminate\Support\HtmlString(e('「' . $names->implode('」「') . '」を別の会場とします。') . '<br>よろしいですか？');
+                    })
+                    ->modalSubmitActionLabel('別の会場とする')
+                    ->action(fn (Collection $records) => $this->separate($records->filter(fn ($r) => (int) $r->id !== 0)->pluck('alias')->all())),
             ])
+            ->checkIfRecordIsSelectableUsing(fn (VenueAlias $record) => (int) $record->id !== 0)
             ->defaultSort(fn ($query) => $query->orderByRaw('(id = 0) desc')->orderBy('alias'))
             ->paginated(false);
     }
@@ -147,35 +166,60 @@ class EditVenueAlias extends EditRecord implements HasTable
     }
 
     // 会場名の欄の表記に、ほかの表記（会場名・別名）の公演をすべて書き換え、会場名をその表記にする。書き換えた別名は消す
-    private function unify(): void
+    // 書き換える表記：チェックした別名。会場名の欄を今の会場名と違う表記にしたときは、今の会場名も
+    private function unifyNames(array $selected, string $target): array
     {
         $venue = $this->getRecord()->venue;
-        // 会場名の欄の入力のチェック（別名とぶつかる等）は保存のときだけ。統合は打った表記をそのまま使う
+        $names = array_diff($selected, [$target]);
+        if ($target !== '' && $target !== $venue) {
+            $names[] = $venue;
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    // チェックした表記の公演を会場名の欄の表記に書き換え、書き換えた別名は消す。チェックしなかった別名（旧名など）は残る。
+    // 会場名の欄を今の会場名と違う表記にしたときは、今の会場名の公演も書き換え、会場名をその表記にする
+    private function unify(array $selected): void
+    {
+        $venue = $this->getRecord()->venue;
         $target = trim((string) ($this->data['venue'] ?? ''));
-        if ($target === '') {
-            Notification::make()->title('会場名を入れてください')->danger()->send();
+        $names = $this->unifyNames($selected, $target);
+        if ($target === '' || !$names) {
+            Notification::make()->title($target === '' ? '会場名を入力してください' : '会場名と違う表記を選んでください')->danger()->send();
 
             return;
         }
-        $names = array_values(array_diff($this->allNames(), [$target]));
         $changed = VenueUnifier::rewrite($names, $target);
         \App\Models\VenueUnifyLog::record($target, $names, $changed);
-        $aliases = $this->aliasNames();
+        $left = array_values(array_diff($this->aliasNames(), $names, [$target]));
         VenueAlias::where('venue', $venue)->delete();
-        // 書き換えなかった別名（会場名の欄に打った新しい表記以外は無いはず）が残れば、会場名をそろえて残す
-        $left = array_values(array_diff($aliases, $names, [$target]));
         if ($left) {
             VenueAlias::saveGroup($target, $left, $venue);
         }
-        Notification::make()->title("「{$target}」に統合しました（{$changed}件 書き換えました）")->success()->send();
+        Notification::make()->title("「{$target}」に変更しました（{$changed}件 書き換えました）")->success()->send();
         // 別名が残れば、その会場の画面。残らなければ一覧へ
         $record = VenueAlias::where('venue', $target)->orderBy('id')->first();
-        if (!$record) {
-            $this->redirect(VenueAliasResource::getUrl('index'));
+        $this->redirect($record ? VenueAliasResource::getUrl('edit', ['record' => $record->id]) : VenueAliasResource::getUrl('index'));
+    }
 
+    // 別名を外して別の会場にする。会場名未設定に、この会場名との組として出ないよう「確認済み」の印を付ける
+    private function separate(array $names): void
+    {
+        if (!$names) {
             return;
         }
-        $this->redirect(VenueAliasResource::getUrl('edit', ['record' => $record->id]));
+        $venue = $this->getRecord()->venue;
+        VenueAlias::where('venue', $venue)->whereIn('alias', $names)->delete();
+        $user = \App\Filament\Widgets\DataNotices::member();
+        if ($user) {
+            foreach ($names as $name) {
+                \App\Models\MyPageNoticeRead::mark($user->id, 'venuepair:' . \App\Support\VenueMismatch::pairId($name, $venue));
+            }
+        }
+        Notification::make()->title('「' . implode('」「', $names) . '」を別の会場としました')->success()->send();
+        $record = VenueAlias::where('venue', $venue)->orderBy('id')->first();
+        $this->redirect($record ? VenueAliasResource::getUrl('edit', ['record' => $record->id]) : VenueAliasResource::getUrl('index'));
     }
 
     protected function getHeaderActions(): array

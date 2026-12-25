@@ -79,6 +79,8 @@ class VenueNotice extends Page implements HasForms, HasTable
         return $form->schema([
             Forms\Components\TextInput::make('venue')
                 ->label('会場名')
+                // ボタンの「〜に変更」を欄に合わせる
+                ->live(debounce: 500)
                 ->datalist(fn () => $this->names())
                 ->required()
                 ->maxLength(255),
@@ -101,7 +103,6 @@ class VenueNotice extends Page implements HasForms, HasTable
 
         return $table
             ->query(fn () => VenueAlias::query()->fromSub($sub, 'venue_aliases'))
-            ->heading('内訳')
             ->columns([
                 Tables\Columns\TextColumn::make('alias')->label('表記')->weight('bold')->wrap()->verticalAlignment(\Filament\Support\Enums\VerticalAlignment::Start),
                 Tables\Columns\TextColumn::make('breakdown')
@@ -111,20 +112,26 @@ class VenueNotice extends Page implements HasForms, HasTable
                     ->state(fn (VenueAlias $record) => VenueAliasResource::breakdownHtml($details[$record->alias] ?? [])),
             ])
             ->bulkActions([
+                // ボタンは「（会場名の欄）に変更」
                 Tables\Actions\BulkAction::make('unify')
-                    ->label('統合')
+                    ->label(fn () => filled(trim((string) ($this->data['venue'] ?? ''))) ? '「' . trim((string) $this->data['venue']) . '」に変更' : '変更')
                     ->icon('heroicon-o-arrows-pointing-in')
                     ->requiresConfirmation()
-                    ->modalHeading('統合')
-                    ->modalDescription(function () {
+                    ->modalHeading('変更')
+                    ->modalDescription(function (Collection $records) {
                         $target = trim((string) ($this->data['venue'] ?? ''));
-                        $others = array_values(array_diff($this->names(), [$target]));
+                        $others = array_values(array_diff($records->pluck('alias')->all(), [$target]));
 
-                        return $target === ''
-                            ? '会場名を入れてください'
-                            : new \Illuminate\Support\HtmlString(e('「' . implode('」「', $others) . '」を「' . $target . '」に統合します。') . '<br>よろしいですか？');
+                        if ($target === '') {
+                            return '会場名を入力してください';
+                        }
+                        if (!$others) {
+                            return '会場名と違う表記を選んでください';
+                        }
+
+                        return new \Illuminate\Support\HtmlString(e('「' . implode('」「', $others) . '」を「' . $target . '」に変更します。') . '<br>よろしいですか？');
                     })
-                    ->modalSubmitActionLabel('統合')
+                    ->modalSubmitActionLabel('変更')
                     ->action(fn (Collection $records) => $this->unify($records->pluck('alias')->all())),
             ])
             ->defaultSort('id')
@@ -133,12 +140,18 @@ class VenueNotice extends Page implements HasForms, HasTable
 
     private function unify(array $names): void
     {
-        // 会場名の欄の名前と違う名前の公演を、すべて会場名に書き換える（チェックは会場名を選ぶため）
+        // チェックした表記の公演を、会場名の欄の表記に書き換える
         $target = trim($this->form->getState()['venue']);
-        $rows = array_filter($this->rows(), fn ($r) => $r['name'] !== $target);
+        $names = array_values(array_diff($names, [$target]));
+        if (!$names) {
+            Notification::make()->title('会場名と違う表記を選んでください')->danger()->send();
+
+            return;
+        }
+        $rows = array_filter($this->rows(), fn ($r) => in_array($r['name'], $names, true));
         $changed = DataNotices::rewriteVenueRows(array_values($rows), $target);
         \App\Models\VenueUnifyLog::record($target, array_values(array_unique(array_column($rows, 'name'))), $changed);
-        Notification::make()->title("{$changed}件 書き換えました")->success()->send();
+        Notification::make()->title("「{$target}」に変更しました（{$changed}件 書き換えました）")->success()->send();
         $this->afterChange();
     }
 

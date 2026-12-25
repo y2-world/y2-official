@@ -13,7 +13,7 @@ class ListVenueAliases extends ListRecords
 
     public function getSubheading(): ?\Illuminate\Contracts\Support\Htmlable
     {
-        return view('filament.venue-aliases.tabs', ['active' => 'aliases']);
+        return view('filament.venue-aliases.tabs', ['active' => 'aliases', 'search' => $this->tableSearch]);
     }
 
     protected function getHeaderActions(): array
