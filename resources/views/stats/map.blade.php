@@ -99,8 +99,8 @@
                                     <path d="{{ $d }}" data-pref="{{ $code }}"
                                         class="venue-map-pref{{ $p ? ' is-visited' : '' }}{{ $other ? ' is-visited-other' : '' }}"
                                         fill="{{ $other ? $visitedColor : $levelColors[$p['level'] ?? 0] }}">
-                                        {{-- 行っていない都道府県も「0回」 --}}
-                                        <title>{{ \App\Models\VenuePrefecture::NAMES[$code] }} {{ $p['count'] ?? 0 }}回</title>
+                                        {{-- 行っていない都道府県は名前だけ --}}
+                                        <title>{{ \App\Models\VenuePrefecture::NAMES[$code] }}@if ($p['count'] ?? 0) {{ $p['count'] }}回@endif</title>
                                     </path>
                                 @endforeach
                                 </g>
@@ -111,7 +111,7 @@
                                     <path d="{{ $d }}" data-pref="{{ $wc['code'] ?? 'world:' . $iso }}"
                                         class="venue-map-pref{{ $wc ? ' is-visited' : '' }}{{ $other ? ' is-visited-other' : '' }}"
                                         fill="{{ $other ? $visitedColor : $levelColors[$wc['level'] ?? 0] }}">
-                                        <title>{{ $world['names'][$iso] }} {{ $wc['count'] ?? 0 }}回</title>
+                                        <title>{{ $world['names'][$iso] }}@if ($wc['count'] ?? 0) {{ $wc['count'] }}回@endif</title>
                                     </path>
                                 @endforeach
                                 {{-- 小さくて見えない国は、行っていれば点で示す --}}
@@ -329,6 +329,8 @@
     /* PC は地図が大きいので、拡大のボタンは出さない */
     @media (min-width: 992px) { .venue-map-layout:not(.is-world) .venue-map-zoom { display: none; } }
     .venue-map-count { font-size: 0.6em; margin-left: 0.5em; opacity: 0.85; }
+    /* パネルの見出し：回数・会場数は都道府県名の下に */
+    #venueMapPanelTitle .venue-map-count { display: block; margin-left: 0; margin-top: 2px; font-size: 0.7rem; color: #8a8f9c; opacity: 1; }
     /* 一覧は詰めて出す（Statistics の表より行を細く） */
     .venue-map-panel .section-title { font-size: 1.3rem; margin-bottom: 12px; padding-bottom: 8px; }
     .venue-map-panel .stats-table th { padding: 8px 12px; font-size: 0.62rem; }
@@ -340,7 +342,7 @@
 <script>
 (function () {
     var data = @json($panelData);
-    // 行っていない都道府県も押せる（「0回 0会場」）
+    // 行っていない都道府県も押せる
     var prefNames = @json(\App\Models\VenuePrefecture::NAMES);
     var worldNames = @json($world['names']);
     var title = document.getElementById('venueMapPanelTitle');
@@ -349,11 +351,11 @@
     var visited = new Set(@json(array_map('strval', array_keys($visitedPlaces))));
     var visitedBtn = document.getElementById('venueMapVisited');
     var visitedColor = @json($visitedColor), emptyColor = @json($levelColors[0]);
-    // 会場が無くて足あとを付けた所は、「まだ訪れていません」の表を出さない
+    // 会場が無くて、ライブ以外で行った所（黄色）は「まだ訪れていません」ではなく「訪れました」
     function syncEmptyTable() {
-        var container = document.querySelector('#venueMapPanel .stats-table-container');
         var place = visitedBtn ? visitedBtn.dataset.place : document.getElementById('venueMapPanel').dataset.place;
-        container.style.display = rows.querySelector('.table-empty-row') && visited.has(place) && showVisited() ? 'none' : '';
+        var empty = rows.querySelector('.table-empty-row td');
+        if (empty) empty.textContent = visited.has(place) && showVisited() ? '訪れました' : 'まだ訪れていません';
     }
     function paintVisited(place, on) {
         if (on) visited.add(place); else visited.delete(place);
@@ -456,10 +458,13 @@
             setTimeout(function () { moves.forEach(function (m) { m[0].style.transition = ''; }); }, 650);
         }
         title.textContent = pref.name;
-        var count = document.createElement('small');
-        count.className = 'venue-map-count';
-        count.textContent = pref.count + '回 ' + pref.venueCount + '会場';
-        title.appendChild(count);
+        // 行っていない所は「0回 0会場」を出さない（地図が白いので分かる。下の表も「まだ訪れていません」）
+        if (pref.count) {
+            var count = document.createElement('small');
+            count.className = 'venue-map-count';
+            count.textContent = pref.count + '回 ' + pref.venueCount + '会場';
+            title.appendChild(count);
+        }
         document.querySelector('#venueMapPanel .stats-table-container').scrollTop = 0;
         var hasCountry = pref.venues.some(function (v) { return v.country; });
         document.getElementById('venueMapCountryHead').style.display = hasCountry ? '' : 'none';
@@ -735,15 +740,13 @@
             var t = el.querySelector('title');
             if (!t) return;
             el.dataset.tip = t.textContent.trim();
-            el.dataset.tipName = el.dataset.tip.replace(/\s*\d+回$/, '');
             el.setAttribute('aria-label', el.dataset.tip);
             t.remove();
         });
         svg.addEventListener('mousemove', function (e) {
             var el = e.target.closest('.venue-map-pref');
             if (!el || !el.dataset.tip || mouse) { tip.hidden = true; return; }
-            // ライブ以外で行った所（黄色）は「0回」を付けず、名前だけ
-            tip.textContent = el.classList.contains('is-visited-other') && !el.classList.contains('is-visited') && showVisited() ? el.dataset.tipName : el.dataset.tip;
+            tip.textContent = el.dataset.tip;
             tip.style.left = e.clientX + 'px';
             tip.style.top = e.clientY + 'px';
             tip.hidden = false;
