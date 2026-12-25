@@ -79,11 +79,6 @@
                     ? (int) auth('external')->id() === (int) $tours->external_user_id
                     : (\App\Support\YukiSetlistRows::viewerIsYuki() || (auth('web')->check() && !auth('web')->user()->external_user_id));
             @endphp
-            @if ($canEditLive)
-                <a href="{{ route('filament.admin.resources.db-concerts.edit', ['record' => $tours->id]) }}" class="database-edit-button" target="_blank" rel="noopener" aria-label="管理画面で編集" title="管理画面で編集">
-                    <i class="fa-solid fa-pen"></i>
-                </a>
-            @endif
             {{-- アーティスト名はタイトルの上。参加アーティストのボタン（タブの上）が出るフェスでは出さない（参加記録のページと同じ）。
              ゲスト出演でメインアーティストの名前が空のときも出さない --}}
             @php
@@ -114,9 +109,16 @@
                 @endif
             </p>
 
+            {{-- 見出しブロックの右下のアイコン（編集・パターン一覧）は横に並べる --}}
+            <div class="database-hero-icons">
+            @if ($canEditLive)
+                <a href="{{ route('filament.admin.resources.db-concerts.edit', ['record' => $tours->id]) }}" class="database-edit-button" target="_blank" rel="noopener" aria-label="管理画面で編集" title="管理画面で編集">
+                    <i class="fa-solid fa-pen"></i>
+                </a>
+            @endif
             @if ($totalOlCount >= 2)
-                {{-- パターン一覧アイコン（SP表示のみ、見出しブロックの右下）：ネイティブのselectを重ねて、タップするとOS標準の選択メニューが開く --}}
-                <div class="sp" style="position: absolute; bottom: -14px; right: 8px; width: 36px; height: 36px;">
+                {{-- パターン一覧アイコン（SP表示のみ）：ネイティブのselectを重ねて、タップするとOS標準の選択メニューが開く --}}
+                <div class="sp" style="position: relative; width: 36px; height: 36px;">
                     <div style="pointer-events: none; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; border-radius: 50%; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
                         <i class="fa-solid fa-bars" style="font-size: 14px;"></i>
                     </div>
@@ -125,7 +127,7 @@
                     </select>
                 </div>
                 {{-- パターン一覧アイコン（PC表示）：横スクロールが発生している時だけJSで表示する --}}
-                <div id="pcPatternListIconWrap" class="pc" style="display: none; position: absolute; bottom: -14px; right: 8px; width: 36px; height: 36px;">
+                <div id="pcPatternListIconWrap" class="pc" style="display: none; position: relative; width: 36px; height: 36px;">
                     <div style="pointer-events: none; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; border-radius: 50%; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
                         <i class="fa-solid fa-bars" style="font-size: 14px;"></i>
                     </div>
@@ -134,6 +136,7 @@
                     </select>
                 </div>
             @endif
+            </div>
             {{-- フェス・イベント：参加アーティスト（同じ名前のライブを持っているアーティスト。タブの上。押すとそのアーティストのライブへ）。
              開いているライブと同じ日・同じ会場に出たアーティスト（スケジュールで決める）は濃く、別の日だけのアーティストは薄く --}}
         @php
@@ -1109,6 +1112,9 @@ function closeSetlistSummary() {
 {{-- 公演の行を目立たせる。会場のページから来たとき（?show=公演日）と、SCHEDULE の表の日付を押したとき。
      パターンの見出しのその公演の行（日付と会場名）を、曲と同じ黄色にする。たたんだ見出しで隠れている行なら、見出しを開く。数秒で消える --}}
 <style>
+    /* 見出しブロックの右下のアイコン（編集・パターン一覧）：横に並べる（スマホも右下） */
+    .database-hero-icons { position: absolute; bottom: -14px; right: 8px; display: flex; gap: 8px; z-index: 2; }
+    .database-hero-icons .database-edit-button { position: relative; top: auto; right: auto; bottom: auto; left: auto; }
     .venue-find-highlight {
         background: #ffe95c;
         color: #333;
