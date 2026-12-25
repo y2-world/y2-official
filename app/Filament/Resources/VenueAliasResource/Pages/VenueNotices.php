@@ -93,7 +93,7 @@ class VenueNotices extends Page implements HasTable
                     ->icon('heroicon-o-arrows-pointing-in')
                     ->requiresConfirmation()
                     ->modalHeading('統合')
-                    ->modalDescription(fn (\Illuminate\Support\Collection $records) => new \Illuminate\Support\HtmlString(e('「' . $records->flatMap(fn ($r) => [$r->a, $r->b])->unique()->implode('」「') . '」を1つの画面で統合します。') . '<br>よろしいですか？'))
+                    ->modalDescription(fn (\Illuminate\Support\Collection $records) => new \Illuminate\Support\HtmlString(e('「' . $records->flatMap(fn ($r) => [$r->a, $r->b])->unique()->implode('」「') . '」を1つの会場に統合します。') . '<br>よろしいですか？'))
                     ->modalSubmitActionLabel('開く')
                     ->action(fn (\Illuminate\Support\Collection $records) => $this->redirect(VenueAliasResource::getUrl('notice', ['pair' => $records->pluck('pair')->unique()->implode('.')]))),
             ])
