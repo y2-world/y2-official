@@ -1943,7 +1943,7 @@ class SlSetlistResource extends Resource
                                     $tours = $tours->filter(fn ($t) => (string) $t->date1 <= $date && $date <= (string) ($t->date2 ?: $t->date1));
                                 }
                                 if ($tours->count() === 1) $set('db_concert_id', $tours->first()->id);
-                                // Database でフェス（イベント・フェスのチェックあり）のライブを選んだら、イベント種別を「フェス」にする
+                                // Database でフェス（イベント・フェスのチェックあり）のライブを選んだら、ライブ種別を「フェス」にする
                                 if ($tours->isNotEmpty() && $tours->every(fn ($t) => (int) $t->type === 2 && $t->fes)) {
                                     $set('fes', 1);
                                     if (($mixed = static::isMixedFesTitle($state)) !== null) $set('_mixed', $mixed);
@@ -2071,13 +2071,16 @@ class SlSetlistResource extends Resource
                     ->columns(2),
 
                 Forms\Components\Radio::make('fes')
-                    ->label('イベント種別')
+                    ->label('ライブ種別')
                     ->options([
                         0 => '単独ライブ',
                         1 => 'フェス',
                     ])
                     ->default(0)
                     ->live()
+                    // Database のライブ（ツアー名・フェス名）をタイトルに選んだら、種別はそれで決まるので出さない（タイトルを外せば出る）
+                    ->hidden(fn (Forms\Get $get) => filled($get('title')) && DbConcert::where('title', $get('title'))->exists())
+                    ->dehydratedWhenHidden()
                     ->columnSpanFull(),
 
 
