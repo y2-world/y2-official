@@ -38,8 +38,7 @@ class NoticePushes
         ExternalUserAttendance::saved(function (ExternalUserAttendance $attendance) {
             $created = $attendance->wasRecentlyCreated;
             $setlistAdded = $attendance->wasChanged(['db_setlist_id', 'user_setlist_id']) && ($attendance->db_setlist_id || $attendance->user_setlist_id);
-            $venueSet = $created || $attendance->wasChanged('venue');
-            static::later(function () use ($attendance, $created, $setlistAdded, $venueSet) {
+            static::later(function () use ($attendance, $created, $setlistAdded) {
                 $attendance = $attendance->fresh(['externalUser', 'dbSetlist.tour.artist', 'userSetlist.concert.artist', 'dbConcert.artist', 'userConcert.artist', 'slSetlist']);
                 if (!$attendance) {
                     return;
@@ -67,22 +66,11 @@ class NoticePushes
                 if (($created || $setlistAdded) && static::inLiveWindow($attendance->created_at, $attendance->attended_date) && !$attendance->is_planned && !$attendance->is_sl_post && !$attendance->externalUser?->is_yuki) {
                     static::sendLive($attendance->external_user_id, MyPageNotices::liveRowForAttendance($attendance));
                 }
-                // 都道府県が未設定の会場（Yuki は Yuki's Setlists の方で送る）
-                if ($venueSet && $attendance->externalUser && !$attendance->externalUser->is_yuki) {
-                    static::sendVenue($attendance->externalUser, (string) $attendance->venue);
-                }
             });
         });
 
         SlSetlist::saved(function (SlSetlist $setlist) {
-            // 都道府県が未設定の会場：登録した時点で（先の公演も）
-            if ($setlist->wasRecentlyCreated || $setlist->wasChanged('venue')) {
-                static::later(function () use ($setlist) {
-                    if ($yuki = ExternalUser::where('is_yuki', true)->first()) {
-                        static::sendVenue($yuki, (string) $setlist->venue);
-                    }
-                });
-            }
+            // 都道府県が未設定の会場は送らない（管理画面のダッシュボードの通知だけ）
             if (!$setlist->wasRecentlyCreated && !$setlist->wasChanged(['setlist', 'encore', 'fes_setlist', 'fes_encore', 'date', 'artist_id'])) {
                 return;
             }
@@ -125,21 +113,6 @@ class NoticePushes
     }
 
     // ライブのお知らせを送る（First Listens と Complete は別の通知。同じ公演のそれぞれは1回だけ）
-    // 都道府県が未設定の会場：その会場がまだ未設定なら送る（同じ人・同じ会場は1回だけ）
-    public static function sendVenue(ExternalUser $user, string $venue): void
-    {
-        $venue = trim($venue);
-        if ($venue === '') {
-            return;
-        }
-        $resolved = \App\Models\VenueAlias::resolve($venue);
-        $match = collect(MyPageNotices::unassignedVenues($user))->first(fn ($v) => \App\Models\VenueAlias::resolve($v['venue']) === $resolved);
-        if ($match && Cache::add('push_sent:' . $user->id . ':' . MyPageNotices::venueKey($match['venue']), true, now()->addDays(MyPageNotices::LIVE_DAYS))) {
-            static::record([$user->id], MyPageNotices::venueKey($match['venue']));
-            PushNotifier::send([$user->id], '都道府県が未設定の会場があります', $match['venue'], url('/admin'), type: 'venue', noticeKey: MyPageNotices::venueKey($match['venue']));
-        }
-    }
-
     private static function sendLive(int $userId, array $row): void
     {
         foreach (MyPageNotices::livePushTexts($row) as [$key, $title, $body, $url]) {

@@ -29,7 +29,6 @@ class ExternalUser extends Authenticatable
         'first' => 'First Listens',
         'welcome' => 'Welcome Back',
         'complete' => 'スタンプコンプリート',
-        'venue' => '都道府県が未設定の会場',
     ];
 
     protected $hidden = [
