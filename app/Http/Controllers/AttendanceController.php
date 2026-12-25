@@ -38,6 +38,8 @@ class AttendanceController extends Controller
     // 省略時はログイン中の自分。
     public function index(Request $request)
     {
+        // 公演日になった参加予定に、Database に登録されたセットリストを付ける（PlannedSetlistAttacher）
+        \App\Support\PlannedSetlistAttacher::run();
         $targetUser = $request->filled('user_id')
             ? \App\Models\ExternalUser::findOrFail($request->input('user_id'))
             : Auth::guard('external')->user();
@@ -1055,6 +1057,8 @@ class AttendanceController extends Controller
                 Rule::unique('external_user_attendances')->where(fn ($query) => $query->where('external_user_id', $userId)->where($column, $id)),
             ],
             'venue' => ['required', 'string', 'max:255'],
+            // 回（1部・2部など）。スケジュールから選んだときだけ来る
+            'attended_part' => ['nullable', 'string', 'max:50'],
             'cover_image' => ['nullable', 'image', 'max:5120'],
         ], [
             'attended_date.unique' => 'この公演はすでに参加予定に登録されています。',
@@ -1311,6 +1315,10 @@ class AttendanceController extends Controller
 
     public function show(Request $request, ExternalUserAttendance $attendance)
     {
+        // 公演日になった参加予定なら、Database に登録されたセットリストを付けてから出す
+        if (\App\Support\PlannedSetlistAttacher::attach($attendance)) {
+            $attendance->refresh();
+        }
         $userId = Auth::guard('external')->id();
         $isOwner = $attendance->external_user_id === $userId;
 

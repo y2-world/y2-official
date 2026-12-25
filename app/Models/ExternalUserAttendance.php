@@ -16,6 +16,7 @@ class ExternalUserAttendance extends Model
         'sl_artist_id',
         'sl_label',
         'attended_date',
+        'attended_part',
         'venue',
         'selected_daily_songs',
         'rating',
@@ -87,10 +88,11 @@ class ExternalUserAttendance extends Model
         return !$this->db_setlist_id && !$this->user_setlist_id;
     }
 
-    // 通知の「同じ公演に参加予定です」：セトリ（パターン）を選んでいない記録。セトリがあれば「参加しました」
+    // 「参加予定」と出すか：セトリ（パターン）を選んでいない記録で、公演日の前日まで（当日からは出さない）。
+    // 通知の「同じ公演に参加予定です」も同じ（それ以外は「参加しました」）
     public function getIsUpcomingPlanAttribute(): bool
     {
-        return $this->is_planned;
+        return $this->is_planned && (!$this->attended_date || $this->attended_date->toDateString() > now()->toDateString());
     }
 
     // 参加予定の記録に、セットリストを追加できるか（公演日以降）

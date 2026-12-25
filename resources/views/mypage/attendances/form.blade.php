@@ -65,6 +65,10 @@
                         @endif
                         <input type="hidden" name="attended_date" value="{{ $scheduleOptions[0]['date'] }}">
                         <input type="hidden" name="venue" value="{{ $scheduleOptions[0]['venue'] }}">
+                        @if (!empty($planned))
+                            {{-- 参加予定は回（1部・2部など）も残す。公演日になったら、この回のセットリストを付ける --}}
+                            <input type="hidden" name="attended_part" value="{{ $scheduleOptions[0]['part'] ?? '' }}">
+                        @endif
                         @foreach ($selectedDailySongs ?? [] as $songUuid)
                             <input type="hidden" name="selected_daily_songs[]" value="{{ $songUuid }}">
                         @endforeach
@@ -90,6 +94,10 @@
                         @endif
                         <input type="hidden" id="attended_date" name="attended_date" value="{{ old('attended_date') }}">
                         <input type="hidden" id="venue" name="venue" value="{{ old('venue') }}">
+                        @if (!empty($planned))
+                            {{-- 参加予定は回（1部・2部など）も残す。公演日になったら、この回のセットリストを付ける --}}
+                            <input type="hidden" id="attended_part" name="attended_part" value="{{ old('attended_part') }}">
+                        @endif
                         @foreach ($selectedDailySongs ?? [] as $songUuid)
                             <input type="hidden" name="selected_daily_songs[]" value="{{ $songUuid }}">
                         @endforeach
@@ -98,7 +106,7 @@
                             <select class="form-control" id="schedule_select" required>
                                 <option value="" selected disabled>-- 選択してください --</option>
                                 @foreach ($scheduleOptions as $index => $option)
-                                    <option value="{{ $index }}" data-date="{{ $option['date'] }}" data-venue="{{ $option['venue'] }}">
+                                    <option value="{{ $index }}" data-date="{{ $option['date'] }}" data-venue="{{ $option['venue'] }}" data-part="{{ $option['part'] ?? '' }}">
                                         {{ \Carbon\Carbon::parse($option['date'])->format('Y.m.d') }} {{ $option['venue'] }} {{ \App\Support\PatternTitle::partLabel($option['part'] ?? null) }}
                                     </option>
                                 @endforeach
@@ -113,6 +121,8 @@
                         const selected = e.target.options[e.target.selectedIndex];
                         document.getElementById('attended_date').value = selected.getAttribute('data-date') || '';
                         document.getElementById('venue').value = selected.getAttribute('data-venue') || '';
+                        var part = document.getElementById('attended_part');
+                        if (part) part.value = selected.getAttribute('data-part') || '';
                     });
                     </script>
                 @else

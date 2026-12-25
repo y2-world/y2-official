@@ -86,7 +86,7 @@
                                     <span class="timeline-comment-card-label"><i class="fa-regular fa-comment"></i> {{ $target->externalUser?->name ?: 'ゲスト' }}さんの投稿にコメント</span>
                                 </div>
                                 {{-- 参加予定の投稿へのコメントも、投稿のカードと同じく右上に「参加予定」のバッジ --}}
-                                @if ($target->is_planned)
+                                @if ($target->is_upcoming_plan)
                                     <span class="timeline-planned-badge">参加予定</span>
                                 @endif
                                 <p class="timeline-comment-card-body">{{ $comment->body }}</p>
@@ -150,7 +150,7 @@
                                             <span class="mypage-add-row-label">セットリストを追加</span>
                                             <span class="mypage-add-button"><i class="fas fa-plus"></i></span>
                                         </span>
-                                    @else
+                                    @elseif ($attendance->is_upcoming_plan)
                                         <span class="timeline-planned-badge">参加予定</span>
                                     @endif
                                 @endif
@@ -468,7 +468,7 @@
     .timeline-card.has-cover .timeline-stars i:not(.is-filled) {
         color: rgba(255, 255, 255, 0.45);
     }
-    .timeline-card.is-planned .timeline-card-user {
+    .timeline-card.is-planned:has(.timeline-planned-badge) .timeline-card-user {
         max-width: calc(100% - 72px);
     }
     /* 「セットリストを追加 ＋」は幅があるので、その分だけ手前で折り返す */

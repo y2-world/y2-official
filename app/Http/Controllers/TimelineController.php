@@ -16,6 +16,8 @@ class TimelineController extends Controller
     // 初期表示（user_id未指定）はデフォルトで全員分（?user_id=all相当）。
     public function index(Request $request)
     {
+        // 公演日になった参加予定に、Database に登録されたセットリストを付ける（PlannedSetlistAttacher）
+        \App\Support\PlannedSetlistAttacher::run();
         $query = ExternalUserAttendance::with([
             'externalUser',
             'dbSetlist.tour.artist',

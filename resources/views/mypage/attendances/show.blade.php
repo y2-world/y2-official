@@ -148,7 +148,7 @@
                                 <span class="mypage-add-row-label">セットリストを追加</span>
                                 <span class="mypage-add-button"><i class="fas fa-plus"></i></span>
                             </a>
-                        @else
+                        @elseif ($attendance->is_upcoming_plan)
                             <p style="color: #718096; margin-bottom: 0;"><i class="fa-solid fa-calendar-plus" style="margin-right: 6px;"></i>参加予定</p>
                         @endif
                     </div>
