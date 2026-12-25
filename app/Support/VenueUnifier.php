@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\DbConcert;
+use App\Models\ExternalUserAttendance;
+use App\Models\SlSetlist;
+use App\Models\VenueAlias;
+
+// 会場の別名の書き方を、データの方で会場名にそろえる（会場の別名の編集画面の「1つに統合」）。
+// 書き換えるのは Yuki's Setlists の公演の会場名、Database のツアーの会場名（スケジュールなしのツアー）とスケジュールの中の会場名、マイページの参加記録の会場名
+class VenueUnifier
+{
+    // 名前ごとの件数：[名前 => ['sl' => 件数, 'db' => 件数, 'attendance' => 件数], …]
+    public static function counts(array $names): array
+    {
+        $counts = array_fill_keys($names, ['sl' => 0, 'db' => 0, 'attendance' => 0]);
+        foreach (SlSetlist::whereIn('venue', $names)->pluck('venue') as $venue) {
+            $counts[$venue]['sl']++;
+        }
+        foreach (static::scheduleHits($names) as $hit) {
+            $counts[$hit['venue']]['db']++;
+        }
+        foreach (DbConcert::whereIn('venue', $names)->pluck('venue') as $venue) {
+            $counts[$venue]['db']++;
+        }
+        foreach (ExternalUserAttendance::whereIn('venue', $names)->pluck('venue') as $venue) {
+            $counts[$venue]['attendance']++;
+        }
+
+        return $counts;
+    }
+
+    // どこにも使われていない別名の id（Yuki's Setlists・Database・参加記録のどれにも無い書き方）。データが変わるまで覚えておく
+    public static function unusedAliasIds(): array
+    {
+        $version = implode('|', [
+            SlSetlist::max('updated_at'), SlSetlist::count(),
+            ExternalUserAttendance::max('updated_at'), ExternalUserAttendance::count(),
+            DbConcert::max('updated_at'), DbConcert::count(),
+            VenueAlias::max('updated_at'), VenueAlias::count(),
+        ]);
+
+        return \Illuminate\Support\Facades\Cache::remember('venue_unused_aliases:v1:' . sha1($version), 86400, function () {
+            $aliases = VenueAlias::pluck('alias', 'id');
+            $counts = static::counts($aliases->unique()->values()->all());
+
+            return $aliases->filter(fn ($alias) => array_sum($counts[$alias] ?? []) === 0)->keys()->all();
+        });
+    }
+
+    // 名前ごとの内訳：[名前 => ['Database' => ['アーティスト名' => ['2024.06.22　ツアー名', …], …], 'Yuki's Setlists' => …, '参加記録' => …], …]
+    public static function details(array $names): array
+    {
+        $date = fn ($d) => $d ? str_replace('-', '.', substr((string) $d, 0, 10)) : '';
+        $rows = array_fill_keys($names, []);
+        // url：その公演の編集画面（参加記録は付けない）
+        $add = function ($name, $where, $artist, $d, $title, $url = null) use (&$rows, $date) {
+            // フェス・イベントはアーティスト名の見出しを出さない（空のキー）
+            $rows[$name][$where][(string) $artist][] = ['sort' => (string) $d, 'text' => $date($d) . '　' . $title, 'url' => $url];
+        };
+        $hits = static::scheduleHits($names);
+        $concerts = DbConcert::with('artist')->whereIn('id', collect($hits)->pluck('concert'))->get()->keyBy('id');
+        foreach ($hits as $hit) {
+            $c = $concerts[$hit['concert']] ?? null;
+            $add($hit['venue'], 'Database', $c?->fes ? '' : $c?->artist?->name, $hit['date'], $c?->title ?? '', $c ? \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $c->id]) : null);
+        }
+        foreach (DbConcert::with('artist')->whereIn('venue', $names)->get() as $c) {
+            $add($c->venue, 'Database', $c->fes ? '' : $c->artist?->name, $c->date1, $c->title, \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $c->id]));
+        }
+        foreach (SlSetlist::with('artist')->whereIn('venue', $names)->get() as $sl) {
+            $add($sl->venue, "Yuki's Setlists", $sl->fes ? '' : $sl->artist?->name, $sl->date, $sl->title, \App\Filament\Resources\SlSetlistResource::getUrl('edit', ['record' => $sl->id]));
+        }
+        foreach (ExternalUserAttendance::whereIn('venue', $names)->get() as $a) {
+            $tour = $a->attendedTour;
+            $add($a->venue, '参加記録', data_get($tour, 'fes') ? '' : data_get($tour, 'artist.name'), $a->attended_date, $tour?->title ?? '');
+        }
+        // アーティスト名の順、その中は日付の順
+        foreach ($rows as &$byWhere) {
+            foreach ($byWhere as &$byArtist) {
+                ksort($byArtist);
+                foreach ($byArtist as &$list) {
+                    usort($list, fn ($x, $y) => strcmp($x['sort'], $y['sort']));
+                    $list = array_map(fn ($x) => ['text' => $x['text'], 'url' => $x['url']], $list);
+                }
+                unset($list);
+            }
+            unset($byArtist);
+        }
+        unset($byWhere);
+
+        return $rows;
+    }
+
+    // $names の書き方を $target に書き換える。書き換えた件数を返す
+    public static function rewrite(array $names, string $target): int
+    {
+        $names = array_values(array_diff($names, [$target]));
+        if (!$names) {
+            return 0;
+        }
+        $changed = 0;
+        foreach (SlSetlist::whereIn('venue', $names)->get() as $setlist) {
+            $setlist->venue = $target;
+            $setlist->save();
+            $changed++;
+        }
+        foreach (DbConcert::whereIn('venue', $names)->get() as $concert) {
+            $concert->venue = $target;
+            $concert->save();
+            $changed++;
+        }
+        // 参加記録（本人への通知などは出さないよう、まとめて書き換える）
+        $changed += ExternalUserAttendance::whereIn('venue', $names)->update(['venue' => $target]);
+        foreach (collect(static::scheduleHits($names))->groupBy('concert') as $concertId => $hits) {
+            $concert = DbConcert::find($concertId);
+            $lines = preg_split('/\r\n|\r|\n/', (string) $concert->schedule);
+            foreach ($hits->unique('line') as $hit) {
+                if (($pos = mb_strpos($lines[$hit['line']], $hit['venue'])) !== false) {
+                    $lines[$hit['line']] = mb_substr($lines[$hit['line']], 0, $pos) . $target . mb_substr($lines[$hit['line']], $pos + mb_strlen($hit['venue']));
+                    $changed++;
+                }
+            }
+            $concert->schedule = implode("\n", $lines);
+            $concert->save();
+        }
+
+        return $changed;
+    }
+
+    // スケジュールで $names のどれかが会場名になっている行（同じ行の何日かは1つ）
+    private static function scheduleHits(array $names): array
+    {
+        $hits = [];
+        foreach (DbConcert::whereNotNull('schedule')->get() as $concert) {
+            foreach ($concert->parseScheduleEntries(true) as $entry) {
+                $venue = trim((string) ($entry['venue'] ?? ''));
+                $key = $concert->id . ':' . $entry['line'];
+                if (in_array($venue, $names, true) && !isset($hits[$key])) {
+                    $hits[$key] = ['concert' => $concert->id, 'line' => $entry['line'], 'venue' => $venue, 'date' => $entry['date']];
+                }
+            }
+        }
+
+        return array_values($hits);
+    }
+}

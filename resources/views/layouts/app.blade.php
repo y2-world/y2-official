@@ -74,7 +74,7 @@
                 $mypageNoticeCount = auth('external')->check() ? \App\Support\MyPageNotices::count(\App\Support\MyPageNotices::for(auth('external')->user())) : 0;
                 $hasMypageNotice = $mypageNoticeCount > 0;
                 // 管理画面のダッシュボードの通知（都道府県が未設定の会場など）があれば「Admin」にも件数
-                $adminNoticeCount = auth('external')->check() ? count(\App\Filament\Widgets\DataNotices::entriesFor(auth('external')->user())) : 0;
+                $adminNoticeCount = auth('external')->check() ? \App\Filament\Widgets\DataNotices::countFor(auth('external')->user()) : 0;
             @endphp
             <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent"
                 aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">

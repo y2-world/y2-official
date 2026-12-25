@@ -9,7 +9,7 @@ class Dashboard extends \Filament\Pages\Dashboard
 {
     public static function getNavigationBadge(): ?string
     {
-        $count = count(DataNotices::entriesFor(DataNotices::member()));
+        $count = DataNotices::countFor(DataNotices::member());
 
         return $count ? (string) $count : null;
     }

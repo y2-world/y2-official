@@ -145,11 +145,12 @@ class EditDbConcert extends EditRecord
                         ->searchable()
                         ->native(false)
                         ->live()
-                        // 消した会場のまとまりは、残った会場が1つならその会場に、2つ以上なら空に（選び直す）
+                        // 消した会場のまとまりは、残った会場が1つならその会場に、2つ以上なら空に（選び直す）。
+                        // 会場が1つになったときは、空のまとまり（会場を全部消してから選び直したとき）もその会場にする
                         ->afterStateUpdated(function ($state) {
                             $venues = array_values(array_filter((array) $state));
                             foreach ($this->fesLineup as $i => $group) {
-                                if (filled($group['venue']) && !in_array($group['venue'], $venues, true)) {
+                                if ((filled($group['venue']) && !in_array($group['venue'], $venues, true)) || (blank($group['venue']) && count($venues) === 1)) {
                                     $this->fesLineup[$i]['venue'] = count($venues) === 1 ? $venues[0] : '';
                                 }
                             }

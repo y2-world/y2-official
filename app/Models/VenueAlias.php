@@ -12,6 +12,50 @@ class VenueAlias extends Model
     // 都道府県名（「県」などは付いていても無くても）
     public const PREFECTURES = '(?:北海道|東京都?|大阪府?|京都府?|(?:青森|岩手|宮城|秋田|山形|福島|茨城|栃木|群馬|埼玉|千葉|神奈川|新潟|富山|石川|福井|山梨|長野|岐阜|静岡|愛知|三重|滋賀|兵庫|奈良|和歌山|鳥取|島根|岡山|広島|山口|徳島|香川|愛媛|高知|福岡|佐賀|長崎|熊本|大分|宮崎|鹿児島|沖縄)県?)';
 
+    // 1つの会場の別名をまとめて保存する（管理画面の会場の別名・ダッシュボードの通知のポップアップ）。
+    // $oldVenue：直す前の会場名（その会場の別名を全部入れ替える）。別名の会場名が、ほかの会場の別名になっていれば、その別名ごとこの会場に移す
+    public static function saveGroup(string $venue, array $aliases, ?string $oldVenue = null): void
+    {
+        $venue = trim($venue);
+        $aliases = collect($aliases)->map(fn ($a) => trim((string) $a))->filter()->reject(fn ($a) => $a === $venue)->unique()->values();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($venue, $aliases, $oldVenue) {
+            // 直す前の会場の別名のうち、外したものを消す（残すものは行をそのまま使う）
+            if ($oldVenue !== null) {
+                static::where('venue', $oldVenue)->whereNotIn('alias', $aliases)->delete();
+            }
+            // 別名にする名前が、それ自身の別名を持つ会場名だったとき：その別名もこの会場へ（別名の別名にしない）
+            static::whereIn('venue', $aliases)->update(['venue' => $venue]);
+            foreach ($aliases as $alias) {
+                static::updateOrCreate(['alias' => $alias], ['venue' => $venue]);
+            }
+            // 会場名そのものが別名として残っていたら外す
+            static::where('alias', $venue)->delete();
+        });
+    }
+
+    // 別名として使えない名前（ほかの会場の別名・会場名と同じ）を返す。$oldVenue の会場のものは除く
+    public static function conflicts(string $venue, array $aliases, ?string $oldVenue = null): array
+    {
+        $venue = trim($venue);
+        $errors = [];
+        foreach (collect($aliases)->map(fn ($a) => trim((string) $a))->filter()->unique() as $alias) {
+            if ($alias === $venue) {
+                $errors[] = "「{$alias}」は会場名と同じです";
+                continue;
+            }
+            $other = static::where('alias', $alias)->value('venue');
+            if ($other !== null && $other !== $oldVenue && $other !== $venue) {
+                $errors[] = "「{$alias}」はすでに「{$other}」の別名です";
+            }
+        }
+        $owner = static::where('alias', $venue)->value('venue');
+        if ($owner !== null && $owner !== $oldVenue && !collect($aliases)->contains($owner)) {
+            $errors[] = "「{$venue}」はすでに「{$owner}」の別名です";
+        }
+
+        return $errors;
+    }
+
     // [別名 => 今の会場名]。1回のページ表示の間は覚えておく
     public static function map(): array
     {

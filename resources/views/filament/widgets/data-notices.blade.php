@@ -19,13 +19,15 @@
             .dn-save, .dn-dismiss { flex: none; display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 9999px; opacity: .6; }
             .dn-save:hover, .dn-dismiss:hover { opacity: 1; background: rgba(128,128,128,.15); }
             .dn-save svg, .dn-dismiss svg { width: 1rem; height: 1rem; }
+            .dn-artist { font-size: .8rem; font-weight: 600; opacity: .7; padding: 1rem 0 .25rem; }
+            .dn-artist:first-child { padding-top: 0; }
             .dn-note { font-size: .75rem; opacity: .6; }
             .dn-empty { font-size: .875rem; opacity: .7; }
         </style>
 
         @php
             $tabs = ['venue' => '都道府県', 'venuepair' => '会場名', 'tourtitle' => '公演名', 'songtitle' => '曲名'];
-            $counts = collect($entries)->countBy('type');
+            $counts = collect($entries)->unique('key')->countBy('type');
             $tabActive = collect($tabs)->map(fn ($label, $type) => "tab === '{$type}'")->all();
             $first = collect(array_keys($tabs))->first(fn ($t) => ($counts[$t] ?? 0) > 0) ?? 'venue';
         @endphp
@@ -41,8 +43,14 @@
                 @endif
             @endforeach
             <div class="dn-list">
+                @php $lastArtist = null; @endphp
                 @foreach ($entries as $e)
-                    <div class="dn-row" wire:key="{{ $e['key'] }}" x-show="tab === @js($e['type'])">
+                    {{-- 会場名・公演名・曲名はアーティストごとの見出しで区切る --}}
+                    @if (isset($e['artist']) && $e['type'] . '|' . $e['artist'] !== $lastArtist)
+                        @php $lastArtist = $e['type'] . '|' . $e['artist']; @endphp
+                        <div class="dn-artist" wire:key="artist-{{ md5($lastArtist) }}" x-show="tab === @js($e['type'])">{{ $e['artist'] !== '' ? $e['artist'] : 'アーティストなし' }}</div>
+                    @endif
+                    <div class="dn-row" wire:key="{{ $e['key'] }}{{ isset($e['artist']) ? '-' . md5($e['artist']) : '' }}" x-show="tab === @js($e['type'])">
                         @if ($e['type'] === 'venue')
                             <span class="dn-icon is-venue"><x-filament::icon icon="heroicon-o-map-pin" /></span>
                             <div class="dn-main" x-data="{ overseas: false, country: '' }">
@@ -84,10 +92,10 @@
                             </a>
                         @elseif ($e['type'] === 'venuepair')
                             <span class="dn-icon is-venue"><x-filament::icon icon="heroicon-o-map-pin" /></span>
-                            <a class="dn-main dn-link" href="{{ \App\Filament\Resources\VenueAliasResource::getUrl() }}">
+                            <a class="dn-main dn-link" href="{{ \App\Filament\Resources\VenueAliasResource::getUrl('notice', ['pair' => \App\Support\VenueMismatch::pairId($e['a'], $e['b'])]) }}">
                                 <span class="dn-msg">{{ $e['reason'] === 'schedule' ? 'スケジュールと会場名が違います' : '同じ会場かもしれない名前があります' }}</span>
                                 <span class="dn-sub">{{ $e['a'] }} ／ {{ $e['b'] }}</span>
-                                @if ($e['note'])<span class="dn-sub dn-note">{{ $e['note'] }}</span>@endif
+                                @if ($e['note'])<span class="dn-note">{{ $e['note'] }}</span>@endif
                             </a>
                         @else
                             <span class="dn-icon is-song"><x-filament::icon icon="heroicon-o-musical-note" /></span>
