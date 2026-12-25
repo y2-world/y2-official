@@ -206,6 +206,32 @@ class SlSetlistResource extends Resource
     }
 
     // 混合フェスの形か（曲があって、全部が曲ごとの行）
+    // 作成画面：「スケジュールから選択」の候補（登録済みを外したもの）が1つだけなら、それを選んで公演日・会場・備考を入れる
+    private static function autoPickSchedule(Forms\Get $get, Forms\Set $set): void
+    {
+        if (filled($get('_schedule_pick'))) return;
+        $options = array_diff_key(self::formPickOptions($get, 'create'), self::pickRegisteredKeys($get, 'create'));
+        if (count($options) !== 1) return;
+        $key = (string) array_key_first($options);
+        [$date, $venue, $note] = explode('|', $key, 3) + [2 => ''];
+        $set('_schedule_pick', $key);
+        $set('date', \App\Filament\Forms\TypedDate::display($date));
+        $set('venue', $venue);
+        $set('note', $note !== '' ? $note : null);
+    }
+
+    // 出演者のセトリを曲ごとの行（曲ごとにその出演者）にして、混合フェスの入力に入れる（保存するまで書き換えない）
+    private static function convertToMixedFes(Forms\Get $get, Forms\Set $set): void
+    {
+        $setlist = static::flattenFesBlocks((array) $get('fes_setlist'));
+        $encore = static::flattenFesBlocks((array) $get('fes_encore'));
+        $set('fes_setlist', \App\Support\RepeaterKeys::byUuid($setlist));
+        $set('fes_encore', \App\Support\RepeaterKeys::byUuid($encore));
+        $set('_bulk_fes_setlist_uuids', array_column($setlist, '_uuid'));
+        $set('_bulk_fes_encore_uuids', array_column($encore, '_uuid'));
+        $set('_bulk_fes_input', static::bulkMixedText($setlist, $encore));
+    }
+
     public static function isMixedFesItems(array $setlist, array $encore): bool
     {
         $items = array_merge(array_values($setlist), array_values($encore));
@@ -1929,11 +1955,12 @@ class SlSetlistResource extends Resource
                             // ツアー名を選んだら「database側のツアーとの紐付け」もそのツアーにする。
                             // 同じ名前のツアーが複数あるときは、公演日が期間に入るツアー（決まらなければ選ばない）
                             ->live()
-                            ->afterStateUpdated(function (?string $state, Forms\Get $get, Forms\Set $set) {
+                            ->afterStateUpdated(function (?string $state, Forms\Get $get, Forms\Set $set, string $operation) {
                                 if (blank($state)) return;
                                 // フェスは、Database のそのフェスの「混合フェス」に合わせる
                                 if ($get('fes')) {
                                     if (($mixed = static::isMixedFesTitle($state)) !== null) $set('_mixed', $mixed);
+                                    if ($operation === 'create') static::autoPickSchedule($get, $set);
                                     return;
                                 }
                                 $tours = DbConcert::where('artist_id', $get('artist_id'))->where('title', $state)->get();
@@ -1946,7 +1973,11 @@ class SlSetlistResource extends Resource
                                 if ($tours->isNotEmpty() && $tours->every(fn ($t) => (int) $t->type === 2 && $t->fes)) {
                                     $set('fes', 1);
                                     if (($mixed = static::isMixedFesTitle($state)) !== null) $set('_mixed', $mixed);
+                                    // 選んでいたアーティストを出演者に入れる（タイプの「フェス」を押したときと同じ）
+                                    if (filled($get('artist_id')) && blank($get('_performers'))) $set('_performers', [(string) $get('artist_id')]);
                                 }
+                                // スケジュールが1つだけなら選んでおく（作成画面）
+                                if ($operation === 'create') static::autoPickSchedule($get, $set);
                             })
                             ->visible(fn (Forms\Get $get) => $get('fes') || self::artistHasTours($get('artist_id')))
                             ->columnSpanFull(),
@@ -1966,9 +1997,27 @@ class SlSetlistResource extends Resource
                             ])
                             ->default(0)
                             ->live()
+                            // フェスにしたら、上で選んでいたアーティストを出演者に入れる（作成画面。出演者がまだ空のとき）
+                            ->afterStateUpdated(function ($state, Forms\Get $get, Forms\Set $set, string $operation) {
+                                if ($state && filled($get('artist_id')) && blank($get('_performers'))) $set('_performers', [(string) $get('artist_id')]);
+                                if ($operation === 'create') static::autoPickSchedule($get, $set);
+                            })
                             // Database のライブ（ツアー名・フェス名）をタイトルに選んだら、種別はそれで決まるので出さない（タイトルを外せば出る）
                             ->hidden(fn (Forms\Get $get) => filled($get('title')) && DbConcert::where('title', $get('title'))->exists())
                             ->dehydratedWhenHidden()
+                            ->columnSpanFull(),
+
+                        // 混合フェス：曲ごとに歌った人を付ける（出演者のまとまりにしない）。フェスを選んだときだけ出す。Database のフェスを選んだときは、その「混合フェス」に合わせる
+                        Forms\Components\Checkbox::make('_mixed')
+                            ->label('混合フェス')
+                            ->dehydrated(false)
+                            ->live()
+                            // チェックを入れたら、出演者のセトリを曲ごとの行（曲ごとにその出演者）にして、混合フェスの入力に入れる（保存するまで書き換えない）
+                            ->afterStateUpdated(function ($state, Forms\Get $get, Forms\Set $set) {
+                                if ($state) static::convertToMixedFes($get, $set);
+                            })
+                            ->afterStateHydrated(fn (Forms\Components\Checkbox $component, Forms\Get $get) => $component->state(static::isMixedFesItems((array) $get('fes_setlist'), (array) $get('fes_encore'))))
+                            ->visible(fn (Forms\Get $get) => (bool) $get('fes'))
                             ->columnSpanFull(),
 
                         // 公演日・会場を手で入れているとき（その日がスケジュールに無いなど）に、スケジュールから選ぶのに切り替える。
@@ -2077,6 +2126,7 @@ class SlSetlistResource extends Resource
                             ->native(false)
                             ->nullable()
                             ->live()
+                            ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set, string $operation) => $operation === 'create' ? static::autoPickSchedule($get, $set) : null)
                             ->hidden(fn (Forms\Get $get) => (bool) $get('fes'))
                             ->columnSpanFull(),
 
@@ -2085,26 +2135,6 @@ class SlSetlistResource extends Resource
 
 
                 // 混合フェス：曲ごとに歌った人を付ける（出演者のまとまりにしない）。Database のフェスを選んだときは、その「混合フェス」に合わせる
-                Forms\Components\Checkbox::make('_mixed')
-                    ->label('混合フェス')
-                    ->dehydrated(false)
-                    ->live()
-                    // チェックを入れたら、出演者のセトリを曲ごとの行（曲ごとにその出演者）にして、混合フェスの入力に入れる（保存するまで書き換えない）
-                    ->afterStateUpdated(function ($state, Forms\Get $get, Forms\Set $set) {
-                        if (!$state) return;
-                        $setlist = static::flattenFesBlocks((array) $get('fes_setlist'));
-                        $encore = static::flattenFesBlocks((array) $get('fes_encore'));
-                        $set('fes_setlist', \App\Support\RepeaterKeys::byUuid($setlist));
-                        $set('fes_encore', \App\Support\RepeaterKeys::byUuid($encore));
-                        $set('_bulk_fes_setlist_uuids', array_column($setlist, '_uuid'));
-                        $set('_bulk_fes_encore_uuids', array_column($encore, '_uuid'));
-                        $set('_bulk_fes_input', static::bulkMixedText($setlist, $encore));
-                    })
-                    ->afterStateHydrated(fn (Forms\Components\Checkbox $component, Forms\Get $get) => $component->state(static::isMixedFesItems((array) $get('fes_setlist'), (array) $get('fes_encore'))))
-                    ->visible(fn (Forms\Get $get) => (bool) $get('fes'))
-                    ->columnSpanFull(),
-
-
                 // 単独ライブの場合のセットリスト
                 Forms\Components\Section::make('セットリスト（単独ライブ）')
                     ->extraAttributes(['class' => 'setlist-input-frame'])
@@ -2278,9 +2308,18 @@ class SlSetlistResource extends Resource
                 Forms\Components\Section::make(fn (Forms\Get $get) => $get('_mixed') ? 'セットリスト（混合フェス）' : '出演者')
                     ->extraAttributes(['class' => 'setlist-input-frame'])
                     ->schema([
+                        // 作成画面：保存する前に出演者を選ぶ（選んだ順に、保存したときに出演者として入れる。CreateSlSetlist）。セットリストは保存したあと出演者ごとのページで
+                        Forms\Components\Select::make('_performers')
+                            ->label('出演者')
+                            ->multiple()
+                            ->searchable()
+                            ->native(false)
+                            ->options(fn ($state) => static::fesArtistOptions(null, (array) $state))
+                            ->dehydrated(false)
+                            ->visible(fn (Forms\Get $get, string $operation) => $operation === 'create' && !$get('_mixed')),
                         // ふつうのフェス：Database のイベントの編集と同じ「出演者」の一覧（セットリストはダイアログで）
                         Forms\Components\View::make('filament.forms.yuki-fes-lineup')
-                            ->visible(fn (Forms\Get $get) => !$get('_mixed')),
+                            ->visible(fn (Forms\Get $get, string $operation) => $operation !== 'create' && !$get('_mixed')),
                         Forms\Components\Tabs::make('festival_setlist_input_mode')
                             // 混合フェスだけ（曲ごとにアーティストを付ける。出演者のまとまりでは入れない）。ふつうのフェスは出演者の一覧（行ごとのページで保存）
                             ->visible(fn (Forms\Get $get) => (bool) $get('_mixed'))

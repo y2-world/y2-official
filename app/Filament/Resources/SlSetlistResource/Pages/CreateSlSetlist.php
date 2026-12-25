@@ -19,18 +19,19 @@ class CreateSlSetlist extends CreateRecord
         $raw = $this->form->getRawState();
         $data = SlSetlistResource::applyBulkRegistration($data, $raw);
 
-        // フェスの前にアーティストを選んでいたら、出演者のいちばん上に入れる（混合フェスは曲ごとなので入れない）。
-        // 本編にもう同じアーティストの出演者がいれば足さない
-        $artistId = (int) ($data['artist_id'] ?? 0);
-        if (!empty($data['fes']) && $artistId && empty($raw['_mixed'])) {
+        // フェス：作成画面で選んだ出演者を、選んだ順に出演者として入れる（混合フェスは曲ごとなので入れない）。
+        // 出演者を選ばず、フェスの前にアーティストを選んでいたら、そのアーティスト。本編にもう同じアーティストの出演者がいれば足さない
+        if (!empty($data['fes']) && empty($raw['_mixed'])) {
+            $ids = array_values(array_filter(array_map('intval', (array) ($raw['_performers'] ?? []))));
+            if ($ids === [] && (int) ($data['artist_id'] ?? 0)) $ids = [(int) $data['artist_id']];
             $items = array_values((array) ($data['fes_setlist'] ?? []));
-            $exists = collect($items)->contains(fn ($item) => in_array($artistId, array_map('intval', array_merge(
-                [((array) $item)['artist'] ?? 0], (array) (((array) $item)['artists'] ?? [])
-            )), true));
-            if (!$exists) {
-                array_unshift($items, ['_uuid' => (string) Str::uuid(), 'type' => 'block', 'artist' => (string) $artistId, 'artists' => [$artistId], 'songs' => []]);
-                $data['fes_setlist'] = $items;
+            foreach ($ids as $artistId) {
+                $exists = collect($items)->contains(fn ($item) => in_array($artistId, array_map('intval', array_merge(
+                    [((array) $item)['artist'] ?? 0], (array) (((array) $item)['artists'] ?? [])
+                )), true));
+                if (!$exists) $items[] = ['_uuid' => (string) Str::uuid(), 'type' => 'block', 'artist' => (string) $artistId, 'artists' => [$artistId], 'songs' => []];
             }
+            $data['fes_setlist'] = $items;
         }
 
         return $data;
