@@ -81,12 +81,16 @@ class EditVenueAlias extends EditRecord implements HasTable
     {
         VenueAlias::saveGroup($data['venue'], $this->aliasesAfterRename($data['venue']), $record->venue);
 
-        return VenueAlias::where('venue', trim($data['venue']))->orderBy('id')->first() ?? $record;
+        return $this->savedRecord = VenueAlias::where('venue', trim($data['venue']))->orderBy('id')->first();
     }
 
+    // 保存した会場の行（入れ替えると行の id が変わる）
+    private ?VenueAlias $savedRecord = null;
+
+    // 保存したら一覧に戻らず、保存後のこの会場の画面を開き直す（別名が無くなったときだけ一覧）
     protected function getRedirectUrl(): ?string
     {
-        return VenueAliasResource::getUrl('index');
+        return $this->savedRecord ? VenueAliasResource::getUrl('edit', ['record' => $this->savedRecord->id]) : VenueAliasResource::getUrl('index');
     }
 
     private function details(): array
