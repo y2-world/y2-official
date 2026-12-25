@@ -181,7 +181,10 @@ class EditDbConcert extends EditRecord
             Notification::make()->title('会場が空の日があります')->danger()->send();
             $this->halt();
         }
-        unset($data['fes_venues'], $data['date1'], $data['date2']);
+        // イベントの画面だけ：日付は出演者の日から作るので保存しない。ふつうのライブの画面では開始日・終了日を保存する
+        if ($this->isFesMode()) {
+            unset($data['fes_venues'], $data['date1'], $data['date2']);
+        }
 
         return $data;
     }
