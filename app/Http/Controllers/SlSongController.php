@@ -40,7 +40,7 @@ class SlSongController extends Controller
 
         // Analyze のタブ：Database の曲のページと同じ。演奏の stats は Database の曲に結び付いているときだけ、
         // Yuki's Listens は Yuki's Live Attendances のタブと同じ公演（今日まで）で数える
-        $songStats = $dbSong ? (new \App\Support\ArtistTopics((int) $dbSong->artist_id))->songStats((int) $dbSong->id) : [];
+        $songStats = $dbSong ? (new \App\Support\ArtistTopics((int) $dbSong->artist_id, false, false))->songStats((int) $dbSong->id) : [];
         $songListens = \App\Support\ArtistTopics::songListens(0, $setlists->filter(fn ($s) => $s->date)->map(fn ($s) => [
             'date' => substr((string) $s->date, 0, 10), 'title' => $s->title, 'url' => route('setlists.show', $s->id), 'song_ids' => [0],
         ])->values()->all());

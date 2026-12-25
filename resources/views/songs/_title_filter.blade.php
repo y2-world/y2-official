@@ -70,7 +70,14 @@
                     url.searchParams.delete('exclude_double_encore');
                 }
                 history.replaceState(null, '', url);
+                // Analyze の表記のタブ（別曲として扱う表記がある曲）にも同じ表記を選ばせる
+                document.dispatchEvent(new CustomEvent('song-title-change', { detail: currentTitle }));
             }
+            // Analyze の表記のタブで選んだ表記を、ほかのタブの絞り込みにも使う
+            document.addEventListener('song-title-pick', function (e) {
+                currentTitle = e.detail || null;
+                applyFilters();
+            });
 
             titleButtons.forEach(function (btn) {
                 btn.addEventListener('click', function () {

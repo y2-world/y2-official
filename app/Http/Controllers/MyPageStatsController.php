@@ -166,7 +166,8 @@ class MyPageStatsController extends Controller
             $tourTitle = $setlist->tour->title ?? 'Unknown';
             foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $s) {
                 if (isset($s['song']) && is_numeric($s['song'])) {
-                    $songId = (int) $s['song'];
+                    // 別曲として扱う表記（SeparateTitles）は、その表記の仮の曲（マイナスの id）として数える
+                    $songId = \App\Support\SeparateTitles::idFor((int) $s['song'], $s['alternative_title'] ?? null);
                     if (!in_array($songId, $songsInThisSetlist, true)) {
                         $songsInThisSetlist[] = $songId;
                         $songPlayCounts[$songId] = ($songPlayCounts[$songId] ?? 0) + 1;
@@ -194,11 +195,11 @@ class MyPageStatsController extends Controller
         $buildAllSongs = function (array $counts) use ($songs) {
             $result = [];
             foreach ($counts as $songId => $count) {
-                $song = $songs->get($songId);
-                if ($song) {
+                $title = $songId < 0 ? \App\Support\SeparateTitles::titleOf((int) $songId) : $songs->get($songId)?->title;
+                if ($title !== null) {
                     $result[] = [
                         'song_id' => 'official-' . $songId,
-                        'title' => $song->title,
+                        'title' => $title,
                         'count' => $count,
                     ];
                 }
@@ -493,6 +494,8 @@ class MyPageStatsController extends Controller
             $encoreBlocks = \App\Support\EncoreBlocks::blockIndexes($encore);
             foreach (array_merge($setlist->setlist ?? [], $encore) as $position => $s) {
                 if (isset($s['song']) && is_numeric($s['song'])) {
+                    // 別に数える表記（SeparateTitles）で聴いた曲は、その表記の仮の曲（マイナスの id）として数える
+                    $s['song'] = \App\Support\SeparateTitles::idFor((int) $s['song'], $s['alternative_title'] ?? null);
                     if ($isFes) {
                         $playedDbSongIdsFes[(int) $s['song']] = true;
                     } else {
@@ -511,7 +514,7 @@ class MyPageStatsController extends Controller
             }
         }
 
-        $heard = $this->heardStats($externalUser, 'db_setlist_id', $setlists);
+        $heard = $this->heardStats($externalUser, 'db_setlist_id', $setlists, true);
         $playedDbSongIds = $playedDbSongIdsNormal + $playedDbSongIdsFes;
         $fesOnlyDbSongIds = array_diff_key($playedDbSongIdsFes, $playedDbSongIdsNormal);
         $hikigatariDbSongIds = (int) $artistId === \App\Support\EncoreBlocks::HIKIGATARI_ARTIST_ID
@@ -522,7 +525,7 @@ class MyPageStatsController extends Controller
 
         $stampFilters = $this->stampDiscographyFilters((int) $artistId);
 
-        $dbSongs = DbSong::where('artist_id', $artistId)->orderBy('sort_order')->get();
+        $dbSongs = $this->withSeparatedSongs(DbSong::where('artist_id', $artistId)->orderBy('sort_order')->get());
         $performed = $this->performedStats((int) $artistId);
         $stamps = $dbSongs->map(function (DbSong $song) use ($playedDbSongIds, $everPerformedDbSongIds, $fesOnlyDbSongIds, $hikigatariDbSongIds, $firstDates, $stampFilters, $heard, $performed) {
             return \App\Support\StampHeardOrder::attributes($heard[$song->id] ?? null) + [
@@ -531,7 +534,10 @@ class MyPageStatsController extends Controller
                 'performed_count' => $performed[$song->id]['performed_count'] ?? 0,
                 'performed_last_title' => $performed[$song->id]['performed_last_title'] ?? '',
                 'performed_most_title' => $performed[$song->id]['performed_most_title'] ?? '',
-                'song_url' => $this->isOwner() ? route('mypage.attendances.index', ['song_id' => 'official-' . $song->id]) : route('songs.show', ['id' => $song->id, 'tab' => 'mine', 'user' => $this->statsUser->id]),
+                // 別に数える表記の仮の曲は、元の曲と同じところ（ほかの人のスタンプ帳からは、元の曲のページをその表記で絞り込んで）
+                'song_url' => $song->id < 0
+                    ? ($this->isOwner() ? route('mypage.attendances.index', ['song_id' => 'official-' . \App\Support\SeparateTitles::baseOf($song->id)]) : $this->separatedSongUrl($song->id, ['tab' => 'mine', 'user' => $this->statsUser->id]))
+                    : ($this->isOwner() ? route('mypage.attendances.index', ['song_id' => 'official-' . $song->id]) : route('songs.show', ['id' => $song->id, 'tab' => 'mine', 'user' => $this->statsUser->id])),
                 'title' => $song->title,
                 // ほかの人との曲のアーティスト表記（スタンプでは曲名のあとに灰色で出す）
                 'credit' => $song->credit,
@@ -638,7 +644,8 @@ class MyPageStatsController extends Controller
         return array_map(fn ($d) => $d['date'], $dates);
     }
 
-    private function heardStats($externalUser, string $setlistColumn, $setlists): array
+    // $separate = true（公式のアーティスト）のときは、別に数える表記（SeparateTitles）を仮の曲として数える
+    private function heardStats($externalUser, string $setlistColumn, $setlists, bool $separate = false): array
     {
         $setlists = $setlists->keyBy('id');
         $stats = [];
@@ -647,7 +654,8 @@ class MyPageStatsController extends Controller
             $setlist = $setlists[$attendance->$setlistColumn] ?? null;
             foreach (array_merge($setlist?->setlist ?? [], $setlist?->encore ?? []) as $position => $s) {
                 if (isset($s['song']) && is_numeric($s['song'])) {
-                    \App\Support\StampHeardOrder::add($stats, (int) $s['song'], $attendance->attended_date, $attendance->id, $position, $s['alternative_title'] ?? null);
+                    $songId = $separate ? \App\Support\SeparateTitles::idFor((int) $s['song'], $s['alternative_title'] ?? null) : (int) $s['song'];
+                    \App\Support\StampHeardOrder::add($stats, $songId, $attendance->attended_date, $attendance->id, $position, $s['alternative_title'] ?? null);
                 }
             }
         }

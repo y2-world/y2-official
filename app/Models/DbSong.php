@@ -20,6 +20,12 @@ class DbSong extends Model
         'sort_order',
         'album_id',
         'single_id',
+        // 別に数える表記（SeparateTitles）。セトリの別表記のうち、スタンプ帳・Analyze で別の曲のように数えるもの
+        'separate_titles',
+    ];
+
+    protected $casts = [
+        'separate_titles' => 'array',
     ];
 
     // セットリスト・Summary で「曲名 / アーティスト」と出すアーティスト（行が「アーティスト表記あり」のときだけ使われる）

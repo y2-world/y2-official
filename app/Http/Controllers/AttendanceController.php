@@ -93,6 +93,10 @@ class AttendanceController extends Controller
         $secondTab = null; // null=タブなし, 'mine'=自分の参加履歴
         if ($songId) {
             [$songKind, $songIdValue] = $this->splitRef($songId);
+            // 別曲として扱う表記の仮の曲（マイナスの id）は、元の曲をその表記で絞り込んで開く
+            if ($songKind === 'official' && is_numeric($songIdValue) && (int) $songIdValue < 0 && ($separatedTitle = \App\Support\SeparateTitles::titleOf((int) $songIdValue)) !== null) {
+                return redirect()->route('mypage.attendances.index', ['song_id' => 'official-' . \App\Support\SeparateTitles::baseOf((int) $songIdValue)] + $request->query() + ['title' => $separatedTitle]);
+            }
             $song = $songKind === 'official' ? DbSong::find($songIdValue) : UserSong::find($songIdValue);
 
             if ($song) {
@@ -180,7 +184,7 @@ class AttendanceController extends Controller
                 // Analyze のタブ：ほかの曲のページと同じ（db_songs._analyze）。聴いた記録は、このページの参加記録（$targetUser）で数える
                 $isUserArtist = $songKind !== 'official';
                 $songArtistId = (int) ($isUserArtist ? $song->user_artist_id : $song->artist_id);
-                $songStats = (new \App\Support\ArtistTopics($songArtistId, $isUserArtist))->songStats((int) $song->id);
+                $songStats = (new \App\Support\ArtistTopics($songArtistId, $isUserArtist, false))->songStats((int) $song->id);
                 // Yuki 本人は Yuki's Setlists で数える（上の $yukiHeard）
                 if ($songStats && $yukiHeard !== null) {
                     $songListens = \App\Support\ArtistTopics::songListens((int) $song->id, $yukiHeard);

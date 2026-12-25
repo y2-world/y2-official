@@ -105,6 +105,10 @@ class StatsController extends Controller
         $dbSongTotalsByArtist = DbSong::select('artist_id', DB::raw('count(*) as total'))
             ->groupBy('artist_id')
             ->pluck('total', 'artist_id');
+        // 別曲として扱う表記（SeparateTitles）も、スタンプ帳と同じく1曲として数える
+        foreach (\App\Support\SeparateTitles::countByArtist() as $separatedArtistId => $separatedCount) {
+            $dbSongTotalsByArtist[$separatedArtistId] = ($dbSongTotalsByArtist[$separatedArtistId] ?? 0) + $separatedCount;
+        }
         $playedDbSongIdsByArtist = $this->playedDbSongIdsByArtist();
         $stampBookSongStats = collect($artistIdsWithDbSongs->keys())
             ->map(function ($artistId) use ($dbSongTotalsByArtist, $playedDbSongIdsByArtist) {
@@ -678,7 +682,7 @@ class StatsController extends Controller
         $tourIds = $this->databaseConcertIds([$artistId]);
         $totalTours = $tourIds->count();
         $totalSetlistPatterns = DbSetlist::whereIn('tour_id', $tourIds)->count();
-        $totalSongs = DbSong::where('artist_id', $artistId)->count();
+        $totalSongs = DbSong::where('artist_id', $artistId)->count() + (\App\Support\SeparateTitles::countByArtist()[$artistId] ?? 0);
 
         // 回数はこのアーティストのライブだけ（組のアーティストのライブは曲の履歴・トピックスだけに入れる）
         $isCounted = $this->statsSongCounter($artistId, $tourIds);
@@ -687,7 +691,7 @@ class StatsController extends Controller
         foreach ($tourSetlists as $setlist) {
             foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $s) {
                 if (isset($s['song']) && $isCounted($s['song'], $setlist->tour_id)) {
-                    $uniqueSongIds[(int)$s['song']] = true;
+                    $uniqueSongIds[\App\Support\SeparateTitles::idFor((int) $s['song'], $s['alternative_title'] ?? null)] = true;
                 }
             }
         }
@@ -806,7 +810,7 @@ class StatsController extends Controller
         foreach ($tourSetlists as $setlist) {
             foreach (array_merge($setlist->setlist ?? [], $this->statsEncore($setlist, $excludeDoubleEncore)) as $s) {
                 if (isset($s['song']) && $isCounted($s['song'], $setlist->tour_id)) {
-                    $songId = (int)$s['song'];
+                    $songId = \App\Support\SeparateTitles::idFor((int) $s['song'], $s['alternative_title'] ?? null);
                     foreach ($this->statsCountUnits($setlist, $patternShows, $byShows) as $unit) {
                         $songTourCounts[$songId][$unit] = true;
                     }
@@ -820,8 +824,8 @@ class StatsController extends Controller
 
         $stats = [];
         foreach ($counts as $songId => $count) {
-            $song = DbSong::find($songId);
-            if ($song) $stats[] = ['song_id' => $songId, 'title' => $song->title, 'count' => $count];
+            $title = $this->dbSongTitle((int) $songId);
+            if ($title !== null) $stats[] = ['song_id' => $songId, 'title' => $title, 'count' => $count];
         }
 
         // ツアーで一度も演奏されていない曲をリストの最後に追加（演奏回数0）
@@ -831,6 +835,14 @@ class StatsController extends Controller
             ->get();
         foreach ($unplayedSongs as $song) {
             $stats[] = ['song_id' => $song->id, 'title' => $song->title, 'count' => 0];
+        }
+        // 別曲として扱う表記で、まだ演奏されていないもの
+        foreach (DbSong::where('artist_id', $artistId)->whereNotNull('separate_titles')->orderBy('id')->get() as $song) {
+            foreach (\App\Support\SeparateTitles::virtualsOf((int) $song->id) as $id => $title) {
+                if (!isset($songTourCounts[$id])) {
+                    $stats[] = ['song_id' => $id, 'title' => $title, 'count' => 0];
+                }
+            }
         }
 
         return $stats;
@@ -874,7 +886,7 @@ class StatsController extends Controller
             foreach (\App\Support\EncoreBlocks::doubleEncore((array) ($setlist->encore ?? [])) as $s) {
                 if (isset($s['song']) && $isCounted($s['song'], $setlist->tour_id)) {
                     foreach ($this->statsCountUnits($setlist, $patternShows, $byShows) as $unit) {
-                        $counts[(int)$s['song']][$unit] = true;
+                        $counts[\App\Support\SeparateTitles::idFor((int) $s['song'], $s['alternative_title'] ?? null)][$unit] = true;
                     }
                 }
             }
@@ -903,7 +915,7 @@ class StatsController extends Controller
             foreach ($this->statsEncore($setlist, $excludeDoubleEncore) as $s) {
                 if (isset($s['song']) && $isCounted($s['song'], $setlist->tour_id)) {
                     foreach ($this->statsCountUnits($setlist, $patternShows, $byShows) as $unit) {
-                        $counts[(int)$s['song']][$unit] = true;
+                        $counts[\App\Support\SeparateTitles::idFor((int) $s['song'], $s['alternative_title'] ?? null)][$unit] = true;
                     }
                 }
             }
@@ -915,8 +927,8 @@ class StatsController extends Controller
 
         $stats = [];
         foreach (array_slice($counts, 0, $limit, true) as $songId => $count) {
-            $song = DbSong::find($songId);
-            if ($song) $stats[] = ['song_id' => $songId, 'title' => $song->title, 'count' => $count];
+            $title = $this->dbSongTitle((int) $songId);
+            if ($title !== null) $stats[] = ['song_id' => $songId, 'title' => $title, 'count' => $count];
         }
         return $stats;
     }
@@ -933,7 +945,7 @@ class StatsController extends Controller
             $songs = $setlist->setlist ?? [];
             if (!empty($songs) && isset($songs[0]['song']) && $isCounted($songs[0]['song'], $setlist->tour_id)) {
                 foreach ($this->statsCountUnits($setlist, $patternShows, $byShows) as $unit) {
-                    $counts[(int)$songs[0]['song']][$unit] = true;
+                    $counts[\App\Support\SeparateTitles::idFor((int) $songs[0]['song'], $songs[0]['alternative_title'] ?? null)][$unit] = true;
                 }
             }
         }
@@ -944,8 +956,8 @@ class StatsController extends Controller
 
         $stats = [];
         foreach (array_slice($counts, 0, $limit, true) as $songId => $count) {
-            $song = DbSong::find($songId);
-            if ($song) $stats[] = ['song_id' => $songId, 'title' => $song->title, 'count' => $count];
+            $title = $this->dbSongTitle((int) $songId);
+            if ($title !== null) $stats[] = ['song_id' => $songId, 'title' => $title, 'count' => $count];
         }
         return $stats;
     }
@@ -1084,7 +1096,7 @@ class StatsController extends Controller
             foreach ($allSongs as $songData) {
                 if (isset($songData['song']) && is_numeric($songData['song'])) {
 
-                    $songId = (int)$songData['song'];
+                    $songId = $this->slSongKey($songData);
 
                     // このセットリスト内で初めて登場する場合のみカウント
                     if (!in_array($songId, $songsInThisSetlist)) {
@@ -1137,7 +1149,7 @@ class StatsController extends Controller
                         continue;
                     }
 
-                    $songId = (int)$songData['song'];
+                    $songId = $this->slSongKey($songData);
 
                     // このセットリスト内で初めて登場する場合のみ処理
                     if (!in_array($songId, $songsInThisSetlist)) {
@@ -1166,28 +1178,18 @@ class StatsController extends Controller
 
         // 全楽曲リスト（聴いた回数順）- 通常
         $allSongs = [];
-        $allSlSongs = SlSong::whereIn('id', array_keys($songPlayCounts + $songPlayCountsUnique))->get()->keyBy('id');
+        $allSlSongs = SlSong::whereIn('id', array_filter(array_keys($songPlayCounts + $songPlayCountsUnique), 'is_int'))->get()->keyBy('id');
         foreach ($songPlayCounts as $songId => $count) {
-            $setlistSong = $allSlSongs->get($songId);
-            if ($setlistSong) {
-                $allSongs[] = [
-                    'song_id' => $songId,
-                    'title' => $setlistSong->title,
-                    'count' => $count,
-                ];
+            if ($row = $this->slSongRow($songId, $count, $allSlSongs)) {
+                $allSongs[] = $row;
             }
         }
 
         // 全楽曲リスト（同名ツアー1回カウント）
         $allSongsUnique = [];
         foreach ($songPlayCountsUnique as $songId => $count) {
-            $setlistSong = $allSlSongs->get($songId);
-            if ($setlistSong) {
-                $allSongsUnique[] = [
-                    'song_id' => $songId,
-                    'title' => $setlistSong->title,
-                    'count' => $count,
-                ];
+            if ($row = $this->slSongRow($songId, $count, $allSlSongs)) {
+                $allSongsUnique[] = $row;
             }
         }
 
@@ -1310,6 +1312,44 @@ class StatsController extends Controller
         ));
     }
 
+    // Yuki's Setlists の曲を数えるときのキー。別曲として扱う表記（SeparateTitles）で聴いたものは「v仮の id」（元の曲とは別に数える）
+    private ?array $slToDbSongIds = null;
+
+    private function slSongKey(array $songData): int|string
+    {
+        $slSongId = (int) $songData['song'];
+        $this->slToDbSongIds ??= SlSong::whereNotNull('db_song_id')->pluck('db_song_id', 'id')->all();
+        if (isset($this->slToDbSongIds[$slSongId])) {
+            $id = \App\Support\SeparateTitles::idFor((int) $this->slToDbSongIds[$slSongId], $songData['alternative_title'] ?? null);
+            if ($id < 0) {
+                return 'v' . $id;
+            }
+        }
+
+        return $slSongId;
+    }
+
+    // 数えたキー（slSongKey）の一覧の1行。別曲として扱う表記は、その表記を曲名にする（リンクは Yuki's Setlists の元の曲）
+    private function slSongRow(int|string $key, int $count, $slSongs): ?array
+    {
+        if (is_string($key) && str_starts_with($key, 'v')) {
+            $id = (int) substr($key, 1);
+            $dbSongId = \App\Support\SeparateTitles::baseOf($id);
+            $slSongId = array_search($dbSongId, $this->slToDbSongIds ?? [], false);
+
+            return $slSongId === false ? null : ['song_id' => (int) $slSongId, 'title' => \App\Support\SeparateTitles::titleOf($id), 'count' => $count];
+        }
+        $slSong = $slSongs->get($key);
+
+        return $slSong ? ['song_id' => (int) $key, 'title' => $slSong->title, 'count' => $count] : null;
+    }
+
+    // Database のランキングの曲名（別曲として扱う表記はその表記）
+    private function dbSongTitle(int $songId): ?string
+    {
+        return $songId < 0 ? \App\Support\SeparateTitles::titleOf($songId) : DbSong::whereKey($songId)->value('title');
+    }
+
     // Most Listened Songs の集計（getArtistTopSongsの通常／同名ツアー1回カウントと同じ数え方）に、
     // DOUBLE ENCOREの扱いを加えたもの。$doubleEncore: 'exclude' = DOUBLE ENCOREを除く / 'only' = DOUBLE ENCOREだけ。
     // フェスの出演にはDOUBLE ENCOREが無いので、'exclude' ではそのまま数え、'only' では数えない
@@ -1335,18 +1375,18 @@ class StatsController extends Controller
             $key = $uniqueTour ? ($setlist->title ?? 'Unknown') : 'setlist-' . $setlist->id;
             foreach ($songs as $songData) {
                 if (isset($songData['song']) && is_numeric($songData['song'])) {
-                    $counts[(int) $songData['song']][$key] = true;
+                    $counts[$this->slSongKey($songData)][$key] = true;
                 }
             }
         }
         $counts = array_map('count', $counts);
         arsort($counts);
 
-        $titles = SlSong::whereIn('id', array_keys($counts))->pluck('title', 'id');
+        $slSongs = SlSong::whereIn('id', array_filter(array_keys($counts), 'is_int'))->get()->keyBy('id');
         $stats = [];
         foreach ($counts as $songId => $count) {
-            if (isset($titles[$songId])) {
-                $stats[] = ['song_id' => $songId, 'title' => $titles[$songId], 'count' => $count];
+            if ($row = $this->slSongRow($songId, $count, $slSongs)) {
+                $stats[] = $row;
             }
         }
 
@@ -1386,11 +1426,31 @@ class StatsController extends Controller
         $heard = function (int $slSongId, $setlist, int $position, array $songData) use (&$heardSl) {
             \App\Support\StampHeardOrder::add($heardSl, $slSongId, $setlist->date, $setlist->id, $position, $songData['alternative_title'] ?? null);
         };
+        $slSongToDbSongId = SlSong::sungBy($artistId)
+            ->whereNotNull('db_song_id')
+            ->pluck('db_song_id', 'id')
+            ->all();
+        // 別に数える表記（SeparateTitles）で聴いた曲は、その表記の仮の曲（マイナスの id）として数える。
+        // 仮の曲は Yuki's Setlists の曲の id の代わりにも同じ id を使い、そのまま Database の仮の曲につなぐ
+        $separated = function (array $songData) use (&$slSongToDbSongId) {
+            $slSongId = (int) $songData['song'];
+            if (!isset($slSongToDbSongId[$slSongId])) {
+                return $songData;
+            }
+            $id = \App\Support\SeparateTitles::idFor((int) $slSongToDbSongId[$slSongId], $songData['alternative_title'] ?? null);
+            if ($id < 0) {
+                $slSongToDbSongId[$id] = $id;
+                $songData['song'] = $id;
+            }
+
+            return $songData;
+        };
         foreach ($setlists as $setlist) {
             $encore = array_values((array) ($setlist->encore ?? []));
             $encoreBlocks = \App\Support\EncoreBlocks::blockIndexes($encore);
             foreach (array_merge($setlist->setlist ?? [], $encore) as $position => $songData) {
                 if (isset($songData['song']) && is_numeric($songData['song'])) {
+                    $songData = $separated($songData);
                     $heard((int) $songData['song'], $setlist, $position, $songData);
                     $playedSlSongIdsNormal[(int)$songData['song']] = true;
                     $encoreIndex = $position - count($setlist->setlist ?? []);
@@ -1407,6 +1467,7 @@ class StatsController extends Controller
             $fesSongs = $this->flattenFesSongs(array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []));
             foreach ($fesSongs as $position => $songData) {
                 if (isset($songData['song']) && is_numeric($songData['song'])) {
+                    $songData = $separated($songData);
                     $heard((int) $songData['song'], $setlist, $position, $songData);
                     $playedSlSongIdsFes[(int)$songData['song']] = true;
                     $playedSlSongIdsOutsideDoubleEncore[(int)$songData['song']] = true;
@@ -1414,10 +1475,6 @@ class StatsController extends Controller
                 }
             }
         }
-
-        $slSongToDbSongId = SlSong::sungBy($artistId)
-            ->whereNotNull('db_song_id')
-            ->pluck('db_song_id', 'id');
 
         $playedDbSongIds = [];
         $fesOnlyDbSongIds = [];
@@ -1458,11 +1515,13 @@ class StatsController extends Controller
 
         $stampFilters = $this->stampDiscographyFilters((int)$artistId);
 
-        $dbSongs = DbSong::where('artist_id', $artistId)->orderBy('sort_order')->get();
+        $dbSongs = $this->withSeparatedSongs(DbSong::where('artist_id', $artistId)->orderBy('sort_order')->get());
         $performed = $this->performedStats((int) $artistId);
         $stamps = $dbSongs->map(function (DbSong $song) use ($playedDbSongIds, $everPerformedDbSongIds, $fesOnlyDbSongIds, $hikigatariDbSongIds, $firstDatesDb, $stampFilters, $heardDb, $performed) {
             return \App\Support\StampHeardOrder::attributes($heardDb[$song->id] ?? null) + [
                 'song_id' => $song->id,
+                // 別に数える表記の仮の曲は、元の曲のページをその表記で絞り込んで開く
+                'song_url' => $song->id < 0 ? $this->separatedSongUrl($song->id, ['tab' => 'mine']) : null,
                 'performed_last' => $performed[$song->id]['performed_last'] ?? null,
                 'performed_count' => $performed[$song->id]['performed_count'] ?? 0,
                 'performed_last_title' => $performed[$song->id]['performed_last_title'] ?? '',

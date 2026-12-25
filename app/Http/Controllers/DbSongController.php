@@ -94,6 +94,13 @@ class DbSongController extends Controller
      */
     public function show(Request $request, $id)
     {
+        // 別曲として扱う表記の仮の曲（マイナスの id。stats・スタンプ帳のリンク）は、元の曲のページをその表記で絞り込んで開く
+        if (is_numeric($id) && (int) $id < 0) {
+            $title = \App\Support\SeparateTitles::titleOf((int) $id);
+            abort_if($title === null, 404);
+
+            return redirect()->route('songs.show', ['id' => \App\Support\SeparateTitles::baseOf((int) $id)] + $request->query() + ['title' => $title]);
+        }
         $songs = DbSong::findOrFail($id);
 
         // 関連する DbSetlist を tour 付きで取得してフィルター
@@ -154,19 +161,43 @@ class DbSongController extends Controller
 
         // Analyze のタブ：アーティストの stats と同じ決まりで、この曲の演奏の stats（ArtistTopics::songStats）。
         // ログイン中は、2つ目のタブと同じ人（Yuki は Yuki's Setlists、ほかの人はマイページの参加記録）の聴いた記録も出す
-        $songStats = (new \App\Support\ArtistTopics((int) $songs->artist_id))->songStats((int) $songs->id);
+        $songStats = (new \App\Support\ArtistTopics((int) $songs->artist_id, false, false))->songStats((int) $songs->id);
         $songListens = null;
+        $heardShows = null;
         if ($songStats && $secondTab === 'yuki') {
-            $yukiHeardShows = (new StatsController())
+            $heardShows = (new StatsController())
                 ->yukiHeard($songs->artist, \App\Models\SlSetlist::where('date', '<=', now()->toDateString())->get())['heard'];
-            $songListens = \App\Support\ArtistTopics::songListens((int) $songs->id, $yukiHeardShows);
-            // Yuki's Listens は回数の順位も出す（Yuki's Setlists の曲のページと同じ）
-            if ($songListens && ($rank = \App\Support\ArtistTopics::listenRank((int) $songs->id, $yukiHeardShows))) {
-                $songListens['count_rank'] = $rank;
-            }
         } elseif ($songStats && $secondTab === 'mine') {
-            $songListens = \App\Support\ArtistTopics::songListens((int) $songs->id, \App\Support\ArtistTopics::heardFromAttendances(
-                $externalUser->attendances()->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($q) => $q->ofSongArtist($songs->artist_id))->get()));
+            $heardShows = \App\Support\ArtistTopics::heardFromAttendances(
+                $externalUser->attendances()->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($q) => $q->ofSongArtist($songs->artist_id))->get());
+        }
+        // 聴いた記録。Yuki's Listens は回数の順位も出す（Yuki's Setlists の曲のページと同じ）
+        $listensOf = function (int $songId, ?array $heard) use ($secondTab) {
+            $listens = $heard === null ? null : \App\Support\ArtistTopics::songListens($songId, $heard);
+            if ($listens && $secondTab === 'yuki' && ($rank = \App\Support\ArtistTopics::listenRank($songId, $heard))) {
+                $listens['count_rank'] = $rank;
+            }
+
+            return $listens;
+        };
+        $songListens = $listensOf((int) $songs->id, $heardShows);
+        // 別曲として扱う表記（SeparateTitles）がある曲は、Analyze に「All / 曲名 / 表記」のタブを出す。
+        // All はいままでどおりまとめた数字、曲名はその表記以外、表記はその表記だけで数える（演奏・視聴の記録がある表記だけ）
+        $analyzeTitles = [];
+        $separatedTitles = \App\Support\SeparateTitles::virtualsOf((int) $songs->id);
+        if ($songStats && $separatedTitles) {
+            $splitTopics = new \App\Support\ArtistTopics((int) $songs->artist_id, false, true);
+            $splitHeard = $heardShows === null ? null : \App\Support\SeparateTitles::splitHeard($heardShows);
+            foreach ([(int) $songs->id => $songs->title] + $separatedTitles as $id => $label) {
+                $stats = $splitTopics->songStats($id);
+                $listens = $listensOf($id, $splitHeard);
+                if ($stats || $listens) {
+                    $analyzeTitles[] = ['label' => $label, 'songStats' => $stats, 'songListens' => $listens];
+                }
+            }
+            if ($analyzeTitles) {
+                array_unshift($analyzeTitles, ['label' => 'All', 'songStats' => $songStats, 'songListens' => $songListens]);
+            }
         }
         if ($songStats && $request->query('tab') === 'analyze') {
             $initialTab = 'analyze';
@@ -280,6 +311,7 @@ class DbSongController extends Controller
         return view('db_songs.show', compact(
             'songStats',
             'songListens',
+            'analyzeTitles',
             'secondTabLabel',
             'listensLabel',
             'userParam',

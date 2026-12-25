@@ -16,7 +16,7 @@
             @endif
         </div>
     @else
-        <div class="stamp-mark is-stacked {{ $order < count($stampLayers) - 1 ? 'is-older' : '' }} stamp-mark-layer stamp-mark-layer-{{ $layer['kind'] }} stamp-mark-layer-p{{ (int) ($stamp['song_id'] ?? 0) % 4 }}" style="--stamp-order: {{ $order }};" title="{{ $layerLabels[$layer['kind']] }}">
+        <div class="stamp-mark is-stacked {{ $order < count($stampLayers) - 1 ? 'is-older' : '' }} stamp-mark-layer stamp-mark-layer-{{ $layer['kind'] }} stamp-mark-layer-p{{ abs((int) ($stamp['song_id'] ?? 0)) % 4 }}" style="--stamp-order: {{ $order }};" title="{{ $layerLabels[$layer['kind']] }}">
             @if ($layer['kind'] === 'hikigatari')
                 <span class="stamp-mark-text"><i class="fa-solid fa-guitar"></i></span>
             @else

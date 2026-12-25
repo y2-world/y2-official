@@ -27,11 +27,19 @@ class ArtistTopics
     private ?array $singleIdsCache = null;
 
     // $userArtist = true のときは、マイページで作ったアーティスト（user_songs / user_concerts / user_setlists / user_singles / user_albums）で計算する
-    public function __construct(private int $artistId, private bool $userArtist = false)
+    // 別曲として扱う表記（SeparateTitles。公式の曲だけ）は、別の曲（仮のマイナスの id）として数える。
+    // $splitTitles = false のときだけ、元の曲にまとめて数える（曲のページの Analyze の All など）
+    public function __construct(private int $artistId, private bool $userArtist = false, private bool $splitTitles = true)
     {
         $songModel = $userArtist ? \App\Models\UserSong::class : DbSong::class;
         $tourModel = $userArtist ? \App\Models\UserConcert::class : DbConcert::class;
         $this->songs = $songModel::where($this->artistColumn(), $artistId)->pluck('title', 'id')->all();
+        $this->splitTitles = $splitTitles && !$userArtist;
+        if ($this->splitTitles) {
+            foreach (array_keys($this->songs) as $songId) {
+                $this->songs += SeparateTitles::virtualsOf((int) $songId);
+            }
+        }
         $today = now()->toDateString();
         // Database のアーティストは、組になっているアーティスト（ソロプロジェクトと、そのグループ）のライブで演奏した自分の曲も数える。
         // ランキング（ComputesDbSongStamps::crossoverTourArtistIds）と同じ。曲は自分の曲（$this->songs）だけに絞る
@@ -52,7 +60,7 @@ class ArtistTopics
             $this->setlistsByTour[$tourId][] = $setlist;
             foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $item) {
                 if ($this->isSong($item)) {
-                    $this->toursBySong[(int) $item['song']][$tourId] = true;
+                    $this->toursBySong[$this->itemSongId($item)][$tourId] = true;
                 }
             }
         }
@@ -73,6 +81,29 @@ class ArtistTopics
     private function isSong($item): bool
     {
         return is_numeric($item['song'] ?? null) && isset($this->songs[(int) $item['song']]);
+    }
+
+    // 盤の曲の id。$splitTitles なら、別曲として扱う表記で収録された曲（例外の欄がその表記）は仮の id（スタンプ帳の絞り込みと同じ）
+    private function trackSongId(array $track): int
+    {
+        return $this->splitTitles ? SeparateTitles::idFor((int) $track['id'], $track['exception'] ?? null) : (int) $track['id'];
+    }
+
+    // 参加記録（$heard・$show）の曲を、別曲として扱う表記なら仮の id に置き換える
+    private function splitHeard(array $heard): array
+    {
+        return $this->splitTitles ? SeparateTitles::splitHeard($heard) : $heard;
+    }
+
+    private function splitShow(array $show): array
+    {
+        return $this->splitTitles ? SeparateTitles::splitHeard([$show])[0] : $show;
+    }
+
+    // セトリの曲の id（isSong の曲だけに使う）。$splitTitles なら、別に数える表記は仮の id
+    private function itemSongId(array $item): int
+    {
+        return $this->splitTitles ? SeparateTitles::idFor((int) $item['song'], $item['alternative_title'] ?? null) : (int) $item['song'];
     }
 
     private function tourInfo(int $tourId): array
@@ -201,7 +232,7 @@ class ArtistTopics
         foreach ($setlists as $setlist) {
             foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $item) {
                 if ($this->isSong($item)) {
-                    $positions[(int) $item['song']] ??= $n;
+                    $positions[$this->itemSongId($item)] ??= $n;
                 }
                 $n++;
             }
@@ -248,7 +279,7 @@ class ArtistTopics
             }
             foreach ($tracks as $track) {
                 if (is_numeric($track['id'] ?? null)) {
-                    $ids[(int) $track['id']] = true;
+                    $ids[$this->trackSongId($track)] = true;
                 }
             }
         }
@@ -269,7 +300,7 @@ class ArtistTopics
                 $main = array_values(array_filter($setlist->setlist ?? [], fn ($item) => $this->isSong($item) && empty($item['medley'])));
                 if ($main) {
                     foreach ($patternShows === null ? [$tourId] : ($patternShows[$setlist->id] ?? []) as $unit) {
-                        $counts[(int) end($main)['song']][$unit] = true;
+                        $counts[$this->itemSongId(end($main))][$unit] = true;
                     }
                 }
             }
@@ -352,7 +383,7 @@ class ArtistTopics
         foreach ($patterns as $pattern) {
             foreach (array_merge($pattern->setlist ?? [], $pattern->encore ?? []) as $item) {
                 if ($this->isSong($item)) {
-                    $songIds[(int) $item['song']] = true;
+                    $songIds[$this->itemSongId($item)] = true;
                 }
             }
         }
@@ -396,11 +427,12 @@ class ArtistTopics
     // ライブのページの Analyze の Yet to Hear：このライブで演奏された曲のうち、まだ生で聴いていない曲（notYetHeard を、このライブの曲に絞ったもの。並びも同じ）
     public function tourNotYetHeard(int $tourId, array $heard): array
     {
+        $heard = $this->splitHeard($heard);
         $songIds = [];
         foreach ($this->setlistsByTour[$tourId] ?? [] as $pattern) {
             foreach (array_merge($pattern->setlist ?? [], $pattern->encore ?? []) as $item) {
                 if ($this->isSong($item)) {
-                    $songIds[(int) $item['song']] = true;
+                    $songIds[$this->itemSongId($item)] = true;
                 }
             }
         }
@@ -421,7 +453,7 @@ class ArtistTopics
         $today = now()->toDateString();
         $endOf = fn ($tourId) => substr($this->tours[$tourId]->date2 ?? $this->tours[$tourId]->date1, 0, 10);
         $this->releaseDates ??= $this->releaseDates();
-        $released = $this->releaseDates[$songId] ?? null;
+        $released = $this->releaseDates[$songId] ?? $this->releaseDates[SeparateTitles::baseOf($songId)] ?? null;
 
         // 演奏したツアー・ライブの数の順位（演奏したことのある曲の中で）
         $tourCounts = array_map('count', $this->toursBySong);
@@ -454,7 +486,7 @@ class ArtistTopics
                 foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $item) {
                     if ($this->isSong($item)) {
                         foreach ($patternShows[$setlist->id] ?? ['pattern-' . $setlist->id] as $unit) {
-                            $showsBySong[(int) $item['song']][$unit] = true;
+                            $showsBySong[$this->itemSongId($item)][$unit] = true;
                         }
                     }
                 }
@@ -590,6 +622,8 @@ class ArtistTopics
     // returns・debuts は全セットリスト登録済のアーティストで、その公演のツアーのセトリが Database にあるときだけ（tourStats の lateDebuts などは登録済のときだけ）
     public function attendanceSummary(array $show, array $heard): array
     {
+        $heard = $this->splitHeard($heard);
+        $show = $this->splitShow($show);
         ['firstHeard' => $firstHeard, 'welcomeBack' => $welcomeBack, 'mostListened' => $mostListened, 'notListenedSince' => $notListenedSince] = static::personalListens($show, $heard, $this->songs, fn ($songId, $date) => $this->isNewSong($songId, $date));
         $returns = $debuts = [];
         foreach (array_unique($show['song_ids']) as $songId) {
@@ -651,6 +685,7 @@ class ArtistTopics
     // 自分が聴いた「久しぶり」：参加した公演で聴いた曲が、その前のツアーから何年ぶりの演奏だったか（長い順）
     public function heardRevivals(array $heard): array
     {
+        $heard = $this->splitHeard($heard);
         $rows = [];
         foreach ($heard as $show) {
             foreach (array_unique($show['song_ids']) as $songId) {
@@ -684,6 +719,7 @@ class ArtistTopics
     // 自分が聴いた中で久しぶりに聴いた曲：自分の参加記録の中で、前に聴いてから次に聴くまでがいちばん空いた曲（長い順）
     public function welcomeBack(array $heard): array
     {
+        $heard = $this->splitHeard($heard);
         usort($heard, fn ($a, $b) => strcmp($a['date'], $b['date']));
         $last = [];
         $rows = [];
@@ -711,6 +747,7 @@ class ArtistTopics
     // 自分が聴いた曲で、最後に聴いてからいちばん長い間聴いていない曲（Long Time No Play の自分の版）：最後に聴いた日から今日までが長い順
     public function personalDormant(array $heard, int $limit = 50): array
     {
+        $heard = $this->splitHeard($heard);
         $today = now()->toDateString();
         $last = [];
         foreach ($heard as $show) {
@@ -743,11 +780,13 @@ class ArtistTopics
     // ['single' => 'Singles', 'album-ID' => 'アルバム名', 'color:ID' => 'Themes のタイトル', 'all' => 'スタンプ帳'] の形（キーはスタンプ帳の絞り込みの値）
     public function completedBy(array $show, array $heard, ?int $userId = null): array
     {
+        $heard = $this->splitHeard($heard);
+        $show = $this->splitShow($show);
         // 絞り込みの値 => [タイトル, 曲 ID]（曲はこのアーティストの曲だけ数える）
         $groups = ['single' => ['Singles', array_keys($this->singleSongIds())]];
         $albumModel = $this->discModels()[1];
         foreach ($albumModel::where($this->artistColumn(), $this->artistId)->orderBy('date')->orderBy('id')->get(['id', 'title', 'tracklist']) as $album) {
-            $groups['album-' . $album->id] = [$album->title, array_map(fn ($track) => (int) $track['id'], array_filter($album->tracklist ?? [], fn ($track) => is_numeric($track['id'] ?? null)))];
+            $groups['album-' . $album->id] = [$album->title, array_map(fn ($track) => $this->trackSongId($track), array_filter($album->tracklist ?? [], fn ($track) => is_numeric($track['id'] ?? null)))];
         }
         if ($userId) {
             $labels = \App\Models\StampColor::where('external_user_id', $userId)->pluck('label', 'id');
@@ -791,6 +830,7 @@ class ArtistTopics
     // filter はスタンプ帳の絞り込みの値（?filter=。single / album-ID）。'albums_before' は、発売から1年以内にライブに行っていないアルバムだけ（チェックボックスで切り替える）
     public function albumProgress(array $heard): array
     {
+        $heard = $this->splitHeard($heard);
         $heardIds = [];
         foreach ($heard as $show) {
             foreach ($show['song_ids'] as $songId) {
@@ -810,7 +850,7 @@ class ArtistTopics
             if ($album->best || $album->special || $album->mini) {
                 continue;
             }
-            $ids = array_map(fn ($track) => (int) $track['id'], array_filter($album->tracklist ?? [], fn ($track) => is_numeric($track['id'] ?? null)));
+            $ids = array_map(fn ($track) => $this->trackSongId($track), array_filter($album->tracklist ?? [], fn ($track) => is_numeric($track['id'] ?? null)));
             $album = $row($album->title, $album->date ? substr((string) $album->date, 0, 10) : null, 'album-' . $album->id, $ids);
             if ($album['total']) {
                 $rows[] = $album;
@@ -850,6 +890,7 @@ class ArtistTopics
     // $excludeEvents：種類が「イベント」（type 2）のライブを数えない（イベントでだけ演奏した曲は出さない）
     public function notYetHeard(array $heard, bool $excludeDoubleEncore = false, bool $excludeEvents = false): array
     {
+        $heard = $this->splitHeard($heard);
         $heardIds = [];
         foreach ($heard as $show) {
             foreach ($show['song_ids'] as $songId) {
@@ -863,7 +904,7 @@ class ArtistTopics
                 foreach ($setlists as $setlist) {
                     foreach (array_merge($setlist->setlist ?? [], EncoreBlocks::withoutDoubleEncore($setlist->encore ?? [])) as $item) {
                         if ($this->isSong($item)) {
-                            $normalTours[(int) $item['song']][$tourId] = true;
+                            $normalTours[$this->itemSongId($item)][$tourId] = true;
                         }
                     }
                 }
@@ -900,6 +941,7 @@ class ArtistTopics
     // 聴けて当たり前なので除く
     public function recentFirstListens(array $heard, bool $excludeNew = true): array
     {
+        $heard = $this->splitHeard($heard);
         usort($heard, fn ($a, $b) => strcmp($a['date'], $b['date']));
         $first = [];
         foreach ($heard as $show) {
@@ -947,10 +989,17 @@ class ArtistTopics
                 $date = substr((string) $disc->date, 0, 10);
                 foreach ($disc->tracklist ?? [] as $track) {
                     if (is_numeric($track['id'] ?? null)) {
-                        $id = (int) $track['id'];
+                        // 別曲として扱う表記で収録された盤（例外の欄がその表記）は、その表記の仮の曲の発売日にする
+                        $id = $this->splitTitles ? SeparateTitles::idFor((int) $track['id'], $track['exception'] ?? null) : (int) $track['id'];
                         $dates[$id] = isset($dates[$id]) ? min($dates[$id], $date) : $date;
                     }
                 }
+            }
+        }
+        // その表記で収録された盤が無ければ、元の曲の発売日
+        foreach (array_keys($this->songs) as $id) {
+            if ($id < 0 && !isset($dates[$id]) && isset($dates[SeparateTitles::baseOf($id)])) {
+                $dates[$id] = $dates[SeparateTitles::baseOf($id)];
             }
         }
 
@@ -961,6 +1010,7 @@ class ArtistTopics
     // new: そのライブの時点で新曲かどうか（「新曲を除く」用）
     public function firstHeardTimeline(array $heard): array
     {
+        $heard = $this->splitHeard($heard);
         usort($heard, fn ($a, $b) => strcmp($a['date'], $b['date']));
         $seen = [];
         $timeline = [];

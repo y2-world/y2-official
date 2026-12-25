@@ -7296,6 +7296,9 @@ tr.table-empty-row > td {
         right: auto;
     }
 }
+/* 見出しブロックの右下に並べるアイコン（編集・パターン一覧・虫眼鏡）。ペンは左 */
+.database-hero-icons { position: absolute; bottom: -14px; right: 8px; display: flex; gap: 8px; z-index: 2; }
+.database-hero-icons .database-edit-button { position: relative; top: auto; right: auto; bottom: auto; left: auto; }
 
 /* マイページのトップ：幅は参加記録のページの曲リスト（.attendance-setlist-cards）と同じ。PC は最大 770px で中央 */
 .mypage-hub-content {
@@ -7352,4 +7355,31 @@ tr.table-empty-row > td {
     max-width: 770px;
     margin-left: auto !important;
     margin-right: auto !important;
+}
+
+/* タブ・表記の切り替えボタン：押したときにフォーカスの太い枠を出さない（選んでいるタブは色で分かる） */
+.song-performance-tab-btn:focus,
+.song-title-filter-btn:focus,
+.song-analyze-title-btn:focus,
+.setlist-row-tab-btn:focus,
+.live-analyze-tab-btn:focus,
+.summary-row-tab:focus,
+.fes-lineup-artist:focus,
+.live-tab-btn:focus,
+.live-artist-tab-btn:focus,
+.stats-tab-btn:focus {
+    outline: none;
+    box-shadow: none;
+}
+.song-performance-tab-btn,
+.song-title-filter-btn,
+.song-analyze-title-btn,
+.setlist-row-tab-btn,
+.live-analyze-tab-btn,
+.summary-row-tab,
+.fes-lineup-artist,
+.live-tab-btn,
+.live-artist-tab-btn,
+.stats-tab-btn {
+    -webkit-tap-highlight-color: transparent;
 }

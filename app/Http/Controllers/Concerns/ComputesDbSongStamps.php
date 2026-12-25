@@ -45,7 +45,8 @@ trait ComputesDbSongStamps
         foreach ($tourSetlists as $setlist) {
             foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $s) {
                 if (isset($s['song']) && is_numeric($s['song']) && ($songArtistIds[(int)$s['song']] ?? null) === $artistId) {
-                    $everPerformedDbSongIds[(int)$s['song']] = true;
+                    // 別に数える表記（SeparateTitles）は、その表記の仮の曲として数える
+                    $everPerformedDbSongIds[\App\Support\SeparateTitles::idFor((int) $s['song'], $s['alternative_title'] ?? null)] = true;
                 }
             }
         }
@@ -85,6 +86,10 @@ trait ComputesDbSongStamps
                 $songId = is_numeric($s['song'] ?? null) ? (int) $s['song'] : null;
                 if (!$date || $songId === null || !isset($songIds[$songId])) {
                     continue;
+                }
+                // 別に数える表記（SeparateTitles。公式の曲だけ）は、その表記の仮の曲として数える
+                if (!$userArtist) {
+                    $songId = \App\Support\SeparateTitles::idFor($songId, $s['alternative_title'] ?? null);
                 }
                 // そのとき演奏した表記（セトリの alternative_title。無ければ曲名で ''）
                 $title = trim((string) ($s['alternative_title'] ?? ''));
@@ -175,8 +180,17 @@ trait ComputesDbSongStamps
         $albumModel = $userArtist ? \App\Models\UserAlbum::class : DbAlbum::class;
         $artistColumn = $userArtist ? 'user_artist_id' : 'artist_id';
 
+        // 別曲として扱う表記（SeparateTitles）で収録されている曲（例外の欄がその表記）は、その表記の仮の曲として入れる
         $songTracks = fn ($tracklist) => collect($tracklist ?? [])
-            ->filter(fn ($track) => is_numeric($track['id'] ?? null));
+            ->filter(fn ($track) => is_numeric($track['id'] ?? null))
+            ->map(function ($track) use ($userArtist) {
+                if (!$userArtist && ($id = \App\Support\SeparateTitles::idFor((int) $track['id'], $track['exception'] ?? null)) < 0) {
+                    $track['id'] = $id;
+                    unset($track['exception']);
+                }
+
+                return $track;
+            });
 
         $singleTitleTracks = $singleModel::where($artistColumn, $artistId)->orderBy('date')->orderBy('id')->get()
             ->flatMap(function ($single) use ($songTracks) {
@@ -261,6 +275,28 @@ trait ComputesDbSongStamps
 
     // 長押しで選べるバージョン（[title_key => 表記]）。シングル・アルバムの表記（カップリングも）と、ライブで演奏した別表記。
     // ライブの表記は文字が長いことがあるので、表記から作った印（live-…）を title_key にする
+    // スタンプ帳の曲：アーティストの曲に、別に数える表記（SeparateTitles）の仮の曲を元の曲のすぐ後に足す。
+    // 仮の曲は id がマイナス、曲名がその表記（保存はしない）
+    private function withSeparatedSongs($dbSongs)
+    {
+        return $dbSongs->flatMap(function (DbSong $song) {
+            $songs = [$song];
+            foreach (\App\Support\SeparateTitles::virtualsOf((int) $song->id) as $id => $title) {
+                $virtual = new DbSong();
+                $virtual->forceFill(['id' => $id, 'title' => $title, 'credit' => $song->credit, 'artist_id' => $song->artist_id, 'sort_order' => $song->sort_order]);
+                $songs[] = $virtual;
+            }
+
+            return $songs;
+        })->values();
+    }
+
+    // 仮の曲のスタンプのリンク：元の曲のページを、その表記で絞り込んで開く
+    private function separatedSongUrl(int $id, array $query = []): string
+    {
+        return route('songs.show', ['id' => \App\Support\SeparateTitles::baseOf($id)] + $query + ['title' => \App\Support\SeparateTitles::titleOf($id)]);
+    }
+
     private function stampVersions(int $songId, array $filters, array $performedTitles): array
     {
         $versions = $this->stampTrackTitles($songId, $filters) + ($filters['single_versions'][$songId] ?? []);
@@ -303,7 +339,8 @@ trait ComputesDbSongStamps
 
             foreach ($allSongs as $songData) {
                 if (isset($songData['song']) && is_numeric($songData['song'])) {
-                    $playedSlSongIds[(int)$songData['song']] = true;
+                    // 聴いた表記も持っておく（別曲として扱う表記は、その表記の仮の曲として数える）
+                    $playedSlSongIds[(int)$songData['song']][trim((string) ($songData['alternative_title'] ?? ''))] = true;
                 }
             }
         }
@@ -312,10 +349,11 @@ trait ComputesDbSongStamps
         SlSong::whereNotNull('db_song_id')->select('id', 'artist_id', 'co_artist_ids', 'db_song_id')
             ->get()
             ->each(function (SlSong $slSong) use ($playedSlSongIds, &$playedDbSongIdsByArtist) {
-                if (isset($playedSlSongIds[$slSong->id])) {
+                foreach (array_keys($playedSlSongIds[$slSong->id] ?? []) as $title) {
+                    $dbSongId = \App\Support\SeparateTitles::idFor((int) $slSong->db_song_id, (string) $title);
                     // 2人以上で歌った曲は、歌った人それぞれ
                     foreach ($slSong->performerIds() as $performerId) {
-                        $playedDbSongIdsByArtist[$performerId][(int)$slSong->db_song_id] = true;
+                        $playedDbSongIdsByArtist[$performerId][$dbSongId] = true;
                     }
                 }
             });

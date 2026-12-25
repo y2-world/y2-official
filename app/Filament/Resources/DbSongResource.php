@@ -58,6 +58,14 @@ class DbSongResource extends Resource
                     ->label('アーティスト表記名')
                     ->placeholder('例：絢香 × コブクロ')
                     ->maxLength(255),
+                // 別に数える表記：ライブで使った別表記のうち、スタンプ帳・曲のページの Analyze で別の曲のように数えるもの（SeparateTitles）。
+                // 曲は1つのまま（曲一覧・回数・収録はまとめたまま）。別表記がある曲だけ出す
+                Forms\Components\CheckboxList::make('separate_titles')
+                    ->label('別曲として扱う')
+                    ->options(fn (?Model $record) => $record ? \App\Support\SeparateTitles::optionsFor($record) : [])
+                    ->visible(fn (?Model $record) => $record && \App\Support\SeparateTitles::optionsFor($record))
+                    ->dehydrateStateUsing(fn ($state) => array_values((array) $state) ?: null)
+                    ->columnSpanFull(),
                 Forms\Components\Textarea::make('text')
                     ->label('説明')
                     ->rows(5)
