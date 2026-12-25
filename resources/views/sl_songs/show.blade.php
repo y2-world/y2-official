@@ -37,10 +37,18 @@
                 @include('db_songs._song_info', ['dbSong' => $dbSong, 'hideCredit' => true])
             @endif
 
-            {{-- 虫眼鏡アイコン（SP表示のみ、見出しブロックの右下）：押すとフォームが開き、ボタン自体は隠れる --}}
-            <button type="button" id="spSearchButtonSetlistSong" class="sp" onclick="document.getElementById('spSearchButtonSetlistSong').style.display='none'; document.getElementById('spSearchFormSetlistSong').style.display='block';" style="position: absolute; bottom: -14px; right: 8px; background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
+            {{-- 見出しブロックの右下のアイコン：編集（管理画面のこの曲の編集へ。Database の曲のページと同じく Yuki でログインしているときだけ）と虫眼鏡（SP表示のみ） --}}
+            <div class="database-hero-icons">
+            @if (\App\Support\YukiSetlistRows::viewerIsYuki() || (auth('web')->check() && !auth('web')->user()->external_user_id))
+                <a href="{{ route('filament.admin.resources.sl-songs.edit', ['record' => $song->id]) }}" class="database-edit-button" target="_blank" rel="noopener" aria-label="管理画面で編集" title="管理画面で編集">
+                    <i class="fa-solid fa-pen"></i>
+                </a>
+            @endif
+            {{-- 虫眼鏡アイコン（SP表示のみ）：押すとフォームが開き、ボタン自体は隠れる --}}
+            <button type="button" id="spSearchButtonSetlistSong" class="sp" onclick="document.getElementById('spSearchButtonSetlistSong').style.display='none'; document.getElementById('spSearchFormSetlistSong').style.display='block';" style="background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
                 <i class="fa-solid fa-magnifying-glass" style="font-size: 14px;"></i>
             </button>
+            </div>
 
             {{-- 検索フォーム（SP表示） --}}
             <div class="sp" id="spSearchFormSetlistSong" style="margin-top: 10px; display: none;">
