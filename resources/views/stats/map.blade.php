@@ -284,6 +284,12 @@
     .venue-map-pref { stroke: #a9aedd; stroke-width: 0.6; stroke-linejoin: round; }
     .venue-map-pref { cursor: pointer; }
     .venue-map-pref.is-visited:hover, .venue-map-pref.is-visited-other:hover { filter: brightness(0.92); }
+    /* マウスを乗せたところ：行っていない都道府県・国も色を少し濃くし、名前と回数をすぐ出す（PCだけ） */
+    @media (hover: hover) {
+        .venue-map-pref:hover { filter: brightness(0.92); }
+    }
+    .venue-map-tip { position: fixed; z-index: 1000; pointer-events: none; padding: 4px 10px; border-radius: 8px; background: rgba(45, 55, 72, 0.92); color: #fff; font-size: 0.8rem; font-weight: normal; white-space: nowrap; transform: translate(-50%, calc(-100% - 12px)); }
+    .venue-map-tip[hidden] { display: none; }
     /* パネルの「行った」 */
     .venue-map-panel { position: relative; }
     .venue-map-visited { position: absolute; top: 14px; right: 14px; z-index: 2; width: 36px; height: 36px; border-radius: 50%; border: 1px solid #e2e4f0; background: #fff; color: #c3c6d6; display: flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease; }
@@ -718,6 +724,32 @@
         if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; }
     }, true);
     apply();
+
+    // マウスを乗せたら、都道府県・国の名前と回数をすぐ出す（ブラウザの遅い吹き出しの代わり。<title> の文を使う）
+    if (window.matchMedia('(hover: hover)').matches) {
+        var tip = document.createElement('div');
+        tip.className = 'venue-map-tip';
+        tip.hidden = true;
+        document.body.appendChild(tip);
+        svg.querySelectorAll('.venue-map-pref').forEach(function (el) {
+            var t = el.querySelector('title');
+            if (!t) return;
+            el.dataset.tip = t.textContent.trim();
+            el.dataset.tipName = el.dataset.tip.replace(/\s*\d+回$/, '');
+            el.setAttribute('aria-label', el.dataset.tip);
+            t.remove();
+        });
+        svg.addEventListener('mousemove', function (e) {
+            var el = e.target.closest('.venue-map-pref');
+            if (!el || !el.dataset.tip || mouse) { tip.hidden = true; return; }
+            // ライブ以外で行った所（黄色）は「0回」を付けず、名前だけ
+            tip.textContent = el.classList.contains('is-visited-other') && !el.classList.contains('is-visited') && showVisited() ? el.dataset.tipName : el.dataset.tip;
+            tip.style.left = e.clientX + 'px';
+            tip.style.top = e.clientY + 'px';
+            tip.hidden = false;
+        });
+        svg.addEventListener('mouseleave', function () { tip.hidden = true; });
+    }
 
     // ランキングから来たとき（?pref=13）は、その都道府県を開いておく
     var initial = @json($selected);
