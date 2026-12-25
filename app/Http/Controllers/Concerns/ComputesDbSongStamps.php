@@ -275,20 +275,55 @@ trait ComputesDbSongStamps
 
     // 長押しで選べるバージョン（[title_key => 表記]）。シングル・アルバムの表記（カップリングも）と、ライブで演奏した別表記。
     // ライブの表記は文字が長いことがあるので、表記から作った印（live-…）を title_key にする
-    // スタンプ帳の曲：アーティストの曲に、別に数える表記（SeparateTitles）の仮の曲を元の曲のすぐ後に足す。
-    // 仮の曲は id がマイナス、曲名がその表記（保存はしない）
+    // スタンプ帳の曲：アーティストの曲に、別に数える表記（SeparateTitles）の仮の曲を足す。
+    // 置く場所はリリース順：その表記で収録された盤の発売日より後に出た最初の曲（同じ日の曲も含む）の前（元の曲より後ろだけ見る）。
+    // その表記の盤が無ければ元の曲のすぐ後。仮の曲は id がマイナス、曲名がその表記（保存はしない）
     private function withSeparatedSongs($dbSongs)
     {
-        return $dbSongs->flatMap(function (DbSong $song) {
-            $songs = [$song];
+        $songs = $dbSongs->values()->all();
+        $virtuals = [];
+        foreach ($songs as $song) {
             foreach (\App\Support\SeparateTitles::virtualsOf((int) $song->id) as $id => $title) {
                 $virtual = new DbSong();
                 $virtual->forceFill(['id' => $id, 'title' => $title, 'credit' => $song->credit, 'artist_id' => $song->artist_id, 'sort_order' => $song->sort_order]);
-                $songs[] = $virtual;
+                $virtuals[] = $virtual;
             }
+        }
+        if ($virtuals === []) {
+            return $dbSongs->values();
+        }
+        // 曲ごとのいちばん早い発売日（別曲として扱う表記で収録された盤は、その仮の曲の日）
+        $dates = [];
+        foreach ([\App\Models\DbSingle::class, \App\Models\DbAlbum::class] as $model) {
+            foreach ($model::where('artist_id', $songs[0]->artist_id)->whereNotNull('date')->get(['date', 'tracklist']) as $disc) {
+                $date = substr((string) $disc->date, 0, 10);
+                foreach ($disc->tracklist ?? [] as $track) {
+                    if (is_numeric($track['id'] ?? null)) {
+                        $id = \App\Support\SeparateTitles::idFor((int) $track['id'], $track['exception'] ?? null);
+                        $dates[$id] = isset($dates[$id]) ? min($dates[$id], $date) : $date;
+                    }
+                }
+            }
+        }
+        foreach ($virtuals as $virtual) {
+            $base = \App\Support\SeparateTitles::baseOf((int) $virtual->id);
+            $at = null;
+            foreach ($songs as $i => $song) {
+                if ((int) $song->id === $base) {
+                    $at = $i + 1;
+                    if (!isset($dates[(int) $virtual->id])) break;
+                    continue;
+                }
+                if ($at !== null && isset($dates[(int) $song->id]) && $dates[(int) $song->id] >= $dates[(int) $virtual->id]) {
+                    $at = $i;
+                    break;
+                }
+                if ($at !== null) $at = $i + 1;
+            }
+            array_splice($songs, $at ?? count($songs), 0, [$virtual]);
+        }
 
-            return $songs;
-        })->values();
+        return collect($songs)->values();
     }
 
     // 仮の曲のスタンプのリンク：元の曲のページを、その表記で絞り込んで開く

@@ -70,34 +70,13 @@ class SlSetlistResource extends Resource
         return $options;
     }
 
-    // 「スケジュールから選択」に出す公演。新しく作るときは、期間の毎日（スケジュールが無いライブ）も出し、Yuki's Setlists にもう登録した公演は出さない
-    //（そのライブに結び付いたセットリスト、またはそのアーティストの期間中のセットリストを、公演に当てて外す）。編集のときは全部（期間の毎日も）
+    // 「スケジュールから選択」の公演（期間の毎日＝スケジュールが無いライブも出す）。作成画面では、もう登録した公演（pickRegisteredKeys）を候補から外す
     private static function pickOptions($concertId, ?string $operation): array
     {
-        if ($operation !== 'create') {
-            return self::scheduleOptions($concertId, true);
-        }
-        $options = self::scheduleOptions($concertId, true);
-        $concert = $options ? DbConcert::find($concertId) : null;
-        if (!$concert) {
-            return $options;
-        }
-        $registered = \App\Models\SlSetlist::where('db_concert_id', $concert->id)
-            ->orWhere(fn ($q) => $q->where('artist_id', $concert->artist_id)->where(fn ($f) => $f->where('fes', false)->orWhereNull('fes'))
-                ->whereDate('date', '>=', $concert->date1)->whereDate('date', '<=', $concert->date2 ?: $concert->date1))
-            ->get();
-        foreach ($registered as $setlist) {
-            $key = self::matchScheduleKey($options, self::dateOf($setlist->date), $setlist->venue, $setlist->note);
-            if ($key !== null) {
-                unset($options[$key]);
-            }
-        }
-
-        return $options;
+        return self::scheduleOptions($concertId, true);
     }
 
-    // フェスの「スケジュールから選択」に出す公演：Database の同じ名前のフェス（出演者全員のライブ）のスケジュールをまとめたもの。
-    // 新しく作るときは、Yuki's Setlists に同じフェスでもう登録した公演は出さない
+    // フェスの「スケジュールから選択」に出す公演：Database の同じ名前のフェス（出演者全員のライブ）のスケジュールをまとめたもの
     private static function fesPickOptions(?string $title, ?string $operation): array
     {
         if (blank($title)) return [];
@@ -106,14 +85,34 @@ class SlSetlistResource extends Resource
             $options += self::scheduleOptions($id, true);
         }
         ksort($options);
-        if ($operation === 'create') {
-            foreach (\App\Models\SlSetlist::where('fes', true)->where('title', $title)->get() as $setlist) {
-                $key = self::matchScheduleKey($options, self::dateOf($setlist->date), $setlist->venue, $setlist->note);
-                if ($key !== null) unset($options[$key]);
-            }
-        }
 
         return $options;
+    }
+
+    // 作成画面で、Yuki's Setlists にもう登録した公演（候補から外す）。[キー => true, …]。
+    // 単独ライブは、そのライブに結び付いたセットリストと、そのアーティストの期間中のセットリスト。フェスは同じ名前のフェスのセットリスト
+    private static function pickRegisteredKeys(Forms\Get $get, ?string $operation): array
+    {
+        if ($operation !== 'create') return [];
+        $options = self::formPickOptions($get, $operation);
+        if (!$options) return [];
+        if ($get('fes')) {
+            $setlists = \App\Models\SlSetlist::where('fes', true)->where('title', $get('title'))->get();
+        } else {
+            $concert = DbConcert::find($get('db_concert_id'));
+            if (!$concert) return [];
+            $setlists = \App\Models\SlSetlist::where('db_concert_id', $concert->id)
+                ->orWhere(fn ($q) => $q->where('artist_id', $concert->artist_id)->where(fn ($f) => $f->where('fes', false)->orWhereNull('fes'))
+                    ->whereDate('date', '>=', $concert->date1)->whereDate('date', '<=', $concert->date2 ?: $concert->date1))
+                ->get();
+        }
+        $keys = [];
+        foreach ($setlists as $setlist) {
+            $key = self::matchScheduleKey($options, self::dateOf($setlist->date), $setlist->venue, $setlist->note);
+            if ($key !== null) $keys[$key] = true;
+        }
+
+        return $keys;
     }
 
     // フォームの「スケジュールから選択」の公演（フェスはフェスのスケジュール、ほかは紐付けたツアーのスケジュール）
@@ -1943,7 +1942,7 @@ class SlSetlistResource extends Resource
                                     $tours = $tours->filter(fn ($t) => (string) $t->date1 <= $date && $date <= (string) ($t->date2 ?: $t->date1));
                                 }
                                 if ($tours->count() === 1) $set('db_concert_id', $tours->first()->id);
-                                // Database でフェス（イベント・フェスのチェックあり）のライブを選んだら、ライブ種別を「フェス」にする
+                                // Database でフェス（イベント・フェスのチェックあり）のライブを選んだら、タイプを「フェス」にする
                                 if ($tours->isNotEmpty() && $tours->every(fn ($t) => (int) $t->type === 2 && $t->fes)) {
                                     $set('fes', 1);
                                     if (($mixed = static::isMixedFesTitle($state)) !== null) $set('_mixed', $mixed);
@@ -1959,6 +1958,19 @@ class SlSetlistResource extends Resource
                             ->hidden(fn (Forms\Get $get) => $get('fes') || self::artistHasTours($get('artist_id')))
                             ->columnSpanFull(),
 
+                        Forms\Components\Radio::make('fes')
+                            ->label('タイプ')
+                            ->options([
+                                0 => '単独ライブ',
+                                1 => 'フェス',
+                            ])
+                            ->default(0)
+                            ->live()
+                            // Database のライブ（ツアー名・フェス名）をタイトルに選んだら、種別はそれで決まるので出さない（タイトルを外せば出る）
+                            ->hidden(fn (Forms\Get $get) => filled($get('title')) && DbConcert::where('title', $get('title'))->exists())
+                            ->dehydratedWhenHidden()
+                            ->columnSpanFull(),
+
                         // 公演日・会場を手で入れているとき（その日がスケジュールに無いなど）に、スケジュールから選ぶのに切り替える。
                         // 入れると下の「スケジュールから選択」が出て、手で入れる欄は隠れる（選ぶまで公演日・会場・備考は今のまま）
                         Forms\Components\Toggle::make('_use_schedule')
@@ -1971,7 +1983,8 @@ class SlSetlistResource extends Resource
                         // 紐付けたツアーにスケジュールがあれば、マイページと同じように公演を選んで公演日・会場・備考を入れる（その3つの欄は出さない）
                         Forms\Components\Select::make('_schedule_pick')
                             ->label('スケジュールから選択')
-                            ->options(fn (Forms\Get $get, string $operation) => self::formPickOptions($get, $operation))
+                            // もう登録した公演は出さない（作成画面だけ）。全部登録済みで0件になっても手で入れる欄にはせず、候補が空のまま出す
+                            ->options(fn (Forms\Get $get, string $operation) => array_diff_key(self::formPickOptions($get, $operation), self::pickRegisteredKeys($get, $operation)))
                             ->visible(fn (Forms\Get $get, string $operation) => self::usesSchedule($get, $operation))
                             ->required()
                             ->searchable()
@@ -2069,19 +2082,6 @@ class SlSetlistResource extends Resource
 
                     ])
                     ->columns(2),
-
-                Forms\Components\Radio::make('fes')
-                    ->label('ライブ種別')
-                    ->options([
-                        0 => '単独ライブ',
-                        1 => 'フェス',
-                    ])
-                    ->default(0)
-                    ->live()
-                    // Database のライブ（ツアー名・フェス名）をタイトルに選んだら、種別はそれで決まるので出さない（タイトルを外せば出る）
-                    ->hidden(fn (Forms\Get $get) => filled($get('title')) && DbConcert::where('title', $get('title'))->exists())
-                    ->dehydratedWhenHidden()
-                    ->columnSpanFull(),
 
 
                 // 混合フェス：曲ごとに歌った人を付ける（出演者のまとまりにしない）。Database のフェスを選んだときは、その「混合フェス」に合わせる
