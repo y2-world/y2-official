@@ -56,24 +56,24 @@ class VenueUnifier
         $rows = array_fill_keys($names, []);
         // url：その公演の編集画面（参加記録は付けない）
         $add = function ($name, $where, $artist, $d, $title, $url = null) use (&$rows, $date) {
-            // フェス・イベントはアーティスト名の見出しを出さない（空のキー）
+            // アーティスト名で分ける（アーティストが無いもの＝混合フェスは見出しなしの空のキー）
             $rows[$name][$where][(string) $artist][] = ['sort' => (string) $d, 'text' => $date($d) . '　' . $title, 'url' => $url];
         };
         $hits = static::scheduleHits($names);
         $concerts = DbConcert::with('artist')->whereIn('id', collect($hits)->pluck('concert'))->get()->keyBy('id');
         foreach ($hits as $hit) {
             $c = $concerts[$hit['concert']] ?? null;
-            $add($hit['venue'], 'Database', $c?->fes ? '' : $c?->artist?->name, $hit['date'], $c?->title ?? '', $c ? \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $c->id]) : null);
+            $add($hit['venue'], 'Database', $c?->artist?->name, $hit['date'], $c?->title ?? '', $c ? \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $c->id]) : null);
         }
         foreach (DbConcert::with('artist')->whereIn('venue', $names)->get() as $c) {
-            $add($c->venue, 'Database', $c->fes ? '' : $c->artist?->name, $c->date1, $c->title, \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $c->id]));
+            $add($c->venue, 'Database', $c->artist?->name, $c->date1, $c->title, \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $c->id]));
         }
         foreach (SlSetlist::with('artist')->whereIn('venue', $names)->get() as $sl) {
-            $add($sl->venue, "Yuki's Setlists", $sl->fes ? '' : $sl->artist?->name, $sl->date, $sl->title, \App\Filament\Resources\SlSetlistResource::getUrl('edit', ['record' => $sl->id]));
+            $add($sl->venue, "Yuki's Setlists", $sl->artist?->name, $sl->date, $sl->title, \App\Filament\Resources\SlSetlistResource::getUrl('edit', ['record' => $sl->id]));
         }
         foreach (ExternalUserAttendance::whereIn('venue', $names)->get() as $a) {
             $tour = $a->attendedTour;
-            $add($a->venue, '参加記録', data_get($tour, 'fes') ? '' : data_get($tour, 'artist.name'), $a->attended_date, $tour?->title ?? '');
+            $add($a->venue, '参加記録', data_get($tour, 'artist.name'), $a->attended_date, $tour?->title ?? '');
         }
         // アーティスト名の順、その中は日付の順
         foreach ($rows as &$byWhere) {

@@ -105,7 +105,7 @@ class DataNotices extends Widget implements HasActions, HasForms
         foreach (\App\Models\SlSetlist::with('artist')->orderBy('date')->get(['id', 'artist_id', 'title', 'date', 'venue', 'fes']) as $s) {
             $venue = trim((string) $s->venue);
             if ($venue !== '' && in_array($name = VenueAlias::resolve($venue), $names, true)) {
-                $rows[] = ['field' => 'sl_' . $s->id, 'kind' => 'sl', 'id' => $s->id, 'line' => null, 'name' => $name, 'venue' => $venue, 'where' => "Yuki's Setlists", 'artist' => $s->fes ? null : $s->artist?->name, 'url' => \App\Filament\Resources\SlSetlistResource::getUrl('edit', ['record' => $s->id]),
+                $rows[] = ['field' => 'sl_' . $s->id, 'kind' => 'sl', 'id' => $s->id, 'line' => null, 'name' => $name, 'venue' => $venue, 'where' => "Yuki's Setlists", 'artist' => $s->artist?->name, 'url' => \App\Filament\Resources\SlSetlistResource::getUrl('edit', ['record' => $s->id]),
                     'label' => str_replace('-', '.', substr((string) $s->date, 0, 10)) . '　' . $s->title];
             }
         }
@@ -118,7 +118,7 @@ class DataNotices extends Widget implements HasActions, HasForms
                     continue;
                 }
                 $seen[$e['line']] = true;
-                $rows[] = ['field' => 'db_' . $c->id . '_' . $e['line'], 'kind' => 'db', 'id' => $c->id, 'line' => $e['line'], 'name' => $name, 'venue' => $venue, 'where' => 'Database', 'artist' => $c->fes ? null : $c->artist?->name, 'url' => \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $c->id]),
+                $rows[] = ['field' => 'db_' . $c->id . '_' . $e['line'], 'kind' => 'db', 'id' => $c->id, 'line' => $e['line'], 'name' => $name, 'venue' => $venue, 'where' => 'Database', 'artist' => $c->artist?->name, 'url' => \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $c->id]),
                     'label' => str_replace('-', '.', $e['date']) . '　' . $c->title];
             }
         }
@@ -126,7 +126,7 @@ class DataNotices extends Widget implements HasActions, HasForms
         foreach (\App\Models\DbConcert::with('artist')->where(fn ($q) => $q->whereNull('schedule')->orWhere('schedule', ''))->whereNotNull('venue')->orderBy('date1')->get() as $c) {
             $venue = trim((string) $c->venue);
             if ($venue !== '' && in_array($name = VenueAlias::resolve($venue), $names, true)) {
-                $rows[] = ['field' => 'concert_' . $c->id, 'kind' => 'concert', 'id' => $c->id, 'line' => null, 'name' => $name, 'venue' => $venue, 'where' => 'Database', 'artist' => $c->fes ? null : $c->artist?->name, 'url' => \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $c->id]),
+                $rows[] = ['field' => 'concert_' . $c->id, 'kind' => 'concert', 'id' => $c->id, 'line' => null, 'name' => $name, 'venue' => $venue, 'where' => 'Database', 'artist' => $c->artist?->name, 'url' => \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $c->id]),
                     'label' => str_replace('-', '.', substr((string) $c->date1, 0, 10)) . '　' . $c->title];
             }
         }
