@@ -40,6 +40,8 @@ class EditVenueAlias extends EditRecord implements HasTable
         return $form->schema([
             Forms\Components\TextInput::make('venue')
                 ->label('会場名')
+                // 会場名・別名から選べる（会場名未設定の組の画面と同じ）
+                ->datalist(fn () => $this->allNames())
                 // ボタンの「〜に変更」を欄に合わせる
                 ->live(debounce: 500)
                 ->required()
