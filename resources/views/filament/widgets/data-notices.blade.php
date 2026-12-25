@@ -87,10 +87,12 @@
                             </div>
                         @elseif ($e['type'] === 'tourtitle')
                             <span class="dn-icon is-song"><x-filament::icon icon="heroicon-o-ticket" /></span>
-                            <a class="dn-main dn-link" href="{{ \App\Filament\Resources\SlSetlistResource::getUrl('edit', ['record' => $e['id']]) }}">
-                                <span class="dn-msg">紐付いているツアーと公演名が違います</span>
-                                <span class="dn-sub">{{ $e['from'] }} → {{ $e['to'] }}</span>
-                            </a>
+                            {{-- 公演名（とメッセージ）はセットリストの編集、ツアー名はそのツアーの編集へ --}}
+                            @php $slUrl = \App\Filament\Resources\SlSetlistResource::getUrl('edit', ['record' => $e['id']]); @endphp
+                            <div class="dn-main">
+                                <a class="dn-msg dn-link" href="{{ $slUrl }}">紐付いているツアーと公演名が違います</a>
+                                <span class="dn-sub"><a class="dn-link" href="{{ $slUrl }}">{{ $e['from'] }}</a> → <a class="dn-link" href="{{ route('filament.admin.resources.db-concerts.edit', ['record' => $e['concert_id']]) }}">{{ $e['to'] }}</a></span>
+                            </div>
                         @elseif ($e['type'] === 'venuepair')
                             <span class="dn-icon is-venue"><x-filament::icon icon="heroicon-o-map-pin" /></span>
                             <a class="dn-main dn-link" href="{{ \App\Filament\Resources\VenueAliasResource::getUrl('notice', ['pair' => \App\Support\VenueMismatch::pairId($e['a'], $e['b'])]) }}">

@@ -209,6 +209,7 @@ class DataNotices extends Widget implements HasActions, HasForms
                 'id' => $s->id,
                 'from' => (string) $s->title,
                 'to' => (string) $s->dbConcert->title,
+                'concert_id' => $s->db_concert_id,
             ])->values()->all();
     }
 
