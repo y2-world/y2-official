@@ -406,6 +406,24 @@ class EmbeddedTourSetlists extends Component implements HasActions, HasForms
             ->action(fn (array $arguments) => $this->removeNewRow((int) ($arguments['row'] ?? 0)));
     }
 
+    // パターンを複製する（セットリストの一覧の「複製」と同じ：同じ段の最後に置き、タイトルと公演日は空にする）。複製したパターンの編集画面を開く
+    public function replicatePatternAction(): Action
+    {
+        return Action::make('replicatePattern')
+            ->action(function (array $arguments) {
+                $pattern = AdminData::query('setlist')->ofTour($this->tourId)->find((int) ($arguments['id'] ?? 0));
+                if (!$pattern) {
+                    return;
+                }
+                $replica = $pattern->replicate();
+                $replica->order_no = (int) AdminData::query('setlist')->ofTour($this->tourId)->where('row', $pattern->row)->max('order_no') + 1;
+                $replica->subtitle = null;
+                $replica->schedule_dates = null;
+                $replica->save();
+                $this->redirect(DbSetlistResource::getUrl('edit', ['record' => $replica]));
+            });
+    }
+
     // パターンを消す（参加記録も一緒に消えるので、確かめてから）
     public function deletePatternAction(): Action
     {
