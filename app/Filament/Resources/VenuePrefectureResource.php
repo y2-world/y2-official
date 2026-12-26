@@ -78,7 +78,7 @@ class VenuePrefectureResource extends Resource
                     ->collapsible(),
             ])
             ->defaultGroup('prefecture')
-            // サイトで表示（押したときにだけ、その会場の公演があるページを探す）
+            // サイトで表示（その会場の公演があるページ）
             ->actions([
                 // ポップアップで会場名・都道府県・国を直す。会場名を変えたら、その名前で書いてある公演も書き換える
                 Tables\Actions\EditAction::make()
@@ -104,10 +104,14 @@ class VenuePrefectureResource extends Resource
                             ->content(fn (VenuePrefecture $record) => new \Illuminate\Support\HtmlString(VenueAliasResource::breakdownHtml(VenueUnifier::details([$record->venue])[$record->venue] ?? []))),
                     ])
                     ->using(fn (VenuePrefecture $record, array $data) => static::saveEdit($record, $data)),
+                // リンク先が1つならそのまま開く（選ぶ画面を出さない）。2つ以上なら選ぶ画面、無ければ出さない
                 Tables\Actions\Action::make('viewPage')
                     ->label('サイトで表示')
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('gray')
+                    ->url(fn (VenuePrefecture $record) => count($links = static::siteLinks($record->venue)) === 1 ? reset($links) : null)
+                    ->openUrlInNewTab()
+                    ->visible(fn (VenuePrefecture $record) => static::siteLinks($record->venue) !== [])
                     ->modalHeading(fn (VenuePrefecture $record) => $record->venue)
                     ->modalContent(fn (VenuePrefecture $record) => view('filament.venue-prefectures.site-links', ['links' => static::siteLinks($record->venue)]))
                     ->modalSubmitAction(false)

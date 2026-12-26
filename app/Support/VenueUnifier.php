@@ -178,7 +178,13 @@ class VenueUnifier
     // Database はアーティストごとの会場ページ（ツアーと単発ライブ。そのアーティストの会場名へ自動で移る）、Yuki's Setlists は会場のページ
     public static function siteLinks(array $names): array
     {
-        $concertIds = collect(static::scheduleHits($names))->pluck('concert')
+        static $memo = [];
+        $memoKey = implode("\n", $names);
+        if (isset($memo[$memoKey])) {
+            return $memo[$memoKey];
+        }
+        $index = static::concertIdsByVenue();
+        $concertIds = collect($names)->flatMap(fn ($name) => $index[$name] ?? [])
             ->merge(DbConcert::whereIn('venue', $names)->pluck('id'))->unique();
         $links = [];
         foreach (DbConcert::with('artist')->whereIn('id', $concertIds)->whereIn('type', ['0', '1'])->get()->pluck('artist')->filter()->unique('id')->sortBy('name') as $artist) {
@@ -188,7 +194,27 @@ class VenueUnifier
             $links["Yuki's Setlists"] = url('/venue?keyword=' . urlencode($names[0]));
         }
 
-        return $links;
+        return $memo[$memoKey] = $links;
+    }
+
+    // スケジュールの会場名ごとのツアー：[会場名 => [ツアーの id, …]]。一覧の行ごとに使うので、ツアーが変わるまで覚えておく
+    private static function concertIdsByVenue(): array
+    {
+        $version = DbConcert::max('updated_at') . '|' . DbConcert::count();
+
+        return \Illuminate\Support\Facades\Cache::remember('venue_unifier:concerts_by_venue:' . sha1($version), 86400, function () {
+            $index = [];
+            foreach (DbConcert::whereNotNull('schedule')->get(['id', 'schedule', 'date1', 'date2']) as $concert) {
+                foreach ($concert->parseScheduleEntries() as $entry) {
+                    $venue = trim((string) ($entry['venue'] ?? ''));
+                    if ($venue !== '') {
+                        $index[$venue][$concert->id] = $concert->id;
+                    }
+                }
+            }
+
+            return array_map('array_values', $index);
+        });
     }
 
     private static function scheduleHits(array $names): array
