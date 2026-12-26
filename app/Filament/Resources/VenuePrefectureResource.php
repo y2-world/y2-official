@@ -3,8 +3,10 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\VenuePrefectureResource\Pages;
+use App\Models\VenueAlias;
 use App\Models\VenuePrefecture;
 use App\Support\AdminData;
+use App\Support\VenueUnifier;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -55,9 +57,39 @@ class VenuePrefectureResource extends Resource
                     ),
                 Tables\Filters\SelectFilter::make('prefecture')->label('都道府県で絞り込む')->options(VenuePrefecture::NAMES),
             ])
+            // 都道府県ごとに分ける（北海道から沖縄、海外、未設定の順）
+            ->groups([
+                Tables\Grouping\Group::make('prefecture')
+                    ->label('都道府県')
+                    ->getTitleFromRecordUsing(fn (VenuePrefecture $record) => VenuePrefecture::NAMES[$record->prefecture] ?? '未設定')
+                    ->titlePrefixedWithLabel(false)
+                    ->collapsible(),
+            ])
+            ->defaultGroup('prefecture')
+            // サイトで表示（押したときにだけ、その会場の公演があるページを探す）
+            ->actions([
+                Tables\Actions\Action::make('viewPage')
+                    ->label('サイトで表示')
+                    ->icon('heroicon-o-arrow-top-right-on-square')
+                    ->color('gray')
+                    ->modalHeading(fn (VenuePrefecture $record) => $record->venue)
+                    ->modalContent(fn (VenuePrefecture $record) => view('filament.venue-prefectures.site-links', ['links' => static::siteLinks($record->venue)]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('閉じる'),
+            ])
             // 登録した順の新しい順
             ->defaultSort('id', 'desc')
-            ->paginated([25, 50, 100, 'all']);
+            // 都道府県の見出しがページで切れないよう、最初は全部出す（100件ほど）
+            ->paginated([25, 50, 100, 'all'])
+            ->defaultPaginationPageOption('all');
+    }
+
+    // 会場のページ（別名もまとめて探す）
+    private static function siteLinks(string $venue): array
+    {
+        $current = VenueAlias::resolve($venue);
+
+        return VenueUnifier::siteLinks(array_values(array_unique([$venue, $current, ...(VenueAlias::aliasesByVenue()[$current] ?? [])])));
     }
 
     public static function getPages(): array

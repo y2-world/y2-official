@@ -129,6 +129,23 @@ class VenueUnifier
     }
 
     // スケジュールで $names のどれかが会場名になっている行（同じ行の何日かは1つ）
+    // 公開側でこの名前（会場名・別名）の会場を見られるページ：[ラベル => URL]。
+    // Database はアーティストごとの会場ページ（ツアーと単発ライブ。そのアーティストの会場名へ自動で移る）、Yuki's Setlists は会場のページ
+    public static function siteLinks(array $names): array
+    {
+        $concertIds = collect(static::scheduleHits($names))->pluck('concert')
+            ->merge(DbConcert::whereIn('venue', $names)->pluck('id'))->unique();
+        $links = [];
+        foreach (DbConcert::with('artist')->whereIn('id', $concertIds)->whereIn('type', ['0', '1'])->get()->pluck('artist')->filter()->unique('id')->sortBy('name') as $artist) {
+            $links['Database：' . $artist->name] = route('database.venues', [$artist->id, 'keyword' => $names[0]]);
+        }
+        if (SlSetlist::whereIn('venue', $names)->exists()) {
+            $links["Yuki's Setlists"] = url('/venue?keyword=' . urlencode($names[0]));
+        }
+
+        return $links;
+    }
+
     private static function scheduleHits(array $names): array
     {
         $hits = [];

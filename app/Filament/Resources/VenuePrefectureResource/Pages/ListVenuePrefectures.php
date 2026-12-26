@@ -4,6 +4,7 @@ namespace App\Filament\Resources\VenuePrefectureResource\Pages;
 
 use App\Filament\Resources\VenuePrefectureResource;
 use App\Models\VenuePrefecture;
+use Filament\Resources\Components\Tab;
 use Filament\Resources\Pages\ListRecords;
 
 class ListVenuePrefectures extends ListRecords
@@ -16,5 +17,16 @@ class ListVenuePrefectures extends ListRecords
         VenuePrefecture::addMissingVenues();
 
         parent::mount();
+    }
+
+    public function getTabs(): array
+    {
+        return [
+            'all' => Tab::make('すべて'),
+            'unset' => Tab::make('未設定')
+                ->badge(fn () => VenuePrefecture::whereNull('prefecture')->count() ?: null)
+                ->badgeColor('danger')
+                ->modifyQueryUsing(fn ($query) => $query->whereNull('prefecture')),
+        ];
     }
 }

@@ -225,6 +225,15 @@ class EditVenueAlias extends EditRecord implements HasTable
     protected function getHeaderActions(): array
     {
         return [
+            // 公開側でこの会場を見られるページ（Database はこの会場に出たアーティストごと、Yuki's Setlists）。押すと一覧から選ぶ
+            Actions\ActionGroup::make(collect(VenueUnifier::siteLinks($this->allNames()))
+                ->map(fn ($url, $label) => Actions\Action::make('viewPage' . md5($label))->label($label)->url($url)->openUrlInNewTab())
+                ->values()->all())
+                ->label('サイトで表示')
+                ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
+                ->button()
+                ->visible(fn () => VenueUnifier::siteLinks($this->allNames()) !== []),
             Actions\DeleteAction::make()
                 ->modalDescription(fn () => '「' . $this->getRecord()->venue . '」の別名をすべて消します')
                 ->using(fn () => VenueAlias::where('venue', $this->getRecord()->venue)->delete()),
