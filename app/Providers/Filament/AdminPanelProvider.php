@@ -81,6 +81,9 @@ class AdminPanelProvider extends PanelProvider
                     .db-reflected .fi-link-icon,.db-reflected svg{color:rgb(22 163 74)!important}
                     .venue-line{height:1.75rem;line-height:1.75rem}
                     tr.venue-row > td{vertical-align:middle}
+                    /* 会場の一覧：サイトで表示・編集・削除は右端に寄せ、隠したボタンだけの空の欄は出さない */
+                    tr.venue-row > td:has(.venue-buttons){width:1%;white-space:nowrap}
+                    table:has(tr.venue-row) .fi-ta-actions-header-cell, tr.venue-row > td.fi-ta-actions-cell{display:none}
                     @media(max-width:640px){
                         .setlist-input-frame .p-6{padding:1rem!important}
                         .setlist-input-tabs{width:100%;min-width:0}

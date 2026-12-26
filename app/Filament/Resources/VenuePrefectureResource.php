@@ -124,11 +124,36 @@ class VenuePrefectureResource extends Resource
                             ->content(fn (VenuePrefecture $record) => new \Illuminate\Support\HtmlString(VenueAliasResource::breakdownHtml(VenueUnifier::details([$record->venue])[$record->venue] ?? []))),
                     ])
                     ->using(fn (VenuePrefecture $record, array $data) => static::saveEdit($record, $data)),
+                // 「削除」：どの公演でも使っていない書き方の行だけ消せる（公演で使っている名前は、消しても一覧を開くとまた出てくるので消さない）
+                Tables\Actions\DeleteAction::make()
+                    ->extraAttributes(['style' => 'display:none'])
+                    ->modalHeading(fn (VenuePrefecture $record) => '「' . $record->venue . '」を削除')
+                    ->modalSubmitAction(fn ($action, VenuePrefecture $record) => static::isUnused($record) ? $action : false)
+                    ->modalCancelActionLabel(fn (VenuePrefecture $record) => static::isUnused($record) ? 'キャンセル' : '閉じる')
+                    ->modalDescription(fn (VenuePrefecture $record) => !static::isUnused($record)
+                        ? 'この会場名は公演で使われているので削除できません。名前を直すときは「編集」から変えてください'
+                        : ($record->prefecture
+                        ? '都道府県（' . (VenuePrefecture::NAMES[$record->prefecture] ?? $record->prefecture) . '）も一緒に消えます。よろしいですか？'
+                        : 'よろしいですか？'))
+                    ->using(function (VenuePrefecture $record) {
+                        if (!static::isUnused($record)) {
+                            Notification::make()->title('公演で使われているので削除できません')->danger()->send();
+
+                            return false;
+                        }
+
+                        return $record->delete();
+                    }),
             ])
             // 登録した順の新しい順
             ->defaultSort('id', 'desc')
             // ほかの一覧と同じページ分け
             ->paginated([25, 50, 100, 'all']);
+    }
+
+    private static function isUnused(VenuePrefecture $record): bool
+    {
+        return VenuePrefecture::whereKey($record->id)->unused()->exists();
     }
 
     // その行に並べる書き方：[['id', 'venue'], …]。未使用のタブは書き方ごとの行なのでその1つ

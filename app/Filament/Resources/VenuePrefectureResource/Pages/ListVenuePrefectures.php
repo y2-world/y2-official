@@ -25,6 +25,12 @@ class ListVenuePrefectures extends ListRecords
         return $key === null ? null : VenuePrefecture::find($key);
     }
 
+    // 「すべて」のタブは都道府県で分けない（ほかのタブは都道府県ごと）
+    public function getTableGrouping(): ?\Filament\Tables\Grouping\Group
+    {
+        return $this->activeTab === 'all' ? null : parent::getTableGrouping();
+    }
+
     public function getTabs(): array
     {
         return [
