@@ -6507,6 +6507,17 @@ a.setlist-card:hover {
     animation: stampReIn 0.35s ease-out both;
     animation-delay: calc((var(--stamp-order, 0) + 1) * 0.3s);
 }
+/* Hanko：タップしたら、はんこを0.2秒ですっと薄くしてから押し直す（JS が is-fading を付け、そのあと is-restamp に替える） */
+.stamp-book.is-hanko .stamp-slot-frame.js-stamp-tap .stamp-mark.is-stamp-in.is-fading {
+    animation: hankoFadeOut 0.2s ease-in forwards;
+}
+.stamp-book.is-hanko .stamp-slot-frame.js-stamp-tap .stamp-mark.is-stamp-in.is-restamp {
+    animation-delay: calc(var(--stamp-order, 0) * 0.3s + 0.3s);
+}
+@keyframes hankoFadeOut {
+    from { transform: rotate(-14deg) scale(1); opacity: 1; }
+    to { transform: rotate(-14deg) scale(0.9); opacity: 0; }
+}
 /* stampIn と同じ動き。名前を変えて、押すたびに最初からやり直させる */
 @keyframes stampReIn {
     0% { transform: rotate(-14deg) scale(1.6); opacity: 0; }

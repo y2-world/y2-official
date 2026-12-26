@@ -40,12 +40,22 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             // スタンプをいったん消して押し直す。重ねたマスは、何もない状態から聴いた順にぽんぽんと押し直す
             const laterMarks = Array.prototype.slice.call(frame.querySelectorAll('.stamp-mark.is-stamp-in'));
-            laterMarks.forEach(function (mark) { mark.classList.remove('is-restamp'); });
-            frame.classList.remove('is-tapped');
-            // リフローを挟んで再度クラスを付与し、同じアニメーションを連打でも毎回再生させる
-            void frame.offsetWidth;
-            frame.classList.add('is-tapped');
-            laterMarks.forEach(function (mark) { mark.classList.add('is-restamp'); });
+            function restamp() {
+                laterMarks.forEach(function (mark) { mark.classList.remove('is-restamp', 'is-fading'); });
+                frame.classList.remove('is-tapped');
+                // リフローを挟んで再度クラスを付与し、同じアニメーションを連打でも毎回再生させる
+                void frame.offsetWidth;
+                frame.classList.add('is-tapped');
+                laterMarks.forEach(function (mark) { mark.classList.add('is-restamp'); });
+            }
+            // Hanko は、はんこをすっと薄くしてから押し直す（いきなり消えないように）
+            if (frame.closest('.stamp-book.is-hanko') && laterMarks.length) {
+                clearTimeout(frame._hankoFadeTimer);
+                laterMarks.forEach(function (mark) { mark.classList.remove('is-restamp'); mark.classList.add('is-fading'); });
+                frame._hankoFadeTimer = setTimeout(restamp, 200);
+                return;
+            }
+            restamp();
         });
         frame.addEventListener('animationend', function (e) {
             // スタンプを重ねたマスは押した数だけ押す。最後に押す（いちばん上の）はんこの動きが終わるまで待つ
