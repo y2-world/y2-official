@@ -456,6 +456,9 @@ footer {
 .sns-nav {
     color: gray;
     width: 150px;
+    /* アイコンは1行に並べる（Font Awesome 7 はアイコンの幅が少し広く、縮むと4つ目が下の行に落ちるため） */
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .sns-nav i:hover {
