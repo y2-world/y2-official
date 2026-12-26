@@ -68,6 +68,9 @@ Route::prefix('database')->group(function () {
         Route::get('biography/{year}', [BioController::class, 'show'])->name('database.biography.year');
     });
 
+    // 全アーティストの会場
+    Route::get('venues', [DbConcertController::class, 'allVenues'])->name('database.all_venues');
+
     // 個別詳細ページ（アーティスト問わず同一URL）
     Route::get('songs/{id}', [DbSongController::class, 'show'])->name('songs.show');
     Route::get('singles/{id}', [DbSingleController::class, 'show'])->name('singles.show');

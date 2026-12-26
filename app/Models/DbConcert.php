@@ -22,6 +22,11 @@ class DbConcert extends Model
             if ($concert->wasChanged('schedule') || $concert->wasChanged('date1') || $concert->wasChanged('date2')) {
                 \App\Filament\Resources\SlSetlistResource::syncVenuesFromSchedule($concert);
             }
+            // タイトルを変えたら、結び付いた Yuki's Setlists のタイトルも変える（前のタイトルのままのものだけ。わざと違うタイトルにしたものはそのまま）
+            if ($concert->wasChanged('title') && filled($concert->title)) {
+                SlSetlist::where('db_concert_id', $concert->id)->where('title', $concert->getOriginal('title'))
+                    ->get()->each(fn (SlSetlist $setlist) => $setlist->update(['title' => $concert->title]));
+            }
         });
 
         // ツアーを消したら、パターン・Summary の段も消す（パターンを消すと、付いている参加記録も DB の cascade で消える）。
@@ -100,9 +105,10 @@ class DbConcert extends Model
     // Database の会場（Venues）用。アーティストのツアー・ライブのスケジュールから、1公演ずつ [date, venue, concert] を集める。
     // スケジュールが無いライブは、会場の欄と日付から（parseScheduleEntries と同じ）。「※公演中止」のような注記は会場名から外す
     // $scope でライブを絞れる（Stats の種類の絞り込みなど）。Solo（type 4、メンバーのソロ活動）は数えない
-    public static function scheduleVenueEntries(int $artistId, ?\Closure $scope = null): \Illuminate\Support\Collection
+    // $artistId が null のときは全アーティスト
+    public static function scheduleVenueEntries(?int $artistId, ?\Closure $scope = null): \Illuminate\Support\Collection
     {
-        return static::where('artist_id', $artistId)->where(fn ($q) => $q->whereNull('type')->orWhere('type', '!=', '4'))->when($scope, $scope)->get()
+        return static::when($artistId !== null, fn ($q) => $q->where('artist_id', $artistId), fn ($q) => $q->with('artist'))->where(fn ($q) => $q->whereNull('type')->orWhere('type', '!=', '4'))->when($scope, $scope)->get()
             ->flatMap(fn (self $concert) => collect($concert->parseScheduleEntries())
                 ->map(fn ($entry) => [
                     'date' => $entry['date'],
@@ -118,7 +124,7 @@ class DbConcert extends Model
     // 会場のページ・会場検索・stats の Top Venues で数える公演。ツアーと単発ライブ（type 0・1）だけで、イベント・フェスは入れない。
     // 改称する前の名前・書き方の違いは VenueAlias で同じ会場にまとめる（group）。会場名（venue）は、そのアーティストの公演で最後に使われた名前
     // （ほかのアーティストだけが使った名前は出さない。出演者などの注記が混ざった名前は、ほかにあれば使わない）。name はスケジュールに書いてある会場名
-    public static function venuePageEntries(int $artistId, ?\Closure $scope = null): \Illuminate\Support\Collection
+    public static function venuePageEntries(?int $artistId, ?\Closure $scope = null): \Illuminate\Support\Collection
     {
         $entries = static::scheduleVenueEntries($artistId, function ($query) use ($scope) {
             $query->whereIn('type', [0, 1]);
@@ -136,12 +142,13 @@ class DbConcert extends Model
     }
 
     // そのアーティストの会場のページの会場名（venuePageEntries の venue）。スケジュールの会場名・前の名前・ほかのアーティストの会場名から。無ければ null
-    public static function venuePageName(int $artistId, string $venue): ?string
+    public static function venuePageName(?int $artistId, string $venue): ?string
     {
         static $maps = [];
-        $maps[$artistId] ??= static::venuePageEntries($artistId)->mapWithKeys(fn ($e) => [$e['group'] => $e['venue']])->all();
+        $mapKey = $artistId ?? 'all';
+        $maps[$mapKey] ??= static::venuePageEntries($artistId)->mapWithKeys(fn ($e) => [$e['group'] => $e['venue']])->all();
 
-        return $maps[$artistId][VenueAlias::resolve($venue)] ?? null;
+        return $maps[$mapKey][VenueAlias::resolve($venue)] ?? null;
     }
 
     // 会場のページに公演が1つでも出る会場名（ツアーと単発ライブの会場だけ）。会場名にリンクを付けるかどうかに使う。1回のページ表示の間は覚えておく

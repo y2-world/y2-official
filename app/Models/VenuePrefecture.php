@@ -57,10 +57,60 @@ class VenuePrefecture extends Model
         )->whereNotNull('v')->where('v', '!=', '')->select('v');
     }
 
-    // 都道府県が空の会場（別名の組の都道府県で表示できるものは除く）。Database だけの会場も入る（都道府県未設定のタブ。どこにも使われていない名前は除く）
+    // 都道府県が空の会場（別名の組の都道府県で表示できるものは除く）。Database だけの会場も入る（都道府県未設定のタブ。組のどの名前も使われていない会場は除く）
     public function scopeWithoutPrefecture($query)
     {
-        return $query->whereNull('prefecture')->whereNotIn('venue', array_keys(static::inherited()))->used();
+        $used = static::usedNames();
+
+        return $query->whereNull('prefecture')->whereNotIn('venue', array_keys(static::inherited()))
+            ->whereIn('venue', collect(static::groups())->filter(fn ($names) => collect($names)->contains(fn ($n) => isset($used[$n])))->keys()->all());
+    }
+
+    // 1会場1行にするときの行：別名の組の会場名と、組に入っていない会場（旧名称・別の書き方の行は除く）
+    public function scopeMains($query)
+    {
+        return $query->whereIn('venue', array_keys(static::groups()));
+    }
+
+    // 別名の組ごとの書き方：[会場名 => [会場名, 別名, …]]（この表にある名前だけ。会場名が先）
+    public static function groups(): array
+    {
+        static $groups = null;
+        if ($groups === null) {
+            $groups = [];
+            $names = static::orderBy('venue')->pluck('venue');
+            foreach ($names as $venue) {
+                $groups[VenueAlias::resolve($venue)] ??= [];
+            }
+            foreach ($names as $venue) {
+                $main = VenueAlias::resolve($venue);
+                if ($venue === $main) {
+                    array_unshift($groups[$main], $venue);
+                } else {
+                    $groups[$main][] = $venue;
+                }
+            }
+            // 会場名がこの表に無い組は、いちばん上の書き方を会場名の代わりにする
+            foreach ($groups as $main => $list) {
+                if (!in_array($main, $list, true)) {
+                    unset($groups[$main]);
+                    $groups[$list[0]] = $list;
+                }
+            }
+        }
+
+        return $groups;
+    }
+
+    // どこかの公演で使っている名前：[名前 => true]
+    public static function usedNames(): array
+    {
+        static $used = null;
+
+        return $used ??= static::mapVenuesQuery()->pluck('v')
+            ->merge(static::databaseVenues())
+            ->merge(\Illuminate\Support\Facades\DB::table('db_concerts')->whereNotNull('venue')->pluck('venue')->map(fn ($v) => trim($v)))
+            ->filter()->flip()->map(fn () => true)->all();
     }
 
     // 都道府県がある会場（別名の組の都道府県で表示できるものも）

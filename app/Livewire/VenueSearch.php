@@ -15,7 +15,7 @@ class VenueSearch extends Component
     public $myPageUserId = null;
     // My Page で、他の人の一覧を見ているとき（?user_id=）。自分のときは null
     public $userIdParam = null;
-    // Database のアーティストの会場（Venues）のページで使うとき：そのアーティストのツアー・ライブのスケジュールの会場から探す（部分一致）
+    // Database のアーティストの会場（Venues）のページで使うとき：そのアーティストのツアー・ライブのスケジュールの会場から探す（部分一致）。'all' は全アーティストの会場のページ
     public $dbArtistId = null;
 
     public function mount($myPageUserId = null, $userIdParam = null, $dbArtistId = null)
@@ -30,7 +30,7 @@ class VenueSearch extends Component
     private function scheduleVenueNames(string $search = '')
     {
         $aliases = \App\Models\VenueAlias::aliasesByVenue();
-        $entries = \App\Models\DbConcert::venuePageEntries((int) $this->dbArtistId);
+        $entries = \App\Models\DbConcert::venuePageEntries($this->dbArtistId === 'all' ? null : (int) $this->dbArtistId);
         // 会場ごとに、探せる名前（会場名・スケジュールの名前・同じ会場の前の名前）
         $searchNames = $entries->groupBy('venue')->map(fn ($rows) => $rows->pluck('name')
             ->merge($rows->pluck('group'))->merge($rows->flatMap(fn ($row) => $aliases[$row['group']] ?? []))->unique());
@@ -81,6 +81,7 @@ class VenueSearch extends Component
             ->map(fn ($venue) => [
                 'name' => $venue,
                 'url' => match (true) {
+                    $this->dbArtistId === 'all' => route('database.all_venues', ['keyword' => $venue]),
                     (bool) $this->dbArtistId => route('database.venues', [$this->dbArtistId, 'keyword' => $venue]),
                     (bool) $this->myPageUserId => route('mypage.attendances.index', array_filter(['user_id' => $this->userIdParam, 'venue' => $venue])),
                     default => '/venue?keyword=' . urlencode($venue),

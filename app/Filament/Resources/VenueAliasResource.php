@@ -95,6 +95,11 @@ class VenueAliasResource extends Resource
         ];
     }
 
+    private static function siteLinks(VenueAlias $record): array
+    {
+        return \App\Support\VenueUnifier::siteLinks(array_values(array_unique([$record->venue, ...VenueAlias::where('venue', $record->venue)->orderBy('alias')->pluck('alias')->all()])));
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -112,6 +117,11 @@ class VenueAliasResource extends Resource
             // 行を押すとその会場の編集画面
             ->recordUrl(fn (VenueAlias $record) => static::getUrl('edit', ['record' => $record->id]))
             ->actions([
+                // サイトで表示：会場名と別名で会場のページを開く（リンク先が無い会場は出さない）
+                Tables\Actions\Action::make('viewPage')->label('サイトで表示')->icon('heroicon-o-arrow-top-right-on-square')->color('gray')
+                    ->url(fn (VenueAlias $record) => collect(static::siteLinks($record))->first())
+                    ->openUrlInNewTab()
+                    ->visible(fn (VenueAlias $record) => static::siteLinks($record) !== []),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make()
                     ->modalDescription(fn (VenueAlias $record) => '「' . $record->venue . '」の別名をすべて消します')

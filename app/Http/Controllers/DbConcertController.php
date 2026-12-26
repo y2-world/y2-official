@@ -116,6 +116,32 @@ class DbConcertController extends Controller
         return view('db_concerts.venues', compact('artist', 'venues'));
     }
 
+    // 全アーティストの会場（/database/venues）。アーティストごとの会場ページと同じく、ツアーと単発ライブだけ
+    public function allVenues()
+    {
+        $keyword = trim((string) request()->input('keyword'));
+        $entries = DbConcert::venuePageEntries(null);
+
+        if ($keyword !== '') {
+            $current = DbConcert::venuePageName(null, $keyword);
+            if ($current !== null && $current !== $keyword) {
+                return redirect()->route('database.all_venues', ['keyword' => $current]);
+            }
+            $performances = self::venueShows($keyword, $entries)->reverse()->values();
+            $artist = null;
+
+            return view('db_concerts.venue', compact('artist', 'keyword', 'performances'));
+        }
+
+        $venues = $entries->groupBy('venue')
+            ->map(fn ($rows, $venue) => (object) ['venue' => $venue, 'count' => $rows->count(), 'last' => $rows->max('date')])
+            ->sort(fn ($a, $b) => [$b->count, $b->last] <=> [$a->count, $a->last])
+            ->values();
+        $artist = null;
+
+        return view('db_concerts.venues', compact('artist', 'venues'));
+    }
+
     // 1つの会場の公演（古い順）。url はその公演のパターンを開くリンクで、Previous/Next が同じ会場の前後の公演になるよう
     // from=venue・会場名・公演日（show）を付ける。公演日に当たるパターンが無ければ、ライブのページの頭
     private static function venueShows(string $venue, \Illuminate\Support\Collection $entries): \Illuminate\Support\Collection

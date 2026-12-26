@@ -334,7 +334,9 @@
             $hasSummaryTab = $liveTabsMode && isset($setlistSummaries) && $setlistSummaries->count();
             // Analyze：General（ライブの stats）と Personal（ログインしている人の参戦歴と Yet to Hear）。どちらかがあればタブを出す
             $hasGeneralStats = !empty($liveStats) && collect($liveStats)->only(['returns', 'debuts', 'lateDebuts', 'onlyHere', 'notPlayedSince', 'yetToHear'])->contains(fn ($rows) => count($rows));
-            $hasPersonalStats = !empty($personalStats) && (count($personalStats['attendances']) || count($personalStats['yetToHear']));
+            // 曲を1曲も登録していないライブは、参戦歴があっても Analyze を出さない
+            $hasSongs = $tourSetlists->contains(fn ($model) => !empty($model->setlist) || !empty($model->encore));
+            $hasPersonalStats = $hasSongs && !empty($personalStats) && (count($personalStats['attendances']) || count($personalStats['yetToHear']));
             $hasLiveStats = $hasGeneralStats || $hasPersonalStats;
             $hasTimeline = !empty($liveStats['releaseYears'] ?? []);
         @endphp

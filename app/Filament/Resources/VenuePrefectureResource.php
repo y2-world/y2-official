@@ -38,7 +38,11 @@ class VenuePrefectureResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('venue')->label('会場')->searchable()->sortable()->wrap(),
+                // 同じ会場（別名の組）は1つの行に、書き方を縦に並べる（未使用のタブは書き方ごと）。別名で検索してもその会場の行が出る
+                Tables\Columns\ViewColumn::make('venue')->label('会場')
+                    ->view('filament.venue-prefectures.names')
+                    ->searchable(query: fn ($query, string $search) => $query->whereIn('venue', static::searchMatches($search)))
+                    ->sortable(),
                 // 直すのは「編集」のポップアップで（一覧では変えない）
                 // 空でも別名の組に都道府県があれば、それを薄く出す（地図はそれを使う）
                 Tables\Columns\TextColumn::make('prefecture')
@@ -53,7 +57,15 @@ class VenuePrefectureResource extends Resource
                     ->state(fn (VenuePrefecture $record) => static::effective($record)['country'])
                     ->color(fn (VenuePrefecture $record) => $record->prefecture ? null : 'gray')
                     ->placeholder('—'),
+                Tables\Columns\ViewColumn::make('site')->label('')->view('filament.venue-prefectures.site'),
+                Tables\Columns\ViewColumn::make('edit')->label('')->view('filament.venue-prefectures.edit'),
             ])
+            // 1会場1行（未使用のタブは書き方ごと）
+            ->modifyQueryUsing(fn ($query, $livewire) => ($livewire->activeTab ?? null) === 'unused' ? $query : $query->mains())
+            ->recordClasses('venue-row')
+            // 行を押しても何も開かない（編集は書き方ごとのボタンで。行全体がボタンになるとボタンの位置がずれる）
+            ->recordAction(null)
+            ->recordUrl(null)
             ->filters([
                 Tables\Filters\TernaryFilter::make('assigned')
                     ->label('都道府県')
@@ -78,23 +90,18 @@ class VenuePrefectureResource extends Resource
                     ->collapsible(),
             ])
             ->defaultGroup('prefecture')
-            // サイトで表示（その会場の公演があるページ）
+            // 「サイトで表示」（2つ以上のとき選ぶ画面）と「編集」のポップアップ。ボタンは表の欄の中（site・edit）に出すので、ここのボタンは隠す
             ->actions([
-                // リンク先が1つならそのまま開く（選ぶ画面を出さない）。2つ以上なら選ぶ画面、無ければ出さない
                 Tables\Actions\Action::make('viewPage')
                     ->label('サイトで表示')
-                    ->icon('heroicon-o-arrow-top-right-on-square')
-                    ->color('gray')
-                    ->url(fn (VenuePrefecture $record) => count($links = static::siteLinks($record->venue)) === 1 ? reset($links) : null)
-                    ->openUrlInNewTab()
-                    // 旧名称・別の書き方（会場の別名の別名）の行には出さない（会場名の行と同じページになるので）
-                    ->visible(fn (VenuePrefecture $record) => VenueAlias::resolve($record->venue) === $record->venue && static::siteLinks($record->venue) !== [])
+                    ->extraAttributes(['style' => 'display:none'])
                     ->modalHeading(fn (VenuePrefecture $record) => $record->venue)
                     ->modalContent(fn (VenuePrefecture $record) => view('filament.venue-prefectures.site-links', ['links' => static::siteLinks($record->venue)]))
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('閉じる'),
                 // ポップアップで会場名・都道府県・国を直す。会場名を変えたら、その名前で書いてある公演も書き換える
                 Tables\Actions\EditAction::make()
+                    ->extraAttributes(['style' => 'display:none'])
                     ->modalHeading('会場を編集')
                     ->form([
                         Forms\Components\TextInput::make('venue')
@@ -122,6 +129,40 @@ class VenuePrefectureResource extends Resource
             ->defaultSort('id', 'desc')
             // ほかの一覧と同じページ分け
             ->paginated([25, 50, 100, 'all']);
+    }
+
+    // その行に並べる書き方：[['id', 'venue'], …]。未使用のタブは書き方ごとの行なのでその1つ
+    public static function members(VenuePrefecture $record, $livewire): array
+    {
+        static $ids = null;
+        $ids ??= VenuePrefecture::pluck('id', 'venue')->all();
+        $names = ($livewire->activeTab ?? null) === 'unused' ? [$record->venue] : (VenuePrefecture::groups()[$record->venue] ?? [$record->venue]);
+
+        return array_map(fn ($name) => ['id' => $ids[$name] ?? $record->id, 'venue' => $name], $names);
+    }
+
+    // 行のサイトで表示のリンク（同じ会場で共通）。未使用のタブの旧名称・別の書き方の行には出さない
+    public static function siteLinksFor(VenuePrefecture $record, $livewire): array
+    {
+        if (($livewire->activeTab ?? null) === 'unused' && VenueAlias::resolve($record->venue) !== $record->venue) {
+            return [];
+        }
+
+        return static::siteLinks($record->venue);
+    }
+
+    // 検索：名前が当たった書き方の会場の行（未使用のタブでは書き方そのものも）
+    private static function searchMatches(string $search): array
+    {
+        $hits = VenuePrefecture::where('venue', 'ilike', '%' . $search . '%')->pluck('venue');
+        $mains = [];
+        foreach (VenuePrefecture::groups() as $main => $names) {
+            if ($hits->intersect($names)->isNotEmpty()) {
+                $mains[] = $main;
+            }
+        }
+
+        return array_values(array_unique(array_merge($mains, $hits->all())));
     }
 
     // その書き方の都道府県・国（空なら別名の組のもの）

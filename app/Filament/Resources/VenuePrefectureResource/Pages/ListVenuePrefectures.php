@@ -19,6 +19,12 @@ class ListVenuePrefectures extends ListRecords
         parent::mount();
     }
 
+    // 「編集」「サイトで表示」は同じ会場の行の中の書き方ごとに押すので、一覧に無い行（旧名称・別の書き方）でも開けるように
+    protected function resolveTableRecord(?string $key): ?\Illuminate\Database\Eloquent\Model
+    {
+        return $key === null ? null : VenuePrefecture::find($key);
+    }
+
     public function getTabs(): array
     {
         return [
