@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\DbConcert;
 use App\Models\ExternalUserAttendance;
 use App\Models\SlSetlist;
+use App\Models\UserConcert;
 use App\Models\VenueAlias;
 
 // 会場の別名の書き方を、データの方で会場名にそろえる（会場の別名の編集画面の「1つに統合」）。
@@ -126,6 +127,50 @@ class VenueUnifier
         }
 
         return $changed;
+    }
+
+    // 会場メニューの編集で会場名を変えたとき：$old で書いてある公演を $new に書き換える（rewrite の範囲に、マイページのライブの会場名・スケジュールも足す）。書き換えた件数を返す
+    public static function rename(string $old, string $new): int
+    {
+        $changed = static::rewrite([$old], $new);
+        $changed += UserConcert::where('venue', $old)->update(['venue' => $new]);
+        foreach (static::userScheduleHits([$old]) as $concertId => $lineNumbers) {
+            $concert = UserConcert::find($concertId);
+            $lines = preg_split('/\r\n|\r|\n/', (string) $concert->schedule);
+            foreach ($lineNumbers as $line) {
+                if (($pos = mb_strpos($lines[$line], $old)) !== false) {
+                    $lines[$line] = mb_substr($lines[$line], 0, $pos) . $new . mb_substr($lines[$line], $pos + mb_strlen($old));
+                    $changed++;
+                }
+            }
+            // 保存のときのスケジュールの整形を通さない（ほかの行を変えないよう）
+            UserConcert::whereKey($concertId)->update(['schedule' => implode("\n", $lines)]);
+        }
+
+        return $changed;
+    }
+
+    // rename で書き換える件数
+    public static function renameCount(string $name): int
+    {
+        return array_sum(static::counts([$name])[$name])
+            + UserConcert::where('venue', $name)->count()
+            + collect(static::userScheduleHits([$name]))->sum(fn ($lines) => count($lines));
+    }
+
+    // マイページのライブのスケジュールで $names のどれかが会場名になっている行：[ライブの id => [行, …]]
+    private static function userScheduleHits(array $names): array
+    {
+        $hits = [];
+        foreach (UserConcert::whereNotNull('schedule')->get() as $concert) {
+            foreach ($concert->parseScheduleEntries(true) as $entry) {
+                if (in_array(trim((string) ($entry['venue'] ?? '')), $names, true)) {
+                    $hits[$concert->id][$entry['line']] = $entry['line'];
+                }
+            }
+        }
+
+        return array_map('array_values', $hits);
     }
 
     // スケジュールで $names のどれかが会場名になっている行（同じ行の何日かは1つ）
