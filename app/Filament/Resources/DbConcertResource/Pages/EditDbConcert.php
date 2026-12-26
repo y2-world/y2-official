@@ -42,6 +42,21 @@ class EditDbConcert extends EditRecord
                     default => route('mypage.user_concerts.show', $this->record->getKey()),
                 })
                 ->openUrlInNewTab(),
+            // 複製：ツアー・ライブの情報（タイトル・種類・日程・会場・スケジュール・備考）だけを写した新しいライブを作り、その編集画面を開く。
+            // セットリスト（パターン）と参加記録は写さない。タイトルは複製前に変更できる（同じタイトルのままだと Yuki's Setlists の自動の結び付けが迷うため）
+            Actions\ReplicateAction::make()
+                ->label('複製')
+                ->modalHeading('ツアー・ライブを複製')
+                ->modalDescription('セットリスト（パターン）と参加記録は複製しません')
+                ->modalSubmitActionLabel('複製')
+                ->visible(fn () => $this->record instanceof DbConcert && !$this->isFesMode())
+                ->form([
+                    Forms\Components\TextInput::make('title')->label('タイトル')->required()->maxLength(255),
+                ])
+                ->fillForm(fn () => ['title' => $this->record->title])
+                ->beforeReplicaSaved(fn (Model $replica, array $data) => $replica->fill(['title' => trim($data['title'])]))
+                ->successNotificationTitle('複製しました')
+                ->successRedirectUrl(fn (Model $replica) => DbConcertResource::getUrl('edit', ['record' => $replica])),
             Actions\DeleteAction::make(),
         ];
     }
