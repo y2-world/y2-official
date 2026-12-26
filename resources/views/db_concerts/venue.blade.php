@@ -35,12 +35,16 @@
 
     <div class="container database-year-content">
         @if ($performances->isNotEmpty())
+            @php($hasOld = $performances->contains(fn ($performance) => $performance['old'] !== null))
             <table class="table table-striped fixed-cols">
                 <thead>
                     <tr>
                         <th class="mobile col-no">#</th>
                         <th class="mobile col-date">開催日</th>
                         <th class="mobile">タイトル</th>
+                        @if ($hasOld)
+                            <th class="mobile">旧会場名</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody>
@@ -49,6 +53,9 @@
                             <td>{{ $loop->iteration }}</td>
                             <td class="td_date">{{ date('Y.m.d', strtotime($performance['date'])) }}</td>
                             <td class="td_title"><a href="{{ $performance['url'] }}">{{ $performance['concert']->title }}</a></td>
+                            @if ($hasOld)
+                                <td>{{ $performance['old'] }}</td>
+                            @endif
                         </tr>
                     @endforeach
                 </tbody>

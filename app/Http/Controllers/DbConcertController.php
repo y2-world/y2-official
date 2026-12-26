@@ -139,7 +139,11 @@ class DbConcertController extends Controller
             $query = ['view' => 'standard', 'from' => 'venue', 'venue' => $venue, 'show' => $show['key']]
                 + ($patternId ? ['pattern' => 'setlist-pattern-' . $patternId] : []);
 
-            return $show + ['url' => route('live.show', $show['concert']->id) . '?' . http_build_query($query)];
+            // 旧会場名：スケジュールの会場名が今の名前と違うとき（注記・空白・全角半角だけの違いは出さない）
+            $name = trim(preg_replace('/《[^》]*》|<[^>]*>|＜[^＞]*＞/u', '', $show['name']));
+            $old = \App\Models\VenueAlias::key($name) !== \App\Models\VenueAlias::key($venue) ? $name : null;
+
+            return $show + ['old' => $old, 'url' => route('live.show', $show['concert']->id) . '?' . http_build_query($query)];
         });
     }
 
