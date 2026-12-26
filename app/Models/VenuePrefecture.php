@@ -57,10 +57,30 @@ class VenuePrefecture extends Model
         )->whereNotNull('v')->where('v', '!=', '')->select('v');
     }
 
-    // 都道府県が空の会場（別名の組の都道府県で表示できるものは除く）。Database だけの会場も入る（都道府県未設定のタブ）
+    // 都道府県が空の会場（別名の組の都道府県で表示できるものは除く）。Database だけの会場も入る（都道府県未設定のタブ。どこにも使われていない名前は除く）
     public function scopeWithoutPrefecture($query)
     {
-        return $query->whereNull('prefecture')->whereNotIn('venue', array_keys(static::inherited()));
+        return $query->whereNull('prefecture')->whereNotIn('venue', array_keys(static::inherited()))->used();
+    }
+
+    // 都道府県がある会場（別名の組の都道府県で表示できるものも）
+    public function scopeWithPrefecture($query)
+    {
+        return $query->where(fn ($q) => $q->whereNotNull('prefecture')->orWhereIn('venue', array_keys(static::inherited())));
+    }
+
+    // どこかの公演で使っている名前（地図で使う会場名・Database のツアーの会場名）
+    public function scopeUsed($query)
+    {
+        return $query->where(fn ($q) => $q->whereIn('venue', static::mapVenuesQuery())
+            ->orWhereIn('venue', static::databaseVenues()->all())
+            ->orWhereIn('venue', \Illuminate\Support\Facades\DB::table('db_concerts')->selectRaw('TRIM(venue)')->whereNotNull('venue')));
+    }
+
+    // どの公演にも使っていない名前（会場名を直したあとの古い書き方など）
+    public function scopeUnused($query)
+    {
+        return $query->whereNot(fn ($q) => $q->used());
     }
 
     // 都道府県が決まっていない会場：地図で使う会場名のうち、都道府県が空で、別名の組のどの名前にも無いもの（Database だけの会場は数えない）

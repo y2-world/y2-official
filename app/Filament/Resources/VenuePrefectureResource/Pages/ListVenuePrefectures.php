@@ -23,12 +23,16 @@ class ListVenuePrefectures extends ListRecords
     {
         return [
             'all' => Tab::make('すべて'),
+            'set' => Tab::make('都道府県設定済み')
+                ->modifyQueryUsing(fn ($query) => $query->withPrefecture()),
             'unset' => Tab::make('都道府県未設定')
                 // 地図で使う会場だけ（Database だけの会場・別名の組に都道府県がある書き方は数えない）
                 ->badge(fn () => VenuePrefecture::unassigned()->count() ?: null)
                 ->badgeColor('danger')
                 // 一覧には都道府県が空の会場を全部出す（Database だけの会場も。検索して直せるように）。バッジは地図で使う会場だけ
                 ->modifyQueryUsing(fn ($query) => $query->withoutPrefecture()),
+            'unused' => Tab::make('未使用')
+                ->modifyQueryUsing(fn ($query) => $query->unused()),
         ];
     }
 }
