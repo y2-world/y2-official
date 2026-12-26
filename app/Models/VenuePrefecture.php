@@ -22,18 +22,86 @@ class VenuePrefecture extends Model
         'overseas' => '海外',
     ];
 
-    // Yuki's Setlists・マイページの参加記録・マイページのライブの会場のうち、まだ表に無いものを足す（都道府県は空）
-    public static function addMissingVenues(): void
+    // 都道府県が空の書き方のうち、同じ会場の別の名前（VenueAlias の組）に都道府県があるもの：[書き方 => ['prefecture' => …, 'country' => …]]。
+    // 地図（VenueMap）はこれを使うので、この書き方には都道府県が要らない（会場メニューでは組の都道府県を薄く出し、未設定に数えない）
+    public static function inherited(): array
     {
-        $venues = \Illuminate\Support\Facades\DB::query()->fromSub(
+        static $cache = null;
+        if ($cache !== null) {
+            return $cache;
+        }
+        $empty = static::whereNull('prefecture')->pluck('venue');
+        if ($empty->isEmpty()) {
+            return $cache = [];
+        }
+        $byGroup = static::whereNotNull('prefecture')->where('prefecture', '!=', '')->get(['venue', 'prefecture', 'country'])
+            ->groupBy(fn ($r) => VenueAlias::resolve(trim($r->venue)))->map->first();
+        $cache = [];
+        foreach ($empty as $venue) {
+            if ($row = $byGroup[VenueAlias::resolve(trim($venue))] ?? null) {
+                $cache[$venue] = ['prefecture' => $row->prefecture, 'country' => $row->country];
+            }
+        }
+
+        return $cache;
+    }
+
+    // 地図で使う会場名（Yuki's Setlists・マイページの参加記録・マイページのライブ）。都道府県が要るのはこれだけ
+    private static function mapVenuesQuery()
+    {
+        return \Illuminate\Support\Facades\DB::query()->fromSub(
             \Illuminate\Support\Facades\DB::table('sl_setlists')->selectRaw('TRIM(venue) AS v')
                 ->union(\Illuminate\Support\Facades\DB::table('external_user_attendances')->selectRaw('TRIM(venue) AS v'))
                 ->union(\Illuminate\Support\Facades\DB::table('user_concerts')->selectRaw('TRIM(venue) AS v')),
             'x'
-        )->whereNotNull('v')->where('v', '!=', '')->pluck('v');
+        )->whereNotNull('v')->where('v', '!=', '')->select('v');
+    }
+
+    // 都道府県が空の会場（別名の組の都道府県で表示できるものは除く）。Database だけの会場も入る（都道府県未設定のタブ）
+    public function scopeWithoutPrefecture($query)
+    {
+        return $query->whereNull('prefecture')->whereNotIn('venue', array_keys(static::inherited()));
+    }
+
+    // 都道府県が決まっていない会場：地図で使う会場名のうち、都道府県が空で、別名の組のどの名前にも無いもの（Database だけの会場は数えない）
+    public function scopeUnassigned($query)
+    {
+        return $query->whereNull('prefecture')
+            ->whereIn('venue', static::mapVenuesQuery())
+            ->whereNotIn('venue', array_keys(static::inherited()));
+    }
+
+    // 地図で使う会場名と、Database のツアーの会場名（スケジュールの会場・スケジュールの無いツアーの会場）のうち、まだ表に無いものを足す（都道府県は空）。
+    // Database の分は会場名の検索・修正のため（都道府県は要らない）
+    public static function addMissingVenues(): void
+    {
+        $venues = static::mapVenuesQuery()->pluck('v')->merge(static::databaseVenues());
         $known = static::pluck('venue')->flip();
         $now = now();
         $rows = $venues->reject(fn ($v) => isset($known[$v]))->unique()->map(fn ($v) => ['venue' => $v, 'created_at' => $now, 'updated_at' => $now])->values()->all();
-        if ($rows) static::insertOrIgnore($rows);
+        foreach (array_chunk($rows, 500) as $chunk) {
+            static::insertOrIgnore($chunk);
+        }
+    }
+
+    // Database のツアーの会場名。スケジュールを全部読むので、ツアーが変わるまで覚えておく
+    private static function databaseVenues(): \Illuminate\Support\Collection
+    {
+        $version = DbConcert::max('updated_at') . '|' . DbConcert::count();
+
+        return collect(\Illuminate\Support\Facades\Cache::remember('venue_prefectures:db_venues:' . sha1($version), 86400, function () {
+            $names = [];
+            foreach (DbConcert::get(['id', 'schedule', 'venue', 'date1', 'date2']) as $concert) {
+                $entries = filled($concert->schedule) ? $concert->parseScheduleEntries() : [];
+                foreach ($entries as $entry) {
+                    $names[] = trim((string) ($entry['venue'] ?? ''));
+                }
+                if (!$entries) {
+                    $names[] = trim((string) $concert->venue);
+                }
+            }
+
+            return array_values(array_unique(array_filter($names, fn ($v) => $v !== '')));
+        }));
     }
 }

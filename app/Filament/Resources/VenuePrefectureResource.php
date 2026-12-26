@@ -40,12 +40,18 @@ class VenuePrefectureResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('venue')->label('会場')->searchable()->sortable()->wrap(),
                 // 直すのは「編集」のポップアップで（一覧では変えない）
+                // 空でも別名の組に都道府県があれば、それを薄く出す（地図はそれを使う）
                 Tables\Columns\TextColumn::make('prefecture')
                     ->label('都道府県')
+                    ->state(fn (VenuePrefecture $record) => static::effective($record)['prefecture'])
                     ->formatStateUsing(fn ($state) => VenuePrefecture::NAMES[$state] ?? $state)
+                    ->color(fn (VenuePrefecture $record) => $record->prefecture ? null : 'gray')
+                    ->tooltip(fn (VenuePrefecture $record) => !$record->prefecture && isset(VenuePrefecture::inherited()[$record->venue]) ? '別名の組の都道府県' : null)
                     ->placeholder('未設定'),
                 Tables\Columns\TextColumn::make('country')
                     ->label('国')
+                    ->state(fn (VenuePrefecture $record) => static::effective($record)['country'])
+                    ->color(fn (VenuePrefecture $record) => $record->prefecture ? null : 'gray')
                     ->placeholder('—'),
             ])
             ->filters([
@@ -55,8 +61,8 @@ class VenuePrefectureResource extends Resource
                     ->trueLabel('設定済み')
                     ->falseLabel('未設定')
                     ->queries(
-                        true: fn ($query) => $query->whereNotNull('prefecture'),
-                        false: fn ($query) => $query->whereNull('prefecture'),
+                        true: fn ($query) => $query->where(fn ($q) => $q->whereNotNull('prefecture')->orWhereIn('venue', array_keys(VenuePrefecture::inherited()))),
+                        false: fn ($query) => $query->withoutPrefecture(),
                     ),
                 Tables\Filters\SelectFilter::make('prefecture')->label('都道府県で絞り込む')->options(VenuePrefecture::NAMES),
             ])
@@ -64,7 +70,10 @@ class VenuePrefectureResource extends Resource
             ->groups([
                 Tables\Grouping\Group::make('prefecture')
                     ->label('都道府県')
-                    ->getTitleFromRecordUsing(fn (VenuePrefecture $record) => VenuePrefecture::NAMES[$record->prefecture] ?? '未設定')
+                    ->getKeyFromRecordUsing(fn (VenuePrefecture $record) => (string) static::effective($record)['prefecture'])
+                    ->getTitleFromRecordUsing(fn (VenuePrefecture $record) => VenuePrefecture::NAMES[static::effective($record)['prefecture']] ?? '未設定')
+                    // 別名の組の都道府県の書き方も、その都道府県の見出しに並べる
+                    ->orderQueryUsing(fn ($query, string $direction) => $query->orderByRaw(static::effectiveSql() . ' ' . ($direction === 'desc' ? 'desc' : 'asc') . ' nulls last', array_merge(...array_map(fn ($v, $r) => [$v, $r['prefecture']], array_keys(VenuePrefecture::inherited()), VenuePrefecture::inherited()))))
                     ->titlePrefixedWithLabel(false)
                     ->collapsible(),
             ])
@@ -89,6 +98,10 @@ class VenuePrefectureResource extends Resource
                             ->label('国')
                             ->maxLength(255)
                             ->visible(fn (Forms\Get $get) => $get('prefecture') === VenuePrefecture::OVERSEAS),
+                        // どの公演で使っているか（会場の別名の内訳と同じ形。間違った書き方を探して直せるように）
+                        Forms\Components\Placeholder::make('usage')
+                            ->label('この会場名の公演')
+                            ->content(fn (VenuePrefecture $record) => new \Illuminate\Support\HtmlString(VenueAliasResource::breakdownHtml(VenueUnifier::details([$record->venue])[$record->venue] ?? []))),
                     ])
                     ->using(fn (VenuePrefecture $record, array $data) => static::saveEdit($record, $data)),
                 Tables\Actions\Action::make('viewPage')
@@ -102,9 +115,26 @@ class VenuePrefectureResource extends Resource
             ])
             // 登録した順の新しい順
             ->defaultSort('id', 'desc')
-            // 都道府県の見出しがページで切れないよう、最初は全部出す（100件ほど）
-            ->paginated([25, 50, 100, 'all'])
-            ->defaultPaginationPageOption('all');
+            // 都道府県未設定のタブで0件のとき・検索で見つからないとき（ほかのタブと同じ書き方）
+            ->emptyStateHeading(fn ($livewire) => ($livewire->activeTab ?? null) === 'unset' ? '都道府県未設定の会場はありません' : '会場はありません')
+            // ほかの一覧と同じページ分け
+            ->paginated([25, 50, 100, 'all']);
+    }
+
+    // その書き方の都道府県・国（空なら別名の組のもの）
+    private static function effective(VenuePrefecture $record): array
+    {
+        return $record->prefecture
+            ? ['prefecture' => $record->prefecture, 'country' => $record->country]
+            : (VenuePrefecture::inherited()[$record->venue] ?? ['prefecture' => null, 'country' => $record->country]);
+    }
+
+    // 並べ替え用：空なら別名の組の都道府県（バインドは [書き方, 都道府県, …]）
+    private static function effectiveSql(): string
+    {
+        $n = count(VenuePrefecture::inherited());
+
+        return $n ? 'coalesce(prefecture, case venue ' . str_repeat('when ? then ? ', $n) . 'end)' : 'prefecture';
     }
 
     private static function saveEdit(VenuePrefecture $record, array $data): VenuePrefecture

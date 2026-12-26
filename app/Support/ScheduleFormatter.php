@@ -16,6 +16,9 @@ class ScheduleFormatter
 
     private const PREFECTURE = '(?:北海道|東京都|京都府|大阪府|[^\s()（）]{2,3}県)';
 
+    // 会場名の頭に付いた県名（47都道府県の正式な書き方だけ）
+    private const LEADING_PREFECTURE = '(?:北海道|東京都|京都府|大阪府|(?:青森|岩手|宮城|秋田|山形|福島|茨城|栃木|群馬|埼玉|千葉|神奈川|新潟|富山|石川|福井|山梨|長野|岐阜|静岡|愛知|三重|滋賀|兵庫|奈良|和歌山|鳥取|島根|岡山|広島|山口|徳島|香川|愛媛|高知|福岡|佐賀|長崎|熊本|大分|宮崎|鹿児島|沖縄)県)';
+
     /** @return array{text: string, warnings: string[]} */
     public static function format(?string $schedule, $startDate = null, $endDate = null): array
     {
@@ -239,7 +242,10 @@ class ScheduleFormatter
             $venue = trim($m[2]) . ' ' . $m[1];
         }
 
-        return trim(preg_replace('/\s*[（(]\s*' . self::PREFECTURE . '\s*[）)]$/u', '', $venue));
+        $venue = trim(preg_replace('/\s*[（(]\s*' . self::PREFECTURE . '\s*[）)]$/u', '', $venue));
+
+        // 頭の「神奈川県 」のような県名と空白も外す（公式の日程を県名の列ごと貼ったとき）。「神奈川県民ホール」のように空白が無ければ会場名の一部なので残す
+        return preg_replace('/^' . self::LEADING_PREFECTURE . '[\s　]+(?=\S)/u', '', $venue);
     }
 
     // 文字列の先頭から「月.日」（$needMonth が false なら「日」だけでも可）を読み、読んだぶんを $text から取る
