@@ -145,6 +145,29 @@ class VenuePrefectureResource extends Resource
                         return $record->delete();
                     }),
             ])
+            // 未使用のタブだけ、選んだ行をまとめて削除（公演で使われている名前は消さない）
+            ->bulkActions([
+                Tables\Actions\BulkAction::make('deleteUnused')
+                    ->label('削除')
+                    ->icon('heroicon-m-trash')
+                    ->color('danger')
+                    ->visible(fn ($livewire) => ($livewire->activeTab ?? null) === 'unused')
+                    ->requiresConfirmation()
+                    ->modalHeading('選んだ会場を削除')
+                    ->modalDescription(function (\Illuminate\Support\Collection $records) {
+                        $withPrefecture = $records->filter(fn (VenuePrefecture $r) => $r->prefecture)->count();
+
+                        return $records->count() . '件を削除します。' . ($withPrefecture ? "（都道府県が入っている{$withPrefecture}件は、都道府県も一緒に消えます）" : '') . 'よろしいですか？';
+                    })
+                    ->modalSubmitActionLabel('削除')
+                    ->action(function (\Illuminate\Support\Collection $records) {
+                        $ids = VenuePrefecture::whereIn('id', $records->pluck('id'))->unused()->pluck('id');
+                        VenuePrefecture::whereIn('id', $ids)->delete();
+                        $skipped = $records->count() - $ids->count();
+                        Notification::make()->title($ids->count() . '件を削除しました' . ($skipped ? "（公演で使われている{$skipped}件は消していません）" : ''))->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+            ])
             // 登録した順の新しい順
             ->defaultSort('id', 'desc')
             // ほかの一覧と同じページ分け
