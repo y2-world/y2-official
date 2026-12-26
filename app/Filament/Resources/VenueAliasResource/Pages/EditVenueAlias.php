@@ -40,7 +40,7 @@ class EditVenueAlias extends EditRecord implements HasTable
         return $form->schema([
             Forms\Components\TextInput::make('venue')
                 ->label('会場名')
-                // 会場名・別名から選べる（会場名未設定の組の画面と同じ）
+                // 会場名・別名から選べる（類似会場名の組の画面と同じ）
                 ->datalist(fn () => $this->allNames())
                 // ボタンの「〜に変更」を欄に合わせる
                 ->live(debounce: 500)
@@ -209,7 +209,7 @@ class EditVenueAlias extends EditRecord implements HasTable
         $this->redirect($record ? VenueAliasResource::getUrl('edit', ['record' => $record->id]) : VenueAliasResource::getUrl('index'));
     }
 
-    // 別名を外して別の会場にする。会場名未設定に、この会場名との組として出ないよう「確認済み」の印を付ける
+    // 別名を外して別の会場にする。類似会場名に、この会場名との組として出ないよう「確認済み」の印を付ける
     private function separate(array $names): void
     {
         if (!$names) {

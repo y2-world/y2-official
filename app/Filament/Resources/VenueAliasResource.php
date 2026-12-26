@@ -25,6 +25,19 @@ class VenueAliasResource extends Resource
 
     protected static ?string $navigationLabel = '会場の別名';
 
+    // メニューに類似会場名の件数（ダッシュボードと同じ赤いバッジ）
+    public static function getNavigationBadge(): ?string
+    {
+        $count = \App\Filament\Widgets\DataNotices::venuePairCount(\App\Filament\Widgets\DataNotices::member());
+
+        return $count ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'danger';
+    }
+
     protected static ?string $modelLabel = '会場の別名';
 
     public static function canAccess(): bool

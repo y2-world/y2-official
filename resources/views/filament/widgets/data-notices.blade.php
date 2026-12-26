@@ -26,7 +26,7 @@
         </style>
 
         @php
-            $tabs = ['venue' => '都道府県', 'venuepair' => '会場名', 'tourtitle' => '公演名', 'songtitle' => '曲名'];
+            $tabs = ['venue' => '都道府県', 'tourtitle' => '公演名', 'songtitle' => '曲名'];
             $counts = collect($entries)->unique('key')->countBy('type');
             $tabActive = collect($tabs)->map(fn ($label, $type) => "tab === '{$type}'")->all();
             $first = collect(array_keys($tabs))->first(fn ($t) => ($counts[$t] ?? 0) > 0) ?? 'venue';

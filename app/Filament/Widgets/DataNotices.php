@@ -37,7 +37,7 @@ class DataNotices extends Widget implements HasActions, HasForms
 
     protected function getViewData(): array
     {
-        return ['entries' => static::entriesFor(static::member())];
+        return ['entries' => static::dashboardEntries(static::member())];
     }
 
     // 通知の会場名の行（$rows は venueRows の中から書き換えるもの）の会場名を $target に書き換える。書き換えた件数を返す
@@ -170,10 +170,22 @@ class DataNotices extends Widget implements HasActions, HasForms
     // 件数（会場名は2組のアーティストの下に出ることがあるので、同じ通知は1件と数える）
     public static function countFor(?ExternalUser $user): int
     {
-        return collect(static::entriesFor($user))->unique('key')->count();
+        return collect(static::dashboardEntries($user))->unique('key')->count();
     }
 
     // サイトの上の「Admin」の件数・管理画面のダッシュボードの件数にも使う
+    // ダッシュボードの通知と件数（同じ会場かもしれない名前の組は「会場の別名」の類似会場名タブだけに出す）
+    public static function dashboardEntries(?ExternalUser $user): array
+    {
+        return array_values(array_filter(static::entriesFor($user), fn ($e) => $e['type'] !== 'venuepair'));
+    }
+
+    // 類似会場名（同じ会場かもしれない名前の組）の件数。会場の別名のメニューとタブのバッジ
+    public static function venuePairCount(?ExternalUser $user): int
+    {
+        return collect(static::entriesFor($user))->where('type', 'venuepair')->unique('key')->count();
+    }
+
     public static function entriesFor(?ExternalUser $user): array
     {
         if (!$user) {

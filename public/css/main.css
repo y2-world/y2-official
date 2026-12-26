@@ -520,6 +520,12 @@ footer {
 @media (max-width: 991px) {
     .navbar > .navbar-toggler { margin-right: 14px; }
 }
+/* スマホのメニューの「Admin」の件数は行の右端に（My Page のボタンの右端にそろえる） */
+@media (max-width: 991px) {
+    .navbar-nav .admin-nav-link { display: flex; align-items: center; justify-content: space-between; padding-right: 16px !important; }
+    /* 大きさはほかの件数（My Page・ベル）と同じ */
+    .admin-nav-link .mypage-notice-badge { margin-left: 0; top: 0; height: 20px; min-width: 20px; padding: 0 5px; font-size: 0.7rem; line-height: 18px; border-width: 1px; }
+}
 /* スマホのメニューの中の My Page は横いっぱいのボタンなので、件数は文字のすぐ右に */
 @media (max-width: 991px) {
     .mypage-nav-button .mypage-notice-badge { position: relative; top: -1px; right: auto; display: inline-block; margin-left: 6px; vertical-align: middle; }
@@ -7336,16 +7342,20 @@ tr.table-empty-row > td {
     margin-right: auto;
 }
 
-/* スマホの見出しの丸いアイコンのボタン（検索・パターン一覧・編集など）は小さめ（36px → 30px） */
+/* スマホの見出しの丸いアイコンのボタン（検索・パターン一覧・編集・一覧の切り替えなど）は小さめ（36px → 30px）。全部同じ大きさに */
 @media (max-width: 767px) {
     .database-hero [style*="width: 36px"][style*="height: 36px"],
-    .database-hero .database-edit-button {
+    .database-hero .database-edit-button,
+    .database-hero .year-select.year-select-icon,
+    .database-hero .hero-edit-btn--icon {
         width: 30px !important;
         height: 30px !important;
         min-width: 30px !important;
     }
     .database-hero [style*="width: 36px"][style*="height: 36px"] i,
-    .database-hero .database-edit-button i {
+    .database-hero .database-edit-button i,
+    .database-hero .year-select.year-select-icon i,
+    .database-hero .hero-edit-btn--icon i {
         font-size: 12px !important;
     }
 }

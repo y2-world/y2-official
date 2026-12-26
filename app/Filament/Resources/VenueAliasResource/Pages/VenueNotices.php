@@ -13,7 +13,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\DB;
 
-// 会場の別名の「会場名未設定」タブ：ダッシュボードの通知の会場名と同じ組の表（アーティストで分けない）。行を押すとその組の画面
+// 会場の別名の「類似会場名」タブ：ダッシュボードの通知の会場名と同じ組の表（アーティストで分けない）。行を押すとその組の画面
 class VenueNotices extends Page implements HasTable
 {
     use InteractsWithTable;
@@ -30,7 +30,7 @@ class VenueNotices extends Page implements HasTable
 
     public function getBreadcrumb(): ?string
     {
-        return '会場名未設定';
+        return '類似会場名';
     }
 
     public function getSubheading(): ?\Illuminate\Contracts\Support\Htmlable
@@ -76,7 +76,7 @@ class VenueNotices extends Page implements HasTable
                     ->url(fn ($record) => VenueAliasResource::getUrl('notice', ['pair' => $record->pair])),
                 // 削除：通知を消す（ダッシュボードの × と同じ。データはそのまま）
                 Tables\Actions\DeleteAction::make()
-                    ->modalDescription('この組を会場名未設定から消します（データはそのまま）')
+                    ->modalDescription('この組を類似会場名から消します（データはそのまま）')
                     ->using(function ($record) {
                         $user = DataNotices::member();
                         if ($user && preg_match('/^venuepair:[0-9a-f]{40}$/', (string) $record->key)) {
@@ -98,7 +98,7 @@ class VenueNotices extends Page implements HasTable
                     ->action(fn (\Illuminate\Support\Collection $records) => $this->redirect(VenueAliasResource::getUrl('notice', ['pair' => $records->pluck('pair')->unique()->implode('.')]))),
             ])
             ->defaultSort('id')
-            ->emptyStateHeading('会場名未設定はありません')
+            ->emptyStateHeading('類似会場名はありません')
             ->paginated([25, 50, 100, 'all']);
     }
 }

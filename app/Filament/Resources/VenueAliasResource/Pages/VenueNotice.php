@@ -71,7 +71,7 @@ class VenueNotice extends Page implements HasForms, HasTable
 
     public function getBreadcrumb(): ?string
     {
-        return '会場名未設定';
+        return '類似会場名';
     }
 
     public function form(Form $form): Form
@@ -168,7 +168,7 @@ class VenueNotice extends Page implements HasForms, HasTable
             ->action(fn () => $this->markDifferent());
     }
 
-    // この画面の組を会場名未設定から消す（通知の × と同じ。データはそのまま）
+    // この画面の組を類似会場名から消す（通知の × と同じ。データはそのまま）
     private function markDifferent(): void
     {
         $user = DataNotices::member();
