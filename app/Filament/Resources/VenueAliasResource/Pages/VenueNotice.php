@@ -102,6 +102,8 @@ class VenueNotice extends Page implements HasForms, HasTable
             ->map(fn ($rows) => $rows->groupBy('where')->map(fn ($r) => $r->groupBy(fn ($x) => (string) ($x['artist'] ?? ''))->sortKeys()->map(fn ($y) => $y->map(fn ($x) => ['text' => $x['label'], 'url' => $x['url'] ?? null])->all())->all())->all())->all();
 
         return $table
+            // 表の呼び名（無いと英語のモデル名 venue alias が出る）
+            ->modelLabel('表記')->pluralModelLabel('表記')
             ->query(fn () => VenueAlias::query()->fromSub($sub, 'venue_aliases'))
             ->columns([
                 Tables\Columns\TextColumn::make('alias')->label('表記')->weight('bold')->wrap()->verticalAlignment(\Filament\Support\Enums\VerticalAlignment::Start),
@@ -126,7 +128,7 @@ class VenueNotice extends Page implements HasForms, HasTable
                             return '会場名を入力してください';
                         }
                         if (!$others) {
-                            return '会場名と違う表記を選んでください';
+                            return '会場名と異なる表記を選択してください';
                         }
 
                         return new \Illuminate\Support\HtmlString(e('「' . implode('」「', $others) . '」を「' . $target . '」に変更します。') . '<br>よろしいですか？');
@@ -144,14 +146,14 @@ class VenueNotice extends Page implements HasForms, HasTable
         $target = trim($this->form->getState()['venue']);
         $names = array_values(array_diff($names, [$target]));
         if (!$names) {
-            Notification::make()->title('会場名と違う表記を選んでください')->danger()->send();
+            Notification::make()->title('会場名と異なる表記を選択してください')->danger()->send();
 
             return;
         }
         $rows = array_filter($this->rows(), fn ($r) => in_array($r['name'], $names, true));
         $changed = DataNotices::rewriteVenueRows(array_values($rows), $target);
         \App\Models\VenueUnifyLog::record($target, array_values(array_unique(array_column($rows, 'name'))), $changed);
-        Notification::make()->title("「{$target}」に変更しました（{$changed}件 書き換えました）")->success()->send();
+        Notification::make()->title("「{$target}」に変更しました（{$changed}件 更新しました）")->success()->send();
         $this->afterChange();
     }
 

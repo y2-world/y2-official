@@ -2608,7 +2608,7 @@ class SlSetlistResource extends Resource
                     ->visible(fn (SlSetlist $record) => (bool) $record->fes && static::isMixedFesItems((array) $record->fes_setlist, (array) $record->fes_encore)
                         && static::fesUnlinkedPerformers($record) !== [])
                     ->modalHeading('データベースに反映')
-                    ->modalDescription('選んだアーティストのライブをデータベースに登録し、曲を入れたセットリストパターンの作成画面を開きます。曲は作成画面で保存したときに登録します。')
+                    ->modalDescription('選んだアーティストのライブをデータベースに登録し、曲を入力済みのセットリストパターンの作成画面を開きます。曲は作成画面で保存したときに登録します。')
                     ->modalSubmitActionLabel('反映する')
                     // アーティストを選ぶだけ。候補は、まだ反映していない出演者のアーティスト
                     ->form(fn (SlSetlist $record) => static::fesToDatabaseFields($record, true))
@@ -2640,7 +2640,7 @@ class SlSetlistResource extends Resource
                     ->color('gray')
                     ->visible(fn (SlSetlist $record) => !$record->fes && !$record->db_concert_id && (!empty($record->setlist) || !empty($record->encore)))
                     ->modalHeading('データベースに反映')
-                    ->modalDescription('このセットリストのツアー・ライブをデータベースに登録し、曲を入れたセットリストパターンの作成画面を開きます。曲は作成画面で保存したときに登録します。')
+                    ->modalDescription('このセットリストのツアー・ライブをデータベースに登録し、曲を入力済みのセットリストパターンの作成画面を開きます。曲は作成画面で保存したときに登録します。')
                     ->modalSubmitActionLabel('反映する')
                     ->form(fn (SlSetlist $record) => [
                         Forms\Components\Select::make('artist_id')

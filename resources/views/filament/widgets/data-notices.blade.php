@@ -107,7 +107,7 @@
                                 <span class="dn-sub">{{ $e['from'] }} → {{ $e['to'] }}</span>
                             </a>
                         @endif
-                        <button type="button" class="dn-dismiss" aria-label="消す" wire:click="dismiss(@js($e['key']))"><x-filament::icon icon="heroicon-o-x-mark" /></button>
+                        <button type="button" class="dn-dismiss" aria-label="削除" wire:click="dismiss(@js($e['key']))"><x-filament::icon icon="heroicon-o-x-mark" /></button>
                     </div>
                 @endforeach
             </div>

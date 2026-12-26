@@ -60,6 +60,8 @@ class VenueNotices extends Page implements HasTable
             : DB::query()->fromRaw('(select 0 as id, null::text as pair, null::text as key, null::text as artist, null::text as a, null::text as b, null::text as reason, null::text as note where false) as t');
 
         return $table
+            // 表の呼び名（無いと英語のモデル名 venue alias が出る）
+            ->modelLabel('類似会場名')->pluralModelLabel('類似会場名')
             ->query(fn () => VenueAlias::query()->fromSub($sub->select('*'), 'venue_aliases'))
             // 別名の一覧と同じ形：会場名（まだ決まっていないので空）と別名（2つの名前）
             ->columns([
@@ -76,7 +78,8 @@ class VenueNotices extends Page implements HasTable
                     ->url(fn ($record) => VenueAliasResource::getUrl('notice', ['pair' => $record->pair])),
                 // 削除：通知を消す（ダッシュボードの × と同じ。データはそのまま）
                 Tables\Actions\DeleteAction::make()
-                    ->modalDescription('この組を類似会場名から消します（データはそのまま）')
+                    ->modalHeading('類似会場名から除外')
+                    ->modalDescription('この組を類似会場名から除外します（データは変更しません）')
                     ->using(function ($record) {
                         $user = DataNotices::member();
                         if ($user && preg_match('/^venuepair:[0-9a-f]{40}$/', (string) $record->key)) {

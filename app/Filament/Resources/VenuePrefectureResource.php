@@ -108,7 +108,7 @@ class VenuePrefectureResource extends Resource
                             ->label('会場名')
                             ->required()
                             ->maxLength(255)
-                            ->helperText(fn (VenuePrefecture $record) => 'この会場名の公演（' . VenueUnifier::renameCount($record->venue) . '件）も新しい名前に書き換えます'),
+                            ->helperText(fn (VenuePrefecture $record) => 'この会場名の公演（' . VenueUnifier::renameCount($record->venue) . '件）も新しい会場名に変更します'),
                         Forms\Components\Select::make('prefecture')
                             ->label('都道府県')
                             ->options(VenuePrefecture::NAMES)
@@ -131,13 +131,13 @@ class VenuePrefectureResource extends Resource
                     ->modalSubmitAction(fn ($action, VenuePrefecture $record) => static::isUnused($record) ? $action : false)
                     ->modalCancelActionLabel(fn (VenuePrefecture $record) => static::isUnused($record) ? 'キャンセル' : '閉じる')
                     ->modalDescription(fn (VenuePrefecture $record) => !static::isUnused($record)
-                        ? 'この会場名は公演で使われているので削除できません。名前を直すときは「編集」から変えてください'
+                        ? 'この会場名は公演で使用中のため削除できません。名前の修正は「編集」から行ってください'
                         : ($record->prefecture
-                        ? '都道府県（' . (VenuePrefecture::NAMES[$record->prefecture] ?? $record->prefecture) . '）も一緒に消えます。よろしいですか？'
+                        ? '都道府県（' . (VenuePrefecture::NAMES[$record->prefecture] ?? $record->prefecture) . '）も削除されます。よろしいですか？'
                         : 'よろしいですか？'))
                     ->using(function (VenuePrefecture $record) {
                         if (!static::isUnused($record)) {
-                            Notification::make()->title('公演で使われているので削除できません')->danger()->send();
+                            Notification::make()->title('公演で使用中のため削除できません')->danger()->send();
 
                             return false;
                         }
@@ -153,18 +153,18 @@ class VenuePrefectureResource extends Resource
                     ->color('danger')
                     ->visible(fn ($livewire) => ($livewire->activeTab ?? null) === 'unused')
                     ->requiresConfirmation()
-                    ->modalHeading('選んだ会場を削除')
+                    ->modalHeading('選択した会場を削除')
                     ->modalDescription(function (\Illuminate\Support\Collection $records) {
                         $withPrefecture = $records->filter(fn (VenuePrefecture $r) => $r->prefecture)->count();
 
-                        return $records->count() . '件を削除します。' . ($withPrefecture ? "（都道府県が入っている{$withPrefecture}件は、都道府県も一緒に消えます）" : '') . 'よろしいですか？';
+                        return $records->count() . '件を削除します。' . ($withPrefecture ? "（都道府県が設定されている{$withPrefecture}件は、都道府県も削除されます）" : '') . 'よろしいですか？';
                     })
                     ->modalSubmitActionLabel('削除')
                     ->action(function (\Illuminate\Support\Collection $records) {
                         $ids = VenuePrefecture::whereIn('id', $records->pluck('id'))->unused()->pluck('id');
                         VenuePrefecture::whereIn('id', $ids)->delete();
                         $skipped = $records->count() - $ids->count();
-                        Notification::make()->title($ids->count() . '件を削除しました' . ($skipped ? "（公演で使われている{$skipped}件は消していません）" : ''))->success()->send();
+                        Notification::make()->title($ids->count() . '件を削除しました' . ($skipped ? "（公演で使用中の{$skipped}件は削除していません）" : ''))->success()->send();
                     })
                     ->deselectRecordsAfterCompletion(),
             ])
@@ -242,7 +242,7 @@ class VenuePrefectureResource extends Resource
             if ($new !== '' && $new !== $old) {
                 $changed = VenueUnifier::rename($old, $new);
                 \App\Models\VenueUnifyLog::record($new, [$old], $changed);
-                Notification::make()->title("「{$new}」に変更しました（{$changed}件 書き換えました）")->success()->send();
+                Notification::make()->title("「{$new}」に変更しました（{$changed}件 更新しました）")->success()->send();
                 // 新しい名前がもう一覧にあれば、その行にまとめる
                 if ($existing = VenuePrefecture::where('venue', $new)->first()) {
                     $existing->update($values);

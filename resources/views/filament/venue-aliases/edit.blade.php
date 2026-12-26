@@ -11,7 +11,7 @@
         <x-filament::button color="gray" tag="a" :href="\App\Filament\Resources\VenueAliasResource::getUrl('index')">キャンセル</x-filament::button>
         {{-- 別の会場とする：表で選んだ別名に対して、表の上の（隠した）ボタンを押す --}}
         <x-filament::button color="gray" x-data x-on:click="
-            if (!document.querySelector('tbody .fi-ta-record-checkbox:checked')) { new FilamentNotification().title('別の会場にする別名を選んでください').warning().send(); return; }
+            if (!document.querySelector('tbody .fi-ta-record-checkbox:checked')) { new FilamentNotification().title('別の会場にする別名を選択してください').warning().send(); return; }
             document.querySelector('[data-separate-action]')?.click();
         ">別の会場とする</x-filament::button>
     </div>

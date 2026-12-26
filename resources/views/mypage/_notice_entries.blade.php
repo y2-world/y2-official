@@ -16,7 +16,7 @@
                             <span class="hub-notice-sub">「{{ \Illuminate\Support\Str::limit($comment->body, 80) }}」</span>
                             <span class="hub-notice-meta">{{ $comment->created_at?->diffForHumans() }} ・ {{ $t?->artist?->name }} {{ $t?->title }}</span>
                         </a>
-                        <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                        <button type="button" class="hub-notice-dismiss" aria-label="削除"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 @endforeach
                 @break
@@ -28,7 +28,7 @@
                             <span class="hub-notice-msg">{{ $row['title'] }}</span>
                             @if ($row['body'] !== '')<span class="hub-notice-sub" style="white-space: pre-line;">{{ $row['body'] }}</span>@endif
                         </a>
-                        <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                        <button type="button" class="hub-notice-dismiss" aria-label="削除"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 @endforeach
                 @break
@@ -49,7 +49,7 @@
                             @endif
                             <span class="hub-notice-meta">{{ $post->created_at?->diffForHumans() }}</span>
                         </a>
-                        <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                        <button type="button" class="hub-notice-dismiss" aria-label="削除"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 @endforeach
                 @break
@@ -63,7 +63,7 @@
                                 <span class="hub-notice-songs">{{ implode(' / ', $row['songs']) }}</span>
                                 <span class="hub-notice-meta">{{ str_replace('-', '.', (string) $row['date']) }} ・ {{ $row['artist'] }} {{ $row['title'] }}</span>
                             </a>
-                            <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="hub-notice-dismiss" aria-label="削除"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                     @endif
                     @if (!empty($row['welcome']))
@@ -75,7 +75,7 @@
                                 <span class="hub-notice-songs is-welcome">{{ implode(' / ', array_map(fn ($song) => \App\Support\MyPageNotices::welcomeLabel($song), $row['welcome'])) }}</span>
                                 <span class="hub-notice-meta">{{ str_replace('-', '.', (string) $row['date']) }} ・ {{ $row['artist'] }} {{ $row['title'] }}</span>
                             </a>
-                            <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="hub-notice-dismiss" aria-label="削除"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                     @endif
                     @if ($row['completes'])
@@ -89,7 +89,7 @@
                                 @endforeach
                                 <span class="hub-notice-meta">{{ str_replace('-', '.', (string) $row['date']) }} ・ {{ $row['artist'] }} {{ $row['title'] }}</span>
                             </a>
-                            <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                            <button type="button" class="hub-notice-dismiss" aria-label="削除"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                     @endif
                 @endforeach
@@ -114,7 +114,7 @@
                                 </span>
                             </span>
                         </div>
-                        <button type="button" class="hub-notice-dismiss" aria-label="消す"><i class="fa-solid fa-xmark"></i></button>
+                        <button type="button" class="hub-notice-dismiss" aria-label="削除"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 @endforeach
                 @break

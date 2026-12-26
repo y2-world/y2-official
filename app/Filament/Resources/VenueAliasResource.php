@@ -56,7 +56,7 @@ class VenueAliasResource extends Resource
     public static function breakdownHtml(array $byWhere): string
     {
         if (!$byWhere) {
-            return '<span style="opacity:.5">使われていません</span>';
+            return '<span style="opacity:.5">未使用</span>';
         }
 
         return collect($byWhere)->map(fn ($byArtist, $where) => '<div>' . e($where) . '</div>'
@@ -84,7 +84,7 @@ class VenueAliasResource extends Resource
                 ->maxLength(255),
             Forms\Components\TagsInput::make('aliases')
                 ->label('別名')
-                ->placeholder('別名を足す')
+                ->placeholder('別名を追加')
                 ->required()
                 ->splitKeys(['Tab'])
                 ->rules([fn (Forms\Get $get) => function (string $attribute, $value, \Closure $fail) use ($get, $oldVenue) {
@@ -124,7 +124,7 @@ class VenueAliasResource extends Resource
                     ->visible(fn (VenueAlias $record) => static::siteLinks($record) !== []),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make()
-                    ->modalDescription(fn (VenueAlias $record) => '「' . $record->venue . '」の別名をすべて消します')
+                    ->modalDescription(fn (VenueAlias $record) => '「' . $record->venue . '」の別名をすべて削除します')
                     ->using(fn (VenueAlias $record) => VenueAlias::where('venue', $record->venue)->delete()),
             ])
             // 選んだ行を1つの会場にまとめる（まとめ先の会場名を選ぶ。ほかの行の会場名と別名は、まとめ先の別名になる）
@@ -132,11 +132,11 @@ class VenueAliasResource extends Resource
                 Tables\Actions\BulkAction::make('merge')
                     ->label('統合')
                     ->icon('heroicon-o-arrows-pointing-in')
-                    ->modalHeading('選んだ会場を1つに統合')
+                    ->modalHeading('選択した会場を統合')
                     ->modalSubmitActionLabel('統合')
                     ->form(fn (\Illuminate\Support\Collection $records) => [
                         Forms\Components\Radio::make('target')
-                            ->label('まとめ先の会場名')
+                            ->label('統合先の会場名')
                             ->options($records->pluck('venue', 'venue')->all())
                             ->required(),
                     ])

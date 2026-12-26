@@ -137,7 +137,7 @@ class SlSetlistController extends Controller
             'cover_image' => ['nullable', 'image', 'max:5120'],
             'remove_cover_image' => ['nullable', 'boolean'],
         ], [
-            'cover_image.image' => 'カバー写真には画像を選んでください。',
+            'cover_image.image' => 'カバー写真には画像を選択してください。',
             'cover_image.max' => 'カバー写真は 5MB までです。',
         ]);
 
@@ -158,7 +158,7 @@ class SlSetlistController extends Controller
             \App\Models\ExternalUserAttendance::whereIn('id', $attendanceIds)->update(['cover_image_url' => $cover]);
         }
 
-        $message = $cover ? 'カバー写真を保存しました。' : 'カバー写真を外しました。';
+        $message = $cover ? 'カバー写真を保存しました。' : 'カバー写真を削除しました。';
         // 公演のページの窓からは画面を移らずに送る（写真を選んだ画面を履歴に残さない）。読み直したページでお知らせを出す
         if ($request->expectsJson()) {
             session()->flash('success', $message);

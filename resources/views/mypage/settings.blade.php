@@ -222,7 +222,7 @@
         var isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
         var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
         if (!publicKey || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-            note.textContent = isIos && !standalone ? 'iPhone では、ホーム画面に追加したアイコンから開くと受け取れます。' : 'このブラウザは通知に対応していません。';
+            note.textContent = isIos && !standalone ? 'iPhone では、ホーム画面に追加したアイコンから起動すると受信できます。' : 'このブラウザは通知に対応していません。';
             note.hidden = false;
             return;
         }

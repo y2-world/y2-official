@@ -36,9 +36,9 @@
     <div class="hub-prompt-body" data-prompt="add" hidden>
         <p class="hub-prompt-text">ホーム画面に追加すると、コメントや新しい投稿を通知で受け取れます</p>
         <ol class="hub-prompt-steps">
-            <li>下の <i class="fa-solid fa-arrow-up-from-bracket" aria-label="共有"></i> 共有ボタンを押す</li>
-            <li>「ホーム画面に追加」を選ぶ</li>
-            <li>ホーム画面のアイコンから開いて、もう一度ログインする</li>
+            <li>下の <i class="fa-solid fa-arrow-up-from-bracket" aria-label="共有"></i> 共有ボタンをタップ</li>
+            <li>「ホーム画面に追加」を選択</li>
+            <li>ホーム画面のアイコンから起動し、再度ログイン</li>
         </ol>
         <div class="hub-prompt-actions">
             <button type="button" class="hub-prompt-btn" data-prompt-later>OK</button>

@@ -6,7 +6,7 @@
         <div class="container">
             <p class="database-subtitle" style="text-align: center; margin-bottom: 0;">参加記録を追加</p>
             <h1 class="database-title" style="text-align: center;">日替わり曲を選択</h1>
-            <p class="database-subtitle" style="text-align: center;">その日に実際に演奏された曲を選んでください</p>
+            <p class="database-subtitle" style="text-align: center;">その日に実際に演奏された曲を選択してください</p>
         </div>
     </div>
 

@@ -56,6 +56,6 @@ class SongUsage
         $list = array_slice($usages, 0, 10);
         $more = count($usages) > 10 ? '　ほか' . (count($usages) - 10) . '件' : '';
 
-        return "「{$title}」は次で使われているので削除できません。先にそこから外してください。\n" . implode("\n", $list) . $more;
+        return "「{$title}」は次で使用中のため削除できません。先にそちらから除外してください。\n" . implode("\n", $list) . $more;
     }
 }

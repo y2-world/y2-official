@@ -132,7 +132,7 @@ class ManageTourSetlists extends ListRecords
             ->headerActions([$this->editGroupsAction($groups)])
             ->bulkActions([
                 Tables\Actions\BulkAction::make('assignGroup')
-                    ->label('グループにまとめる')
+                    ->label('グループ化')
                     ->icon('heroicon-o-rectangle-group')
                     ->form(fn () => [
                         Forms\Components\Select::make('group_id')
@@ -153,7 +153,7 @@ class ManageTourSetlists extends ListRecords
                     ->action(fn (\Illuminate\Support\Collection $records, array $data) => $this->assignGroup($records, $data))
                     ->deselectRecordsAfterCompletion(),
                 Tables\Actions\BulkAction::make('removeGroup')
-                    ->label('グループから外す')
+                    ->label('グループから除外')
                     ->icon('heroicon-o-x-mark')
                     ->color('gray')
                     ->action(function (\Illuminate\Support\Collection $records) {
@@ -207,7 +207,7 @@ class ManageTourSetlists extends ListRecords
         } else {
             $group = AdminData::query('setlistRow')->where(AdminData::column('setlistRow', 'tour_id'), $this->tourId)->find($data['group_id']);
             if (!$group || (int) $group->row !== $row) {
-                \Filament\Notifications\Notification::make()->danger()->title('ちがう段のグループには入れられません')->send();
+                \Filament\Notifications\Notification::make()->danger()->title('別の段のグループには追加できません')->send();
 
                 return;
             }

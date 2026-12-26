@@ -1542,7 +1542,7 @@ class AttendanceController extends Controller
     }
 
     private const COVER_IMAGE_MESSAGES = [
-        'cover_image.image' => 'カバー写真には画像を選んでください。',
+        'cover_image.image' => 'カバー写真には画像を選択してください。',
         'cover_image.max' => 'カバー写真は 5MB までです。',
     ];
 

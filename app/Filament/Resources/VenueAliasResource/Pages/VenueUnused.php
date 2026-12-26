@@ -40,6 +40,8 @@ class VenueUnused extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
+            // 表の呼び名（無いと英語のモデル名 venue alias が出る）
+            ->modelLabel('別名')->pluralModelLabel('別名')
             ->query(fn () => VenueAlias::query()->whereIn('id', VenueUnifier::unusedAliasIds()))
             ->columns([
                 Tables\Columns\TextColumn::make('venue')->label('会場名')->sortable()->searchable()->wrap(),
@@ -47,11 +49,14 @@ class VenueUnused extends Page implements HasTable
             ])
             ->actions([
                 Tables\Actions\DeleteAction::make()
-                    ->modalDescription(fn (VenueAlias $record) => '「' . $record->venue . '」の別名「' . $record->alias . '」を消します。よろしいですか？'),
+                    ->modalHeading('別名を削除')
+                    ->modalDescription(fn (VenueAlias $record) => '「' . $record->venue . '」の別名「' . $record->alias . '」を削除します。よろしいですか？'),
             ])
             ->bulkActions([
                 Tables\Actions\DeleteBulkAction::make()
-                    ->modalDescription('選んだ別名を消します。よろしいですか？'),
+                    ->label('削除')
+                    ->modalHeading('選択中の別名を削除')
+                    ->modalDescription('選択した別名を削除します。よろしいですか？'),
             ])
             ->defaultSort('venue')
             ->emptyStateHeading('未使用の別名はありません')

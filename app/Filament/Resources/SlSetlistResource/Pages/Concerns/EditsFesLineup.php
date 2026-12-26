@@ -68,7 +68,7 @@ trait EditsFesLineup
         return Action::make('fesToDatabase')
             ->label('DBに反映')
             ->modalHeading('データベースに反映')
-            ->modalDescription('この出演者のライブをデータベースに登録し、曲を入れたセットリストパターンの作成画面を開きます。曲は作成画面で保存したときに登録します。')
+            ->modalDescription('この出演者のライブをデータベースに登録し、曲を入力済みのセットリストパターンの作成画面を開きます。曲は作成画面で保存したときに登録します。')
             ->modalSubmitActionLabel('反映する')
             ->form(fn () => SlSetlistResource::fesToDatabaseFields($this->lineupRecord()))
             ->fillForm(function (array $arguments): array {

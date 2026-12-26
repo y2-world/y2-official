@@ -38,6 +38,8 @@ class VenueUnified extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
+            // 表の呼び名（無いと英語のモデル名 venue alias が出る）
+            ->modelLabel('統合の記録')->pluralModelLabel('統合の記録')
             ->query(VenueUnifyLog::query())
             ->columns([
                 Tables\Columns\TextColumn::make('target')->label('会場名')->searchable()->wrap(),

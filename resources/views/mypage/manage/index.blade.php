@@ -65,7 +65,7 @@
                                     </span>
                                     {{-- 公開（公式のアーティストと同じ）。外すと自分以外には見せない。押すとその場で保存 --}}
                                     {{-- 行のリンクの中なので、チェック自体は押せないようにし、外側のボタンで切り替える（チェックを直接押すと、リンクを止めたときにブラウザがチェックを元に戻すため） --}}
-                                    <button type="button" class="manage-artist-visible" title="外すと、自分以外には見せません" data-visible-url="{{ route('mypage.manage.artists.visible', $artist->id) }}">
+                                    <button type="button" class="manage-artist-visible" title="オフにすると、自分以外には非公開になります" data-visible-url="{{ route('mypage.manage.artists.visible', $artist->id) }}">
                                         <input type="checkbox" class="form-check-input" tabindex="-1" aria-hidden="true" @if ((int) $artist->visible === 1) checked @endif>
                                         公開
                                     </button>

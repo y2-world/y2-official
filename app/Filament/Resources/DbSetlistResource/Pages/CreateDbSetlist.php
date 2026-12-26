@@ -89,7 +89,7 @@ class CreateDbSetlist extends CreateRecord
                 . '<br>新たに楽曲を登録します。<br>新たに楽曲として登録したくない場合は、共演者・アーティストにカバーアーティスト名を入力してください。';
         }
         if ($asText !== []) {
-            $parts[] = '以下の楽曲は、共演者・アーティストが入っているため、楽曲として登録せず曲名のまま登録します。<br>' . implode('<br>', array_map('e', $asText));
+            $parts[] = '以下の楽曲は、共演者・アーティストが含まれているため、楽曲として登録せず曲名のまま登録します。<br>' . implode('<br>', array_map('e', $asText));
         }
 
         return new HtmlString(implode('<br><br>', $parts) . '<br>よろしいですか？');

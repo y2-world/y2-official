@@ -7,7 +7,7 @@
     {{-- 写真の右上の × で外す（保存は「更新」・「登録」で） --}}
     <div class="attendance-cover-preview" id="coverPreview" @if (!$coverUrl) hidden @endif
         @if ($coverUrl) style="background-image: url('{{ $coverUrl }}');" @endif>
-        <button type="button" class="attendance-cover-remove" id="coverRemove" title="カバー写真を外す" aria-label="カバー写真を外す"><i class="fa-solid fa-xmark"></i></button>
+        <button type="button" class="attendance-cover-remove" id="coverRemove" title="カバー写真を削除" aria-label="カバー写真を削除"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <input type="hidden" id="remove_cover_image" name="remove_cover_image" value="0">
     <input type="file" class="form-control" id="cover_image" name="cover_image" accept="image/*">

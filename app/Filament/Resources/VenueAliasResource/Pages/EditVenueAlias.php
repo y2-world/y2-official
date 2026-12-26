@@ -102,6 +102,8 @@ class EditVenueAlias extends EditRecord implements HasTable
     public function table(Table $table): Table
     {
         return $table
+            // 表の呼び名（無いと英語のモデル名 venue alias が出る）
+            ->modelLabel('別名')->pluralModelLabel('別名')
             // 1行目は会場名そのもの（id 0）、その下に別名。チェックした行を統合・別の会場とする（会場名の欄はチェックでは変わらない）
             ->query(fn () => VenueAlias::query()->fromSub(
                 \Illuminate\Support\Facades\DB::query()->fromRaw('(select 0 as id, ?::text as alias, ?::text as venue union all select id, alias, venue from venue_aliases where venue = ?) as t', [$this->getRecord()->venue, $this->getRecord()->venue, $this->getRecord()->venue])->select('id', 'alias', 'venue'),
@@ -133,7 +135,7 @@ class EditVenueAlias extends EditRecord implements HasTable
                         $names = collect($this->unifyNames($records->pluck('alias')->all(), $target));
 
                         return $target === '' ? '会場名を入力してください'
-                            : ($names->isEmpty() ? '会場名と違う表記を選んでください'
+                            : ($names->isEmpty() ? '会場名と異なる表記を選択してください'
                             : new \Illuminate\Support\HtmlString(e('「' . $names->implode('」「') . '」を「' . $target . '」に変更します。') . '<br>よろしいですか？'));
                     })
                     ->modalSubmitActionLabel('変更')
@@ -148,7 +150,7 @@ class EditVenueAlias extends EditRecord implements HasTable
                     ->modalDescription(function (Collection $records) {
                         $names = $records->filter(fn ($r) => (int) $r->id !== 0)->pluck('alias');
 
-                        return $names->isEmpty() ? '会場名の行は外せません。別名の行を選んでください'
+                        return $names->isEmpty() ? '会場名の行は除外できません。別名の行を選択してください'
                             : new \Illuminate\Support\HtmlString(e('「' . $names->implode('」「') . '」を別の会場とします。') . '<br>よろしいですか？');
                     })
                     ->modalSubmitActionLabel('別の会場とする')
@@ -186,7 +188,7 @@ class EditVenueAlias extends EditRecord implements HasTable
         $target = trim((string) ($this->data['venue'] ?? ''));
         $names = $this->unifyNames($selected, $target);
         if ($target === '' || !$names) {
-            Notification::make()->title($target === '' ? '会場名を入力してください' : '会場名と違う表記を選んでください')->danger()->send();
+            Notification::make()->title($target === '' ? '会場名を入力してください' : '会場名と異なる表記を選択してください')->danger()->send();
 
             return;
         }
@@ -197,7 +199,7 @@ class EditVenueAlias extends EditRecord implements HasTable
         if ($left) {
             VenueAlias::saveGroup($target, $left, $venue);
         }
-        Notification::make()->title("「{$target}」に変更しました（{$changed}件 書き換えました）")->success()->send();
+        Notification::make()->title("「{$target}」に変更しました（{$changed}件 更新しました）")->success()->send();
         // 別名が残れば、その会場の画面。残らなければ一覧へ
         $record = VenueAlias::where('venue', $target)->orderBy('id')->first();
         $this->redirect($record ? VenueAliasResource::getUrl('edit', ['record' => $record->id]) : VenueAliasResource::getUrl('index'));
@@ -238,7 +240,7 @@ class EditVenueAlias extends EditRecord implements HasTable
                     ->button()
                     ->visible($links !== [])]),
             Actions\DeleteAction::make()
-                ->modalDescription(fn () => '「' . $this->getRecord()->venue . '」の別名をすべて消します')
+                ->modalDescription(fn () => '「' . $this->getRecord()->venue . '」の別名をすべて削除します')
                 ->using(fn () => VenueAlias::where('venue', $this->getRecord()->venue)->delete()),
         ];
     }
