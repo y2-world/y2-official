@@ -115,8 +115,6 @@ class VenuePrefectureResource extends Resource
             ])
             // 登録した順の新しい順
             ->defaultSort('id', 'desc')
-            // 都道府県未設定のタブで0件のとき・検索で見つからないとき（ほかのタブと同じ書き方）
-            ->emptyStateHeading(fn ($livewire) => ($livewire->activeTab ?? null) === 'unset' ? '都道府県未設定の会場はありません' : '会場はありません')
             // ほかの一覧と同じページ分け
             ->paginated([25, 50, 100, 'all']);
     }
