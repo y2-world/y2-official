@@ -6956,6 +6956,8 @@ a[rel="next"][style*="linear-gradient"]:hover {
     justify-content: center;
     font-size: 0.8rem;
 }
+/* セットリストのページの虫眼鏡のボタンは、右上の丸いボタン（32px）と同じ大きさに */
+.database-hero .hero-sp-search-btn { width: 32px !important; height: 32px !important; }
 /* スマホ：カバー写真があるときは見出しを 4:3 にし、文字は上下の真ん中に置く（文字が多くて収まらないときは高さを伸ばす） */
 @media (max-width: 768px) {
     .database-hero.has-cover-image {
@@ -7340,24 +7342,6 @@ tr.table-empty-row > td {
     max-width: 770px;
     margin-left: auto;
     margin-right: auto;
-}
-
-/* スマホの見出しの丸いアイコンのボタン（検索・パターン一覧・編集・一覧の切り替えなど）は小さめ（36px → 30px）。全部同じ大きさに */
-@media (max-width: 767px) {
-    .database-hero [style*="width: 36px"][style*="height: 36px"],
-    .database-hero .database-edit-button,
-    .database-hero .year-select.year-select-icon,
-    .database-hero .hero-edit-btn--icon {
-        width: 30px !important;
-        height: 30px !important;
-        min-width: 30px !important;
-    }
-    .database-hero [style*="width: 36px"][style*="height: 36px"] i,
-    .database-hero .database-edit-button i,
-    .database-hero .year-select.year-select-icon i,
-    .database-hero .hero-edit-btn--icon i {
-        font-size: 12px !important;
-    }
 }
 
 /* 曲のページの Previous / Next：ライブのページ・Yuki's Setlists・参加記録のページと同じ幅（PC は最大 770px で中央） */

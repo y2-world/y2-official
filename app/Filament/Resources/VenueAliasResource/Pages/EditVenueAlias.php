@@ -102,7 +102,7 @@ class EditVenueAlias extends EditRecord implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            // 1行目は会場名そのもの（id 0。チェックなし）、その下に別名。チェックした行を統合・別の会場とする（会場名の欄はチェックでは変わらない）
+            // 1行目は会場名そのもの（id 0）、その下に別名。チェックした行を統合・別の会場とする（会場名の欄はチェックでは変わらない）
             ->query(fn () => VenueAlias::query()->fromSub(
                 \Illuminate\Support\Facades\DB::query()->fromRaw('(select 0 as id, ?::text as alias, ?::text as venue union all select id, alias, venue from venue_aliases where venue = ?) as t', [$this->getRecord()->venue, $this->getRecord()->venue, $this->getRecord()->venue])->select('id', 'alias', 'venue'),
                 'venue_aliases'
@@ -154,7 +154,6 @@ class EditVenueAlias extends EditRecord implements HasTable
                     ->modalSubmitActionLabel('別の会場とする')
                     ->action(fn (Collection $records) => $this->separate($records->filter(fn ($r) => (int) $r->id !== 0)->pluck('alias')->all())),
             ])
-            ->checkIfRecordIsSelectableUsing(fn (VenueAlias $record) => (int) $record->id !== 0)
             ->defaultSort(fn ($query) => $query->orderByRaw('(id = 0) desc')->orderBy('alias'))
             ->paginated(false);
     }
@@ -175,17 +174,12 @@ class EditVenueAlias extends EditRecord implements HasTable
     // 書き換える表記：チェックした別名。会場名の欄を今の会場名と違う表記にしたときは、今の会場名も
     private function unifyNames(array $selected, string $target): array
     {
-        $venue = $this->getRecord()->venue;
-        $names = array_diff($selected, [$target]);
-        if ($target !== '' && $target !== $venue) {
-            $names[] = $venue;
-        }
-
-        return array_values(array_unique($names));
+        // チェックした行だけ（会場名の欄と同じ表記は除く）。チェックしていない今の会場名は書き換えない
+        return array_values(array_unique(array_diff($selected, [$target])));
     }
 
-    // チェックした表記の公演を会場名の欄の表記に書き換え、書き換えた別名は消す。チェックしなかった別名（旧名など）は残る。
-    // 会場名の欄を今の会場名と違う表記にしたときは、今の会場名の公演も書き換え、会場名をその表記にする
+    // チェックした表記の公演を会場名の欄の表記に書き換え、書き換えた表記は別名から消す。チェックしなかった表記（今の会場名・旧名など）は別名として残る。
+    // 会場名はその欄の表記になる
     private function unify(array $selected): void
     {
         $venue = $this->getRecord()->venue;
@@ -198,7 +192,7 @@ class EditVenueAlias extends EditRecord implements HasTable
         }
         $changed = VenueUnifier::rewrite($names, $target);
         \App\Models\VenueUnifyLog::record($target, $names, $changed);
-        $left = array_values(array_diff($this->aliasNames(), $names, [$target]));
+        $left = array_values(array_diff([$venue, ...$this->aliasNames()], $names, [$target]));
         VenueAlias::where('venue', $venue)->delete();
         if ($left) {
             VenueAlias::saveGroup($target, $left, $venue);
