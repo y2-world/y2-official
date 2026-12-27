@@ -585,7 +585,8 @@ img {
     display: flex;
     gap: 32px;
     padding: 0 32px;
-    /* 中身の幅（右の余白も含む）のまま縮めない。iPhone の Safari で、右端まで送ったときに右の余白が無くなり最後の1枚が画面の端で切れたため */
+    /* 中身の幅（右の余白も含む）のまま縮めない。iPhone の Safari で、右端まで送ったときに右の余白が無くなり最後の1枚が画面の端で切れたため。
+       ジャケットの幅は flex-basis ではなく width で決める（flex-basis だと Safari が中身の幅を画像の元の大きさで見積もり、右端に空白ができた） */
     flex: 0 0 auto;
     width: max-content;
 }
@@ -623,7 +624,8 @@ img {
 
     /* 強くはじいても飛ばさず、1回のスワイプで1枚ずつ送る */
     .album-wrapper-scroll .album-container {
-        flex: 0 0 calc((100cqw - 40px - 16px) / 2);
+        flex: none;
+        width: calc((100cqw - 40px - 16px) / 2);
         min-width: 0;
         scroll-snap-align: start;
         scroll-snap-stop: always;
@@ -643,7 +645,7 @@ img {
     }
 
     .album-wrapper-scroll .album-container {
-        flex-basis: calc((100cqw - 24px - 16px) / 2);
+        width: calc((100cqw - 24px - 16px) / 2);
     }
 }
 
@@ -660,7 +662,8 @@ img {
     }
 
     .album-wrapper-scroll .album-container {
-        flex: 0 0 calc((100cqw - 64px - 80px) / 3);
+        flex: none;
+        width: calc((100cqw - 64px - 80px) / 3);
         min-width: 0;
         scroll-snap-align: start;
     }
@@ -675,7 +678,7 @@ img {
 
 @media (min-width: 992px) {
     .album-wrapper-scroll .album-container {
-        flex-basis: calc((100cqw - 64px - 120px) / 4);
+        width: calc((100cqw - 64px - 120px) / 4);
     }
 }
 
