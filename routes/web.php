@@ -35,6 +35,8 @@ use App\Http\Controllers\UserSongController;
 */
 
 // Yuki's Setlists の公演のカバー写真（Yuki 本人だけ。投稿の写真と共用）
+// ページを開いたときにブラウザが測った時間（layouts.app の script から送る）
+Route::post('page-timings', [App\Http\Controllers\PageTimingController::class, 'store'])->middleware('throttle:120,1')->name('page_timings.store');
 Route::post('setlists/{id}/cover', [App\Http\Controllers\SlSetlistController::class, 'updateCover'])->middleware('auth:external')->name('setlists.cover')->whereNumber('id');
 Route::resource('setlists', 'SlSetlistController');
 Route::resource('venue', 'VenueController');

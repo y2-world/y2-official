@@ -7393,3 +7393,21 @@ tr.table-empty-row > td {
 .stats-tab-btn {
     -webkit-tap-highlight-color: transparent;
 }
+
+/* タブのボタン（ライブ・曲・Stats）：高さが 33.19px のような半端な値だと、上下の 1px の線が違う割合でぼやけて片方（下が多い）が薄く見えるので、
+   行の高さを決めて高さを整数（33px。今までとの差は 0.2px）にする（2026-12-27） */
+.live-tab-btn,
+.song-performance-tab-btn {
+    line-height: 19px;
+}
+
+/* Stats のタブは PC は 22px（高さ 38px。今までは 37.61px）、スマホは 19px（高さ 33px。今までは 33.19px） */
+.stats-tab-btn {
+    line-height: 22px;
+}
+
+@media (max-width: 768px) {
+    .stats-tab-bar .stats-tab-btn {
+        line-height: 19px;
+    }
+}

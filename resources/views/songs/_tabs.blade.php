@@ -23,6 +23,10 @@
         justify-content: safe center;
         overflow-x: auto;
         scrollbar-width: none;
+        /* 横スクロールの段ははみ出しを切り取るので、ボタンの上下の枠線が切れないよう上下に 2px あける（そのぶん外の余白を減らし、位置は同じ。Stats のタブと同じ） */
+        padding: 2px 0;
+        margin-top: 10px !important;
+        margin-bottom: 25px !important;
     }
     .song-tabs-bar::-webkit-scrollbar { display: none; }
     /* 大きさは PC と同じ（ライブのページのタブと同じ） */

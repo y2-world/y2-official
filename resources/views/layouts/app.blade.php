@@ -652,6 +652,31 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
     });
 })();
 </script>
+    {{-- ページを開いたときにブラウザが測った時間を送る（実際の表示の速さを見るため。PageTimingController・timings:report）。
+         送るのはパスと時間だけ（? 以降は送らない）。Yuki のときは Server-Timing（サーバーの中の時間）も一緒に --}}
+    <script>
+        window.addEventListener('load', function () {
+            setTimeout(function () {
+                try {
+                    var nav = performance.getEntriesByType('navigation')[0];
+                    if (!nav || !navigator.sendBeacon || nav.responseStart <= 0) return;
+                    var data = new FormData();
+                    var server = {};
+                    (nav.serverTiming || []).forEach(function (t) { server[t.name] = Math.round(t.duration); });
+                    data.append('_token', document.querySelector('meta[name="csrf-token"]').content);
+                    data.append('path', location.pathname);
+                    data.append('nav_type', nav.type || '');
+                    data.append('ttfb', Math.round(nav.responseStart));
+                    data.append('download', Math.round(nav.responseEnd - nav.responseStart));
+                    if (nav.domContentLoadedEventEnd > 0) data.append('dom', Math.round(nav.domContentLoadedEventEnd));
+                    if (nav.loadEventEnd > 0) data.append('load', Math.round(nav.loadEventEnd));
+                    if (nav.transferSize > 0) data.append('bytes', nav.transferSize);
+                    ['app', 'db', 'queries'].forEach(function (k) { if (server[k] !== undefined) data.append(k === 'app' ? 'app_ms' : (k === 'db' ? 'db_ms' : 'queries'), server[k]); });
+                    navigator.sendBeacon(@json(route('page_timings.store')), data);
+                } catch (e) {}
+            }, 0);
+        });
+    </script>
 </body>
 </html>
 {{-- <footer id='footer'>
