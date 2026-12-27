@@ -280,11 +280,8 @@ class AttendanceController extends Controller
             $liveArtistRefs = array_map(fn ($id) => 'official-' . $id, \App\Support\SetlistArtistGroups::ids()['Live']);
             // 投稿していない公演の「+」。Database にライブが無い公演も、Yuki's Setlists の公演のまま投稿できるので出す
             if ($targetUser->id === Auth::guard('external')->id()) {
-                $candidates = \App\Support\YukiSetlistCandidates::for($targetUser);
-                $yukiAddableDates = collect($candidates['matched'])->concat($candidates['planned'])
-                    ->concat(collect($candidates['unmatched'])->filter(fn ($candidate) => $candidate['tour']))
-                    ->concat($candidates['slOnly'])->concat($candidates['slPlanned'])
-                    ->pluck('date')->flip()->all();
+                // Yuki's Setlists の「+」と同じ、保存してある追加できる日を使う（毎回は作り直さない）
+                $yukiAddableDates = \App\Support\YukiSetlistRows::addableDates($targetUser);
             }
             // 並びも Yuki's Setlists と同じく、初めてライブに行った順（同じ日なら登録した順）
             $artistFirstDates = collect(\App\Support\SetlistArtistGroups::firstDates())->mapWithKeys(fn ($date, $id) => ['official-' . $id => $date])->all();
@@ -1419,11 +1416,8 @@ class AttendanceController extends Controller
             // Yuki 本人が見ているときは、そのフェスでまだ投稿していない出演者がいれば「+」（My Setlists の「+」と同じ、その日の公演から追加）
             if ($isOwner && $attendance->externalUser?->is_yuki) {
                 $date = $attendance->attended_date->format('Y-m-d');
-                $candidates = \App\Support\YukiSetlistCandidates::for($attendance->externalUser);
-                $addable = collect($candidates['matched'])->concat($candidates['planned'])
-                    ->concat(collect($candidates['unmatched'])->filter(fn ($candidate) => $candidate['tour']))
-                    ->concat($candidates['slOnly'])->concat($candidates['slPlanned'])
-                    ->contains(fn ($candidate) => $candidate['date'] === $date);
+                // My Setlists の「+」と同じ、保存してある追加できる日を使う（毎回は作り直さない）
+                $addable = isset(\App\Support\YukiSetlistRows::addableDates($attendance->externalUser)[$date]);
                 $sameFesAddUrl = $addable ? route('mypage.attendances.create', ['date' => $date, 'choose' => 1]) : null;
             }
         }

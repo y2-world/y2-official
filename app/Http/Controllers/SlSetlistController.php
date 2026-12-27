@@ -323,7 +323,7 @@ class SlSetlistController extends Controller
     }
 
     // そのアーティストが歌った曲（id => 曲名。SlSong::sungBy と同じ）
-    private static function sungByTitles($artistId): array
+    public static function sungByTitles($artistId): array
     {
         if (!\App\Support\BatchMemo::active()) {
             return SlSong::sungBy($artistId)->pluck('title', 'id')->all();

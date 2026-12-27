@@ -243,7 +243,11 @@ class DbSong extends Model
         if ($displayTitle === null || trim($displayTitle) === '') {
             return $url;
         }
-        $titles[$id] ??= self::whereKey($id)->value('title');
+        // 1曲ずつ問い合わせず、初めて要るときに全曲の曲名をまとめて読む（ライブのページで30回近く問い合わせていた）
+        if (!array_key_exists($id, $titles)) {
+            $titles += self::query()->pluck('title', 'id')->all();
+            $titles[$id] ??= null;
+        }
 
         return trim($displayTitle) === $titles[$id] ? $url : $url . '?' . http_build_query(['title' => trim($displayTitle)]);
     }

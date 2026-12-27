@@ -156,6 +156,21 @@ class YukiSetlistRows
         return isset(static::$postedIcons['posted'][substr($date, 0, 10)]);
     }
 
+    // まだ投稿していない、追加できる日（[日付 => 位置]）。参加記録の一覧・詳細の「+」も同じものを使う。
+    // 計算が重い（候補を全部作る）のでページごとには作り直さない。
+    // 参加記録・セトリ・ライブ・パターン・アーティストのどれかが変わったか、日付が変わったときだけ作り直す（2026-12-27）
+    public static function addableDates(ExternalUser $yuki): array
+    {
+        return \Illuminate\Support\Facades\Cache::remember('yuki_addable_dates:v1:' . static::addableVersion($yuki), 86400, function () use ($yuki) {
+            $candidates = YukiSetlistCandidates::for($yuki);
+
+            return collect($candidates['matched'])->concat($candidates['planned'])
+                ->concat(collect($candidates['unmatched'])->filter(fn ($candidate) => $candidate['tour']))
+                ->concat($candidates['slOnly'])->concat($candidates['slPlanned'])
+                ->pluck('date')->flip()->all();
+        });
+    }
+
     // 追加できる日の計算に使うデータの版（どれかの更新日時・件数が変われば変わる）。1回の問い合わせで
     private static function addableVersion(ExternalUser $yuki): string
     {
@@ -198,14 +213,7 @@ class YukiSetlistRows
                 if ($yuki->id === \Illuminate\Support\Facades\Auth::guard('external')->id()) {
                     // 追加できる日は、計算が重い（候補を全部作る）のでページごとには作り直さない。
                     // 参加記録・セトリ・ライブ・パターン・アーティストのどれかが変わったか、日付が変わったときだけ作り直す（2026-12-27）
-                    static::$postedIcons['addable'] = \Illuminate\Support\Facades\Cache::remember('yuki_addable_dates:v1:' . static::addableVersion($yuki), 86400, function () use ($yuki) {
-                        $candidates = YukiSetlistCandidates::for($yuki);
-
-                        return collect($candidates['matched'])->concat($candidates['planned'])
-                            ->concat(collect($candidates['unmatched'])->filter(fn ($candidate) => $candidate['tour']))
-                            ->concat($candidates['slOnly'])->concat($candidates['slPlanned'])
-                            ->pluck('date')->flip()->all();
-                    });
+                    static::$postedIcons['addable'] = static::addableDates($yuki);
                 }
             }
         }

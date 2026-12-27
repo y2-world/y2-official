@@ -266,11 +266,29 @@ class MyPageNotices
         return array_values(array_filter($rows, fn ($row) => $row['first'] || $row['completes'] || $row['welcome']));
     }
 
+    // ライブのお知らせの計算に使うデータの版（どれかの表の更新日時・件数か、日付が変われば変わる）。1回の問い合わせで、ページごとに1回。
+    // 前は1時間で作り直していて、そのたびにベルの計算が本番で3〜5秒かかっていた。データが変わったときだけ作り直す（2026-12-27）
+    private static ?string $dataVersion = null;
+
+    private static function dataVersion(): string
+    {
+        if (static::$dataVersion !== null) {
+            return static::$dataVersion;
+        }
+        $parts = [];
+        foreach (['sl_setlists', 'sl_songs', 'db_songs', 'db_concerts', 'db_setlists', 'db_singles', 'db_albums', 'artists', 'user_artists', 'user_songs', 'user_concerts', 'user_setlists', 'user_singles', 'user_albums', 'external_user_attendances'] as $table) {
+            $parts[] = "(select coalesce(max(updated_at)::text, '') || '/' || count(*) from {$table})";
+        }
+        $row = \Illuminate\Support\Facades\DB::selectOne("select concat_ws('|', " . implode(', ', $parts) . ') as v');
+
+        return static::$dataVersion = sha1(now()->toDateString() . '|' . $row->v);
+    }
+
     // Yuki's Setlists の公演1つのお知らせ（liveEvents の1行。ブラウザの通知でも使う）
     public static function liveRowForSetlist(SlSetlist $setlist): array
     {
         $key = 'live:sl:' . $setlist->id;
-        $row = Cache::remember('mypage_notice:v15:' . $key . ':' . $setlist->updated_at?->timestamp, 3600, function () use ($setlist) {
+        $row = Cache::remember('mypage_notice:v16:' . $key . ':' . $setlist->updated_at?->timestamp . ':' . static::dataVersion(), 86400, function () use ($setlist) {
             $songs = [];
             $completes = [];
             $completeUrl = null;
@@ -314,7 +332,7 @@ class MyPageNotices
     {
         $key = 'live:' . $attendance->id;
         $tour = $attendance->attendedTour;
-        $row = Cache::remember('mypage_notice:v15:' . $key . ':' . $attendance->updated_at?->timestamp, 3600, function () use ($attendance, $tour) {
+        $row = Cache::remember('mypage_notice:v16:' . $key . ':' . $attendance->updated_at?->timestamp . ':' . static::dataVersion(), 86400, function () use ($attendance, $tour) {
             [$stats, , , $context] = app(AttendanceController::class)->liveStatsFor($attendance);
             // 新曲は入れない（First Listens の「新曲を除く」と同じ）。初めて行ったアーティストのライブは出さない
             $firstTime = $context && !static::heardBefore($context['heard'], $context['show']);

@@ -668,7 +668,7 @@ class StatsController extends Controller
     // 曲を数えるか：そのアーティストの曲。ソロプロジェクトは、自分のライブで演奏した帰属しているバンドの曲も数える（桜井和寿のライブの Mr.Children の曲など）
     private function statsSongCounter(int $artistId, $tourIds): callable
     {
-        $songArtistIds = DbSong::pluck('artist_id', 'id');
+        $songArtistIds = $this->songArtistIdsCache ??= DbSong::pluck('artist_id', 'id');
         $bandId = Artist::whereKey($artistId)->value('band_artist_id');
         $ownTourIds = $bandId ? DbConcert::whereIn('id', $tourIds)->where('artist_id', $artistId)->pluck('id')->flip() : collect();
 
@@ -974,13 +974,19 @@ class StatsController extends Controller
         // そのアーティスト単独のセットリスト長の比較には含めない
         $tourIds = DbConcert::where('artist_id', $artistId)->where('type', '!=', 2)->pluck('id');
         $tourSetlists = DbSetlist::whereIn('tour_id', $tourIds)->get();
+        $toursById = DbConcert::whereIn('id', $tourIds)->get()->keyBy('id');
+        foreach ($tourSetlists as $setlist) {
+            if ($tour = $toursById->get($setlist->tour_id)) {
+                $setlist->setRelation('tour', $tour);
+            }
+        }
         $lengths = [];
 
         foreach ($tourSetlists as $setlist) {
             // メドレーは1曲、日替わりの候補は1か所につき1曲として数える
             $count = countActualSongs($setlist->setlist ?? []) + countActualSongs($setlist->encore ?? []);
             if ($count > 0) {
-                $tour = DbConcert::find($setlist->tour_id);
+                $tour = $toursById->get($setlist->tour_id);
                 $lengths[] = [
                     'tour_id' => $setlist->tour_id,
                     'setlist_id' => $setlist->id,
@@ -1011,7 +1017,12 @@ class StatsController extends Controller
     // アーティストの stats のトピックスと、Yuki's Setlists のセットリストのページの「その公演の stats」で使う。$setlists は Yuki's Setlists のセットリスト（今日まで）
     public function yukiHeard(Artist $artist, $setlists): array
     {
-        $topicUserArtist = DbSong::where('artist_id', (int) $artist->id)->exists() ? null : \App\Support\ArtistLink::userArtistFor($artist);
+        // まとめて計算するとき（BatchMemo::run の中。ベルのお知らせなど）は、アーティストごとに同じ表を読み直さない
+        $memo = \App\Support\BatchMemo::active();
+        $hasDbSongs = $memo
+            ? isset(\App\Support\BatchMemo::remember('yukiHeard:dbSongArtists', fn () => DbSong::query()->whereNotNull('artist_id')->distinct()->pluck('artist_id')->mapWithKeys(fn ($id) => [(int) $id => true])->all())[(int) $artist->id])
+            : DbSong::where('artist_id', (int) $artist->id)->exists();
+        $topicUserArtist = $hasDbSongs ? null : \App\Support\ArtistLink::userArtistFor($artist);
         if ($topicUserArtist) {
             $userSongIdsByTitle = \App\Models\UserSong::where('user_artist_id', $topicUserArtist->id)->get()
                 ->mapWithKeys(fn ($song) => [\App\Support\ArtistLink::normalize($song->title) => $song->id]);
@@ -1019,12 +1030,12 @@ class StatsController extends Controller
                 ->mapWithKeys(fn ($slSong) => [$slSong->id => $userSongIdsByTitle[\App\Support\ArtistLink::normalize($slSong->title)] ?? null])
                 ->filter();
         } else {
-            $slToDbSong = SlSong::whereNotNull('db_song_id')->pluck('db_song_id', 'id');
+            $slToDbSong = \App\Support\BatchMemo::remember('yukiHeard:slToDbSong', fn () => SlSong::whereNotNull('db_song_id')->pluck('db_song_id', 'id'));
         }
         // フェスでは、組になっているアーティスト（ソロプロジェクトとそのバンド。桜井和寿と Mr.Children など）のステージで演奏したそのアーティストの曲も、聴いた曲にする
         $pairArtistIds = collect(Artist::songArtistIds((int) $artist->id))->reject(fn ($id) => $id === (int) $artist->id)->map(fn ($id) => (string) $id)->flip();
-        $ownSlSongIds = SlSong::sungBy($artist->id)->pluck('id')->flip();
-        $slTitleById = SlSong::pluck('title', 'id');
+        $ownSlSongIds = $memo ? collect(SlSetlistController::sungByTitles($artist->id))->keys()->flip() : SlSong::sungBy($artist->id)->pluck('id')->flip();
+        $slTitleById = \App\Support\BatchMemo::remember('yukiHeard:slTitles', fn () => SlSong::pluck('title', 'id'));
         $heard = [];
         foreach ($setlists as $setlist) {
             $items = [];
@@ -1353,8 +1364,18 @@ class StatsController extends Controller
     // Database のランキングの曲名（別曲として扱う表記はその表記）
     private function dbSongTitle(int $songId): ?string
     {
-        return $songId < 0 ? \App\Support\SeparateTitles::titleOf($songId) : DbSong::whereKey($songId)->value('title');
+        if ($songId < 0) {
+            return \App\Support\SeparateTitles::titleOf($songId);
+        }
+        // 1曲ずつ問い合わせず、曲名を1回だけまとめて読む（福山の stats で800回問い合わせていた。2026-12-27）
+        $this->dbSongTitles ??= DbSong::query()->pluck('title', 'id')->all();
+
+        return $this->dbSongTitles[$songId] ?? null;
     }
+
+    private ?array $dbSongTitles = null;
+
+    private ?\Illuminate\Support\Collection $songArtistIdsCache = null;
 
     // Most Listened Songs の集計（getArtistTopSongsの通常／同名ツアー1回カウントと同じ数え方）に、
     // DOUBLE ENCOREの扱いを加えたもの。$doubleEncore: 'exclude' = DOUBLE ENCOREを除く / 'only' = DOUBLE ENCOREだけ。

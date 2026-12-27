@@ -307,7 +307,12 @@ class ArtistTopics
     private function singleSongIds(): array
     {
         $ids = [];
-        foreach ($this->discModels()[0]::where($this->artistColumn(), $this->artistId)->get(['title', 'tracklist', 'ep']) as $single) {
+        $model = $this->discModels()[0];
+        // まとめて計算するとき（BatchMemo::run の中）は、全アーティストのシングルを1回だけ読んで分けて使う
+        $singles = BatchMemo::active()
+            ? (BatchMemo::remember('topicsSingles:' . $model, fn () => $model::query()->orderBy('id')->get([$this->artistColumn(), 'title', 'tracklist', 'ep'])->groupBy($this->artistColumn())->all())[$this->artistId] ?? [])
+            : $model::where($this->artistColumn(), $this->artistId)->get(['title', 'tracklist', 'ep']);
+        foreach ($singles as $single) {
             $tracks = $single->tracklist ?? [];
             if (!$single->ep) {
                 $tracks = array_slice($tracks, 0, count(preg_split('/[\/／]/u', $single->title ?? '')));
