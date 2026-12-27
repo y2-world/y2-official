@@ -188,9 +188,9 @@ class VenueNotice extends Page implements HasForms, HasTable
             return;
         }
         VenueAlias::saveGroup($target, $names);
-        Notification::make()->title('保存しました')->success()->send();
-        // 保存したら別名のタブへ
-        $this->redirect(VenueAliasResource::getUrl('index'));
+        Notification::make()->title('「' . implode('」「', $names) . "」を「{$target}」の別名として保存しました")->success()->send();
+        // 保存したら別名のタブへ。保存した会場だけを出す（URL で指定。検索欄は使わない）
+        $this->redirect(VenueAliasResource::getUrl('index', ['venue' => $target]));
     }
 
     // 別の会場とする（確認のダイアログを出す）

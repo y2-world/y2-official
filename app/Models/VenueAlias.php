@@ -69,6 +69,8 @@ class VenueAlias extends Model
     public static function resolve(string $venue): string
     {
         static $byKey = null;
+        // うしろの公演の部（(昼公演)・(夜公演)・(1部) など）は会場名に含めない
+        $venue = static::stripPart($venue);
         if (isset(static::map()[$venue])) {
             return static::map()[$venue];
         }
@@ -81,6 +83,12 @@ class VenueAlias extends Model
         }
 
         return $byKey[static::key($venue)] ?? $venue;
+    }
+
+    // 会場名のうしろの公演の部（「(昼公演)」「(夜公演)」「(1部)」「（2部）」）を外す。スケジュールの読み取り（DbConcert）と同じ書き方
+    public static function stripPart(string $venue): string
+    {
+        return trim(preg_replace('/\s*[（(]\s*(?:\d+\s*部|昼公演|夜公演)\s*[）)]\s*$/u', '', $venue));
     }
 
     // 意味の変わらない違い（全角半角・空白・「・」・注記の《出演者》＜ゲスト＞・うしろの「(都道府県)」）を除いた形
@@ -109,7 +117,7 @@ class VenueAlias extends Model
     public static function countByVenue(iterable $rows): \Illuminate\Support\Collection
     {
         return collect($rows)
-            ->map(fn ($row) => ['name' => trim((string) $row[0]), 'date' => (string) $row[1]])
+            ->map(fn ($row) => ['name' => static::stripPart(trim((string) $row[0])), 'date' => (string) $row[1]])
             ->filter(fn ($row) => $row['name'] !== '')
             ->groupBy(fn ($row) => static::resolve($row['name']))
             ->map(fn ($group) => (object) [
