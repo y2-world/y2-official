@@ -44,6 +44,7 @@ class ListVenuePrefectures extends ListRecords
                 // 一覧には都道府県が空の会場を全部出す（Database だけの会場も。検索して直せるように）。バッジは地図で使う会場だけ
                 ->modifyQueryUsing(fn ($query) => $query->withoutPrefecture()),
             'unused' => Tab::make('未使用')
+                ->badge(fn () => VenuePrefecture::unused()->count() ?: null)
                 ->modifyQueryUsing(fn ($query) => $query->unused()),
         ];
     }

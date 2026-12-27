@@ -11,6 +11,22 @@ class VenueUnifyLog extends Model
 
     protected $casts = ['names' => 'array'];
 
+    // [変更した表記 => 変更後の会場名]（同じ表記を何度か変更したときは最後の記録）。1回のページ表示の間は覚えておく
+    public static function targets(): array
+    {
+        static $targets = null;
+        if ($targets === null) {
+            $targets = [];
+            foreach (static::orderBy('id')->get(['names', 'target']) as $log) {
+                foreach ($log->names as $name) {
+                    $targets[$name] = $log->target;
+                }
+            }
+        }
+
+        return $targets;
+    }
+
     public static function record(string $target, array $names, int $changed): void
     {
         $names = array_values(array_filter($names, fn ($n) => $n !== $target));

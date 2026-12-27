@@ -25,10 +25,11 @@ class VenueAliasResource extends Resource
 
     protected static ?string $navigationLabel = '会場の別名';
 
-    // メニューに類似会場名の件数（ダッシュボードと同じ赤いバッジ）
+    // メニューに類似会場名と未使用の件数の合計（ダッシュボードと同じ赤いバッジ）
     public static function getNavigationBadge(): ?string
     {
-        $count = \App\Filament\Widgets\DataNotices::venuePairCount(\App\Filament\Widgets\DataNotices::member());
+        $count = \App\Filament\Widgets\DataNotices::venuePairCount(\App\Filament\Widgets\DataNotices::member())
+            + count(\App\Support\VenueUnifier::unusedAliasIds());
 
         return $count ? (string) $count : null;
     }

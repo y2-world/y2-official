@@ -27,6 +27,19 @@ class VenuePrefectureResource extends Resource
 
     protected static ?string $navigationLabel = '会場';
 
+    // メニューにバッジの付いたタブ（都道府県未設定・未使用）の件数の合計（ダッシュボードと同じ赤いバッジ）
+    public static function getNavigationBadge(): ?string
+    {
+        $count = VenuePrefecture::unassigned()->count() + VenuePrefecture::unused()->count();
+
+        return $count ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'danger';
+    }
+
     protected static ?string $modelLabel = '会場';
 
     public static function canAccess(): bool
@@ -43,6 +56,11 @@ class VenuePrefectureResource extends Resource
                     ->view('filament.venue-prefectures.names')
                     ->searchable(query: fn ($query, string $search) => $query->whereIn('venue', static::searchMatches($search)))
                     ->sortable(),
+                // 未使用のタブだけ：統合済みの記録から、その表記を変更した先の会場名
+                Tables\Columns\TextColumn::make('unified_to')->label('変更後の会場名')
+                    ->state(fn (VenuePrefecture $record) => \App\Models\VenueUnifyLog::targets()[$record->venue] ?? null)
+                    ->placeholder('—')->wrap()
+                    ->visible(fn ($livewire) => ($livewire->activeTab ?? null) === 'unused'),
                 // 直すのは「編集」のポップアップで（一覧では変えない）
                 // 空でも別名の組に都道府県があれば、それを薄く出す（地図はそれを使う）
                 Tables\Columns\TextColumn::make('prefecture')
