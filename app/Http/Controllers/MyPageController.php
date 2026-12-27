@@ -262,8 +262,9 @@ class MyPageController extends Controller
         }
         arsort($userSongPlayCountsUnique);
 
-        $officialSongs = DbSong::whereIn('id', array_keys($officialSongPlayCounts))->get()->keyBy('id');
-        $userSongs = UserSong::whereIn('id', array_keys($userSongPlayCounts))->get()->keyBy('id');
+        // アーティストも一緒に読む（1曲ずつ読んでいて、曲の多い人で問い合わせが数百回になっていた）
+        $officialSongs = DbSong::with('artist')->whereIn('id', array_keys($officialSongPlayCounts))->get()->keyBy('id');
+        $userSongs = UserSong::with('artist')->whereIn('id', array_keys($userSongPlayCounts))->get()->keyBy('id');
 
         $buildTopSongs = function (array $officialCounts, array $userCounts) use ($officialSongs, $userSongs) {
             $result = [];

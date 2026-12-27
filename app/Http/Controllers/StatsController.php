@@ -59,7 +59,8 @@ class StatsController extends Controller
     {
         $this->crossoverCache[$artistId] ??= [
             'artists' => array_flip(array_diff(Artist::songArtistIds($artistId), [$artistId])),
-            'songs' => SlSong::sungBy($artistId)->pluck('id')->flip()->all(),
+            // まとめて計算するとき（ベルのお知らせなど）は、全曲を1回だけ読んで分けて使う（SlSong::sungBy と同じ曲）
+            'songs' => \App\Support\BatchMemo::active() ? array_flip(array_keys(SlSetlistController::sungByTitles($artistId))) : SlSong::sungBy($artistId)->pluck('id')->flip()->all(),
         ];
 
         return $setlist->artist_id && isset($this->crossoverCache[$artistId]['artists'][(int) $setlist->artist_id]);
@@ -1006,8 +1007,13 @@ class StatsController extends Controller
     // 定番曲ばかりになったり、2曲だけの演奏が混ざったりして正しく数えられないので、ツアーと単発ライブだけで数える
     private function databaseConcertIds(array $artistIds, bool $withoutEvents = false): \Illuminate\Support\Collection
     {
-        return DbConcert::whereIn('artist_id', $artistIds)->when($withoutEvents, fn ($q) => $q->where('type', '!=', 2))->pluck('id');
+        // 同じページで同じ組を何度も読まない（Database の stats で10回読んでいた）
+        $key = implode(',', $artistIds) . '|' . (int) $withoutEvents;
+
+        return $this->concertIdsCache[$key] ??= DbConcert::whereIn('artist_id', $artistIds)->when($withoutEvents, fn ($q) => $q->where('type', '!=', 2))->pluck('id');
     }
+
+    private array $concertIdsCache = [];
 
     // =====================================
     // アーティスト詳細ページ

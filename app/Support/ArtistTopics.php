@@ -822,13 +822,25 @@ class ArtistTopics
         // 絞り込みの値 => [タイトル, 曲 ID]（曲はこのアーティストの曲だけ数える）
         $groups = ['single' => ['Singles', array_keys($this->singleSongIds())]];
         $albumModel = $this->discModels()[1];
-        foreach ($albumModel::where($this->artistColumn(), $this->artistId)->orderBy('date')->orderBy('id')->get(['id', 'title', 'tracklist']) as $album) {
+        // まとめて計算するとき（BatchMemo::run の中）は、全アーティストのアルバムを1回だけ読んで分けて使う（並びは同じ）
+        $albums = BatchMemo::active()
+            ? (BatchMemo::remember('topicsAlbums:' . $albumModel, fn () => $albumModel::query()->orderBy('date')->orderBy('id')->get([$this->artistColumn(), 'id', 'title', 'tracklist'])->groupBy($this->artistColumn())->all())[$this->artistId] ?? [])
+            : $albumModel::where($this->artistColumn(), $this->artistId)->orderBy('date')->orderBy('id')->get(['id', 'title', 'tracklist']);
+        foreach ($albums as $album) {
             $groups['album-' . $album->id] = [$album->title, array_map(fn ($track) => $this->trackSongId($track), array_filter($album->tracklist ?? [], fn ($track) => is_numeric($track['id'] ?? null)))];
         }
         if ($userId) {
-            $labels = \App\Models\StampColor::where('external_user_id', $userId)->pluck('label', 'id');
-            $marks = \App\Models\StampMark::where('external_user_id', $userId)->where('artist_ref', ($this->userArtist ? 'user-' : 'official-') . $this->artistId)
-                ->whereNotNull('stamp_color_id')->get(['song_id', 'stamp_color_id']);
+            $artistRef = ($this->userArtist ? 'user-' : 'official-') . $this->artistId;
+            if (BatchMemo::active()) {
+                // まとめて計算するときは、その人の色と印を1回だけ読んで、アーティストごとに分けて使う
+                $labels = BatchMemo::remember('topicsStampColors:' . $userId, fn () => \App\Models\StampColor::where('external_user_id', $userId)->pluck('label', 'id'));
+                $marks = collect(BatchMemo::remember('topicsStampMarks:' . $userId, fn () => \App\Models\StampMark::where('external_user_id', $userId)
+                    ->whereNotNull('stamp_color_id')->get(['artist_ref', 'song_id', 'stamp_color_id'])->groupBy('artist_ref')->all())[$artistRef] ?? []);
+            } else {
+                $labels = \App\Models\StampColor::where('external_user_id', $userId)->pluck('label', 'id');
+                $marks = \App\Models\StampMark::where('external_user_id', $userId)->where('artist_ref', $artistRef)
+                    ->whereNotNull('stamp_color_id')->get(['song_id', 'stamp_color_id']);
+            }
             foreach ($marks->groupBy('stamp_color_id') as $colorId => $rows) {
                 if (isset($labels[$colorId])) {
                     $groups['color:' . $colorId] = [$labels[$colorId], $rows->pluck('song_id')->map(fn ($id) => (int) $id)->all()];

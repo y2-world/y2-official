@@ -45,7 +45,27 @@ class YukiSetlistCandidates
         $slToDbSong = SlSong::whereNotNull('db_song_id')->pluck('db_song_id', 'id');
         $artists = Artist::pluck('name', 'id');
         $matched = $unmatched = $slOnly = [];
-        foreach (SlSetlist::where('date', '<=', now()->toDateString())->chronological('desc')->get() as $setlist) {
+        $pastSetlists = SlSetlist::where('date', '<=', now()->toDateString())->chronological('desc')->get();
+        // パターンをライブごとに問い合わせないよう、使うライブのパターンを先に1回でまとめて読む（下の patternsOn と同じ並び）
+        $tourIds = [];
+        foreach ($pastSetlists as $setlist) {
+            $date = substr((string) $setlist->date, 0, 10);
+            foreach (static::stageEntries($setlist) as ['artist_id' => $artistId, 'label' => $label]) {
+                if ($label === null && !$isRegistered($setlist, $date, (int) $artistId, $label)) {
+                    $tour = ($setlist->db_concert_id && !$setlist->fes ? static::concert((int) $setlist->db_concert_id) : null) ?? static::tourOn((int) $artistId, $date);
+                    if ($tour) {
+                        $tourIds[(int) $tour->id] = true;
+                    }
+                }
+            }
+        }
+        if ($tourIds) {
+            $byTour = DbSetlist::whereIn('tour_id', array_keys($tourIds))->orderBy('tour_id')->orderBy('row')->orderBy('order_no')->get()->groupBy('tour_id');
+            foreach (array_keys($tourIds) as $tourId) {
+                BatchMemo::remember('yukiCandidates:patterns:' . $tourId, fn () => $byTour->get($tourId) ?? new \Illuminate\Database\Eloquent\Collection());
+            }
+        }
+        foreach ($pastSetlists as $setlist) {
             $date = substr((string) $setlist->date, 0, 10);
             foreach (static::stageEntries($setlist) as ['artist_id' => $artistId, 'label' => $label, 'items' => $items]) {
                 if ($isRegistered($setlist, $date, (int) $artistId, $label)) {
