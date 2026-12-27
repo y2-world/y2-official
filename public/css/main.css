@@ -606,9 +606,78 @@ img {
 }
 
 @media (max-width: 768px) {
+    /* スマホも画面の幅に3枚ちょうど収まる大きさにして、端の1枚が切れないように（1枚ずつ送っているのが分かるように） */
     .album-wrapper-scroll .album-image {
-        width: 140px;
-        height: 140px;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1 / 1;
+        object-fit: cover;
+    }
+
+    /* 左から始めて、送った後も左の1枚が上の最新作と同じ左端にそろって止まる */
+    .album-wrapper.album-wrapper-scroll {
+        scroll-padding-left: 20px;
+        container-type: inline-size;
+    }
+
+    .album-wrapper-scroll .album-wrapper-inner {
+        gap: 16px;
+    }
+
+    /* 強くはじいても飛ばさず、1回のスワイプで1枚ずつ送る */
+    .album-wrapper-scroll .album-container {
+        flex: 0 0 calc((100cqw - 40px - 32px) / 3);
+        min-width: 0;
+        scroll-snap-align: start;
+        scroll-snap-stop: always;
+    }
+}
+
+/* 画面いっぱいの幅のスマホは、棚を画面の端まで広げる（外側の余白12px のぶん）。送るときにジャケットが画面の端まで流れるように */
+@media (max-width: 575px) {
+    .music-wrapper {
+        overflow-x: visible;
+    }
+
+    .album-wrapper.album-wrapper-scroll {
+        margin-left: -12px;
+        margin-right: -12px;
+        scroll-padding-left: 12px;
+    }
+
+    .album-wrapper-scroll .album-wrapper-inner {
+        padding: 0 12px;
+    }
+
+    .album-wrapper-scroll .album-container {
+        flex-basis: calc((100cqw - 24px - 32px) / 3);
+    }
+}
+
+/* パソコン・タブレットは、枠の幅にジャケットがちょうど収まる大きさにして（992px 以上は5枚、それより狭いと4枚）、左端にそろえて止める。端の1枚が切れないように */
+@media (min-width: 769px) {
+    .album-wrapper.album-wrapper-scroll {
+        container-type: inline-size;
+        scroll-padding-left: 20px;
+    }
+
+    .album-wrapper-scroll .album-container {
+        flex: 0 0 calc((100cqw - 40px - 72px) / 4);
+        min-width: 0;
+        scroll-snap-align: start;
+    }
+
+    .album-wrapper-scroll .album-image {
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1 / 1;
+        object-fit: cover;
+    }
+}
+
+@media (min-width: 992px) {
+    .album-wrapper-scroll .album-container {
+        flex-basis: calc((100cqw - 40px - 96px) / 5);
     }
 }
 
