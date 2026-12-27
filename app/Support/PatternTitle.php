@@ -272,13 +272,19 @@ class PatternTitle
     public static function schedule($pattern): array
     {
         static $cache = [];
-        $tour = $pattern instanceof DbSetlist ? ($pattern->relationLoaded('tour') ? $pattern->tour : \App\Models\DbConcert::find($pattern->tour_id))
+        // 覚えたツアーなら読み直さない（前は、覚えていてもツアーを毎回読んでいて、パターンの多いページで問い合わせが何十回も増えていた）
+        $isDb = $pattern instanceof DbSetlist;
+        $tourId = $isDb ? $pattern->tour_id : $pattern?->user_concert_id;
+        $cacheKey = ($isDb ? \App\Models\DbConcert::class : \App\Models\UserConcert::class) . ':' . $tourId;
+        if ($tourId !== null && array_key_exists($cacheKey, $cache)) {
+            return $cache[$cacheKey];
+        }
+        $tour = $isDb ? ($pattern->relationLoaded('tour') ? $pattern->tour : \App\Models\DbConcert::find($pattern->tour_id))
             : ($pattern?->relationLoaded('concert') ? $pattern->concert : \App\Models\UserConcert::find($pattern?->user_concert_id));
         if (!$tour) {
             return [];
         }
-        $cacheKey = get_class($tour) . ':' . $tour->id;
 
-        return $cache[$cacheKey] ??= $tour->parseScheduleEntries();
+        return $cache[get_class($tour) . ':' . $tour->id] = $tour->parseScheduleEntries();
     }
 }

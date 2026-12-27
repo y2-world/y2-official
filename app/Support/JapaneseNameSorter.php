@@ -28,9 +28,21 @@ class JapaneseNameSorter
     {
         $collator = self::collator();
 
-        return $items->sort(
-            fn ($a, $b) => $collator->compare($a->{$key} ?? '', $b->{$key} ?? '')
-        )->values();
+        // 比較のたびに文字列を変換し直さないよう、並べ替えの鍵を1件1回だけ作る（同じ並び）
+        $keys = [];
+        foreach ($items as $i => $item) {
+            $k = $collator->getSortKey((string) ($item->{$key} ?? ''));
+            if ($k === false) {
+                return $items->sort(
+                    fn ($a, $b) => $collator->compare($a->{$key} ?? '', $b->{$key} ?? '')
+                )->values();
+            }
+            $keys[$i] = $k;
+        }
+        uksort($keys, fn ($a, $b) => strcmp($keys[$a], $keys[$b]));
+        $all = $items->all();
+
+        return collect(array_map(fn ($i) => $all[$i], array_keys($keys)));
     }
 
     /**

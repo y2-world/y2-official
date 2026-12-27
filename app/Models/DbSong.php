@@ -192,7 +192,20 @@ class DbSong extends Model
         $title = $this->title;
         $artistId = $this->artist_id;
 
-        return DbSetlist::with('tour')->get()
+        // 全部のセットリストを読むと重い（3,000件以上）ので、DB で候補に絞ってから下で今までどおり確かめる。
+        // 候補：この曲の id が入っているセットリスト（数字・文字のどちらでも）と、曲名で探す同じアーティストのツアーのセットリスト
+        $query = DbSetlist::with('tour');
+        if (\Illuminate\Support\Facades\DB::connection()->getDriverName() === 'pgsql') {
+            $query->where(function ($q) use ($id, $artistId) {
+                foreach (['setlist', 'encore'] as $column) {
+                    $q->orWhereRaw("{$column}::jsonb @> ?::jsonb", [json_encode([['song' => (int) $id]])])
+                        ->orWhereRaw("{$column}::jsonb @> ?::jsonb", [json_encode([['song' => (string) $id]])]);
+                }
+                $q->orWhereIn('tour_id', DbConcert::where('artist_id', $artistId)->select('id'));
+            });
+        }
+
+        return $query->get()
             ->filter(function ($setlistModel) use ($id, $title, $artistId) {
                 $lists = array_merge($setlistModel->setlist ?? [], $setlistModel->encore ?? []);
 

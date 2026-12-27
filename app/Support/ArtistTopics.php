@@ -33,7 +33,11 @@ class ArtistTopics
     {
         $songModel = $userArtist ? \App\Models\UserSong::class : DbSong::class;
         $tourModel = $userArtist ? \App\Models\UserConcert::class : DbConcert::class;
-        $this->songs = $songModel::where($this->artistColumn(), $artistId)->pluck('title', 'id')->all();
+        // まとめて計算するとき（BatchMemo::run の中）は、全アーティストの曲・ライブを1回だけ読んで分けて使う
+        $batch = !$userArtist && BatchMemo::active();
+        $this->songs = $batch
+            ? (BatchMemo::remember('topicsSongs', fn () => DbSong::query()->get(['id', 'title', 'artist_id'])->groupBy('artist_id')->map(fn ($rows) => $rows->pluck('title', 'id')->all())->all())[$artistId] ?? [])
+            : $songModel::where($this->artistColumn(), $artistId)->pluck('title', 'id')->all();
         $this->splitTitles = $splitTitles && !$userArtist;
         if ($this->splitTitles) {
             foreach (array_keys($this->songs) as $songId) {
@@ -44,13 +48,24 @@ class ArtistTopics
         // Database のアーティストは、組になっているアーティスト（ソロプロジェクトと、そのグループ）のライブで演奏した自分の曲も数える。
         // ランキング（ComputesDbSongStamps::crossoverTourArtistIds）と同じ。曲は自分の曲（$this->songs）だけに絞る
         $tourArtistIds = $userArtist ? [$artistId] : \App\Models\Artist::songArtistIds($artistId);
-        $this->tours = $tourModel::whereIn($this->artistColumn(), $tourArtistIds)
-            ->whereNotNull('date1')
-            ->whereDate('date1', '<=', $today)
-            ->orderBy('date1')
-            ->get(['id', 'title', 'date1', 'date2', 'type', $this->artistColumn()])
-            ->keyBy('id')
-            ->all();
+        if ($batch) {
+            $wanted = array_flip(array_map('intval', $tourArtistIds));
+            $this->tours = BatchMemo::remember('topicsTours:' . $today, fn () => DbConcert::whereNotNull('date1')
+                ->whereDate('date1', '<=', $today)
+                ->orderBy('date1')
+                ->get(['id', 'title', 'date1', 'date2', 'type', 'artist_id']))
+                ->filter(fn ($tour) => isset($wanted[(int) $tour->artist_id]))
+                ->keyBy('id')
+                ->all();
+        } else {
+            $this->tours = $tourModel::whereIn($this->artistColumn(), $tourArtistIds)
+                ->whereNotNull('date1')
+                ->whereDate('date1', '<=', $today)
+                ->orderBy('date1')
+                ->get(['id', 'title', 'date1', 'date2', 'type', $this->artistColumn()])
+                ->keyBy('id')
+                ->all();
+        }
         $this->ownTourIds = array_keys(array_filter($this->tours, fn ($tour) => (int) $tour->{$this->artistColumn()} === $artistId));
         $setlists = $userArtist
             ? \App\Models\UserSetlist::whereIn('user_concert_id', array_keys($this->tours))->get()
