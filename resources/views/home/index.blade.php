@@ -10,7 +10,10 @@
     ?>
     <div class="cover">
         <div class="element js-fadein">
-            <img src="{{ asset('images/top_image.jpg') }}">
+            {{-- 画面の幅に合った大きさの画像を読む（元の 2048px は 943KB あり、表示が終わるまでの時間がのびていた。2026-12-27） --}}
+            <img src="{{ asset('images/top_image.jpg') }}"
+                srcset="{{ asset('images/top_image_960.jpg') }} 960w, {{ asset('images/top_image_1440.jpg') }} 1440w, {{ asset('images/top_image.jpg') }} 2048w"
+                sizes="100vw" fetchpriority="high" alt="">
             <p><span>Yuki Yoshida</span> <span>Official Website</span></p>
         </div>
     </div>
