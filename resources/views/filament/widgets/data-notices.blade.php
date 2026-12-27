@@ -14,7 +14,9 @@
             .dn-sub { font-size: .875rem; opacity: .8; overflow-wrap: anywhere; }
             .dn-link { text-align: left; cursor: pointer; }
             .dn-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-            .dn-select, .dn-country { font-size: .8rem; padding: .25rem .5rem; border: 1px solid rgba(128,128,128,.4); border-radius: .5rem; background: transparent; }
+            .dn-select, .dn-country { font-size: .8rem; padding: .25rem .5rem; border: 1px solid rgba(128,128,128,.4); border-radius: .5rem; background-color: transparent; }
+            /* 矢印は Filament の右端の矢印だけ（iPhone の標準の矢印は消す）。文字と重ならないよう右に矢印の分をあける */
+            .dn-select { -webkit-appearance: none; appearance: none; padding-right: 1.75rem; background-position: right .4rem center; background-size: 1.1em 1.1em; }
             .dn-country { width: 8em; }
             .dn-save, .dn-dismiss { flex: none; display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 9999px; opacity: .6; }
             .dn-save:hover, .dn-dismiss:hover { opacity: 1; background: rgba(128,128,128,.15); }
