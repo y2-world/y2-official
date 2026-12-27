@@ -26,6 +26,12 @@ class YukiSetlistCandidates
      */
     public static function for(ExternalUser $yuki): array
     {
+        // ライブ・パターンを公演ごとに読み直さないよう、この計算の間だけ覚えて使い回す（BatchMemo）
+        return BatchMemo::run(fn () => static::build($yuki));
+    }
+
+    private static function build(ExternalUser $yuki): array
+    {
         // もう投稿した日。フェスは出演者ごとに投稿するので、日ごとに投稿したアーティスト（Database のアーティストの id）も持つ。
         // 単独のライブはその日に投稿があれば出さず、フェスはまだ投稿していない出演者だけ出す
         $registeredDates = [];
@@ -47,7 +53,7 @@ class YukiSetlistCandidates
                 }
                 $entry = ['date' => $date, 'title' => $setlist->title, 'artist' => $label ?? $artists[$artistId] ?? '', 'label' => $label, 'fes' => (bool) $setlist->fes];
                 // コーナー名のブロックは Database のライブにつながないで、Yuki's Setlists の公演のまま投稿する
-                $tour = $label !== null ? null : (($setlist->db_concert_id && !$setlist->fes ? DbConcert::find($setlist->db_concert_id) : null)
+                $tour = $label !== null ? null : (($setlist->db_concert_id && !$setlist->fes ? static::concert((int) $setlist->db_concert_id) : null)
                     ?? static::tourOn((int) $artistId, $date));
                 $patterns = $tour ? static::patternsOn($tour, $date) : collect();
                 if ($patterns->isEmpty()) {
@@ -79,7 +85,7 @@ class YukiSetlistCandidates
                 if ($isRegistered($setlist, $date, (int) $artistId, $label)) {
                     continue;
                 }
-                $tour = $label !== null ? null : (($setlist->db_concert_id && !$setlist->fes ? DbConcert::find($setlist->db_concert_id) : null)
+                $tour = $label !== null ? null : (($setlist->db_concert_id && !$setlist->fes ? static::concert((int) $setlist->db_concert_id) : null)
                     ?? static::tourOn((int) $artistId, $date));
                 if (!$tour) {
                     // Database にライブが無い公演は、Yuki's Setlists の公演のまま参加予定にする
@@ -174,7 +180,7 @@ class YukiSetlistCandidates
                     if ($label !== null || (int) $artistId !== (int) $tour->artist_id) {
                         continue;
                     }
-                    $linked = ($setlist->db_concert_id && !$setlist->fes ? DbConcert::find($setlist->db_concert_id) : null) ?? static::tourOn((int) $artistId, $date);
+                    $linked = ($setlist->db_concert_id && !$setlist->fes ? static::concert((int) $setlist->db_concert_id) : null) ?? static::tourOn((int) $artistId, $date);
                     if ($linked && (int) $linked->id === (int) $tour->id) {
                         return true;
                     }
@@ -184,8 +190,46 @@ class YukiSetlistCandidates
             })->values();
     }
 
+    // id のライブ（まとめて計算するときは、ライブを1回だけ全部読んで使い回す）
+    private static function concert(int $id): ?DbConcert
+    {
+        if (!BatchMemo::active()) {
+            return DbConcert::find($id);
+        }
+
+        return static::allConcerts()['byId'][$id] ?? null;
+    }
+
+    private static function allConcerts(): array
+    {
+        return BatchMemo::remember('yukiCandidates:concerts', function () {
+            $byId = $byArtist = [];
+            foreach (DbConcert::orderBy('id')->get() as $concert) {
+                $byId[(int) $concert->id] = $concert;
+                if ($concert->date1 !== null) {
+                    $byArtist[(int) $concert->artist_id][] = $concert;
+                }
+            }
+
+            return ['byId' => $byId, 'byArtist' => $byArtist];
+        });
+    }
+
     private static function tourOn(int $artistId, string $date): ?DbConcert
     {
+        if (BatchMemo::active()) {
+            // 下の問い合わせと同じ：その日を含むライブ（1日だけのライブは date2 が無い）の、始まりの新しいもの
+            $best = null;
+            foreach (static::allConcerts()['byArtist'][$artistId] ?? [] as $concert) {
+                $start = substr((string) $concert->date1, 0, 10);
+                $end = $concert->date2 !== null ? substr((string) $concert->date2, 0, 10) : null;
+                if ($start <= $date && ($end !== null ? $end >= $date : $start === $date) && ($best === null || $start > substr((string) $best->date1, 0, 10))) {
+                    $best = $concert;
+                }
+            }
+
+            return $best;
+        }
         $on = fn ($query) => $query->whereDate('date1', '<=', $date)
             ->where(fn ($q) => $q->whereDate('date2', '>=', $date)->orWhere(fn ($q2) => $q2->whereNull('date2')->whereDate('date1', $date)))
             ->orderByDesc('date1')->first();
@@ -260,7 +304,7 @@ class YukiSetlistCandidates
     private static function patternsOn(DbConcert $tour, string $date)
     {
         // タブのパターン（共演コーナーなど、同じ公演の一部）は参加記録に選ばない
-        $patterns = DbSetlist::where('tour_id', $tour->id)->orderBy('row')->orderBy('order_no')->get()->reject(fn ($pattern) => $pattern->isTab());
+        $patterns = BatchMemo::remember('yukiCandidates:patterns:' . $tour->id, fn () => DbSetlist::where('tour_id', $tour->id)->orderBy('row')->orderBy('order_no')->get())->reject(fn ($pattern) => $pattern->isTab());
         $dated = $patterns->filter(fn ($pattern) => collect((array) ($pattern->schedule_dates ?? []))->contains(fn ($key) => str_starts_with((string) $key, $date)));
 
         return $dated->isNotEmpty() ? $dated->values() : $patterns->filter(fn ($pattern) => empty($pattern->schedule_dates))->values();

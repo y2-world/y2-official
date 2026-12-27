@@ -156,6 +156,18 @@ class YukiSetlistRows
         return isset(static::$postedIcons['posted'][substr($date, 0, 10)]);
     }
 
+    // 追加できる日の計算に使うデータの版（どれかの更新日時・件数が変われば変わる）。1回の問い合わせで
+    private static function addableVersion(ExternalUser $yuki): string
+    {
+        $parts = ['(select coalesce(max(updated_at)::text, \'\') || \'/\' || count(*) from external_user_attendances where external_user_id = ?)'];
+        foreach (['sl_setlists', 'db_concerts', 'db_setlists', 'artists', 'user_artists', 'user_concerts', 'user_setlists'] as $table) {
+            $parts[] = "(select coalesce(max(updated_at)::text, '') || '/' || count(*) from {$table})";
+        }
+        $row = \Illuminate\Support\Facades\DB::selectOne('select concat_ws(\'|\', ' . implode(', ', $parts) . ') as v', [$yuki->id]);
+
+        return sha1(now()->toDateString() . '|' . $row->v);
+    }
+
     private static function loadPostedIcons(): void
     {
         if (static::$postedIcons === null) {
@@ -184,11 +196,16 @@ class YukiSetlistRows
                     }
                 }
                 if ($yuki->id === \Illuminate\Support\Facades\Auth::guard('external')->id()) {
-                    $candidates = YukiSetlistCandidates::for($yuki);
-                    static::$postedIcons['addable'] = collect($candidates['matched'])->concat($candidates['planned'])
-                        ->concat(collect($candidates['unmatched'])->filter(fn ($candidate) => $candidate['tour']))
-                        ->concat($candidates['slOnly'])->concat($candidates['slPlanned'])
-                        ->pluck('date')->flip()->all();
+                    // 追加できる日は、計算が重い（候補を全部作る）のでページごとには作り直さない。
+                    // 参加記録・セトリ・ライブ・パターン・アーティストのどれかが変わったか、日付が変わったときだけ作り直す（2026-12-27）
+                    static::$postedIcons['addable'] = \Illuminate\Support\Facades\Cache::remember('yuki_addable_dates:v1:' . static::addableVersion($yuki), 86400, function () use ($yuki) {
+                        $candidates = YukiSetlistCandidates::for($yuki);
+
+                        return collect($candidates['matched'])->concat($candidates['planned'])
+                            ->concat(collect($candidates['unmatched'])->filter(fn ($candidate) => $candidate['tour']))
+                            ->concat($candidates['slOnly'])->concat($candidates['slPlanned'])
+                            ->pluck('date')->flip()->all();
+                    });
                 }
             }
         }
