@@ -675,16 +675,39 @@ img {
     }
 }
 
-/* グリッド表示用 */
+/* グリッド表示用（View All）。ジャケットは横スクロールと同じ大きさ（列の数と間隔をそろえる：PC 4列・992px 未満 3列・スマホ 2列） */
 .album-wrapper-grid {
-    flex-wrap: wrap;
-    justify-content: space-evenly;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+    row-gap: 24px;
     width: auto;
     margin-left: 0;
 }
 
 .album-wrapper-grid .album-container {
     display: block;
+    min-width: 0;
+}
+
+.album-wrapper-grid .album-image {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+}
+
+@media (min-width: 769px) {
+    .album-wrapper-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        column-gap: 32px;
+    }
+}
+
+@media (min-width: 992px) {
+    .album-wrapper-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
 }
 
 .album-image {
