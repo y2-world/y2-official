@@ -9,6 +9,17 @@ class VenueAlias extends Model
 {
     protected $fillable = ['alias', 'venue'];
 
+    // 1回のページ表示の間だけ覚えておく別名の表（map・resolve）。別名を保存したら flushCache で読み直す
+    private static ?array $mapCache = null;
+
+    private static ?array $byKeyCache = null;
+
+    public static function flushCache(): void
+    {
+        static::$mapCache = null;
+        static::$byKeyCache = null;
+    }
+
     // 都道府県名（「県」などは付いていても無くても）
     public const PREFECTURES = '(?:北海道|東京都?|大阪府?|京都府?|(?:青森|岩手|宮城|秋田|山形|福島|茨城|栃木|群馬|埼玉|千葉|神奈川|新潟|富山|石川|福井|山梨|長野|岐阜|静岡|愛知|三重|滋賀|兵庫|奈良|和歌山|鳥取|島根|岡山|広島|山口|徳島|香川|愛媛|高知|福岡|佐賀|長崎|熊本|大分|宮崎|鹿児島|沖縄)県?)';
 
@@ -31,6 +42,7 @@ class VenueAlias extends Model
             // 会場名そのものが別名として残っていたら外す
             static::where('alias', $venue)->delete();
         });
+        static::flushCache();
     }
 
     // 別名として使えない名前（ほかの会場の別名・会場名と同じ）を返す。$oldVenue の会場のものは除く
@@ -59,21 +71,19 @@ class VenueAlias extends Model
     // [別名 => 今の会場名]。1回のページ表示の間は覚えておく
     public static function map(): array
     {
-        static $map = null;
-
-        return $map ??= static::pluck('venue', 'alias')->map(fn ($venue) => trim($venue))->all();
+        return static::$mapCache ??= static::pluck('venue', 'alias')->map(fn ($venue) => trim($venue))->all();
     }
 
     // 会場名を、まとめた会場の名前にする（別名でなければそのまま）。表に無い名前も、空白・「・」・全角半角・注記の違いだけなら同じ会場にする
     // （Yuki's Setlists・参加記録にしか無い書き方。「ザ・ヒロサワシティ会館」→「ザ・ヒロサワ・シティ会館」の会場）
     public static function resolve(string $venue): string
     {
-        static $byKey = null;
         // うしろの公演の部（(昼公演)・(夜公演)・(1部) など）は会場名に含めない
         $venue = static::stripPart($venue);
         if (isset(static::map()[$venue])) {
             return static::map()[$venue];
         }
+        $byKey = &static::$byKeyCache;
         if ($byKey === null) {
             $byKey = [];
             foreach (static::map() as $alias => $current) {

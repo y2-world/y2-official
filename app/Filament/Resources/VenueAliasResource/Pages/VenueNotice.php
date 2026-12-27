@@ -91,6 +91,13 @@ class VenueNotice extends Page implements HasForms, HasTable
                 ->required()
                 ->createOptionForm([Forms\Components\TextInput::make('name')->label('会場名')->required()->maxLength(255)])
                 ->createOptionModalHeading('会場名を追加')
+                // 組の表記のうち、別名タブの会場名になっているもの
+                ->helperText(function () {
+                    $registered = VenueAlias::whereIn('venue', $this->names())->distinct()->pluck('venue');
+
+                    return $registered->isEmpty() ? null
+                        : new \Illuminate\Support\HtmlString($registered->map(fn ($v) => e('「' . $v . '」はすでに会場名として登録されています。'))->implode('<br>'));
+                })
                 ->createOptionUsing(function (array $data): string {
                     $name = trim($data['name']);
                     $this->addedNames[] = $name;
@@ -201,8 +208,8 @@ class VenueNotice extends Page implements HasForms, HasTable
         }
         VenueAlias::saveGroup($target, $names);
         Notification::make()->title('「' . implode('」「', $names) . "」を「{$target}」の別名として保存しました")->success()->send();
-        // 保存したら別名のタブへ。保存した会場だけを出す（URL で指定。検索欄は使わない）
-        $this->redirect(VenueAliasResource::getUrl('index', ['venue' => $target]));
+        // 「変更」と同じ：組が類似会場名から消えたら一覧へ、残っていればこの画面のまま
+        $this->afterChange();
     }
 
     // 別の会場とする（確認のダイアログを出す）
