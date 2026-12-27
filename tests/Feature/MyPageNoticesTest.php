@@ -122,7 +122,8 @@ class MyPageNoticesTest extends TestCase
         $this->assertStringContainsString('初めて生で聴いた曲が <b>' . $row['first'] . '曲</b>', $hub);
         $this->assertSame($row['first'], count($row['songs']));
         $this->assertStringContainsString(e($row['songs'][0]), $hub);
-        $this->assertStringContainsString('class="mypage-notice-badge"', $hub);
+        // ヘッダーの件数は、ページを出してから読み込む（/mypage/notices/count）
+        $this->assertGreaterThan(0, $this->actingAs($yuki, 'external')->getJson('/mypage/notices/count')->assertOk()->json('mypage'));
 
         // ページを開いても消えない。× で消える
         $this->actingAs($yuki, 'external')->get('/setlists/' . $setlist->id)->assertOk();

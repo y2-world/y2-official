@@ -299,31 +299,81 @@ class SlSetlistController extends Controller
     // アーティストごと（フェスは出演したアーティストごと）。[['artist' => Artist, 'stats' => ArtistTopics::attendanceSummary, 'songUrl', 'tourUrl'], ...]。
     // 「このツアー」は、その日を含む Database のそのアーティスト（組になっているアーティストを含む）のライブ
     // Yuki's Setlists の公演の投稿（参加記録のページ）でも、その出演者の分を使う
-    // まとめて何公演も計算するとき（ベルのお知らせ）だけ、アーティストごとの集計を覚えて使い回す。
-    // 1公演ずつだと、そのアーティストの全公演の集計（yukiHeard）を毎回やり直していて、ベルの計算に数十秒かかっていた（2026-12-27）
-    private static ?array $memo = null;
+    // 以下は、まとめて計算するとき（BatchMemo::run の中）は最初に1回だけ全部読んで、あとは読んだものから探す。そうでなければ今までどおり問い合わせる
 
-    public static function withMemo(callable $callback)
+    // Database に曲があるアーティストか
+    private static function hasDbSongs($artistId): bool
     {
-        $previous = static::$memo;
-        static::$memo ??= [];
-        try {
-            return $callback();
-        } finally {
-            static::$memo = $previous;
+        if (!\App\Support\BatchMemo::active()) {
+            return \App\Models\DbSong::where('artist_id', $artistId)->exists();
         }
+
+        return isset(\App\Support\BatchMemo::remember('dbSongArtists', fn () => \App\Models\DbSong::query()->distinct()->pluck('artist_id')->filter()->mapWithKeys(fn ($id) => [(int) $id => true])->all())[(int) $artistId]);
     }
 
-    private static function memo(string $key, callable $compute)
+    // id のアーティスト（並びは問わない）
+    private static function artistsIn(array $artistIds)
     {
-        if (static::$memo === null) {
-            return $compute();
+        if (!\App\Support\BatchMemo::active()) {
+            return Artist::whereIn('id', $artistIds)->get();
         }
-        if (!array_key_exists($key, static::$memo)) {
-            static::$memo[$key] = $compute();
+        $all = \App\Support\BatchMemo::remember('artistsById', fn () => Artist::all()->keyBy('id'));
+
+        return collect(array_values(array_unique(array_map('intval', $artistIds))))->map(fn ($id) => $all->get($id))->filter()->values();
+    }
+
+    // そのアーティストが歌った曲（id => 曲名。SlSong::sungBy と同じ）
+    private static function sungByTitles($artistId): array
+    {
+        if (!\App\Support\BatchMemo::active()) {
+            return SlSong::sungBy($artistId)->pluck('title', 'id')->all();
+        }
+        $artistId = (int) $artistId;
+
+        return \App\Support\BatchMemo::remember('sungBy:' . $artistId, function () use ($artistId) {
+            $titles = [];
+            foreach (\App\Support\BatchMemo::remember('slSongsForSungBy', fn () => SlSong::orderBy('id')->get(['id', 'title', 'artist_id', 'co_artist_ids'])) as $song) {
+                $co = array_map('strval', array_filter((array) ($song->co_artist_ids ?? []), 'is_scalar'));
+                if ((int) $song->artist_id === $artistId || in_array((string) $artistId, $co, true)) {
+                    $titles[$song->id] = $song->title;
+                }
+            }
+
+            return $titles;
+        });
+    }
+
+    // その日を含む Database のライブ（$artistIds のどれかの。始まりの新しいもの）。1日だけのライブは date2 が無い
+    private static function concertOn(array $artistIds, string $date): ?\App\Models\DbConcert
+    {
+        if (!\App\Support\BatchMemo::active()) {
+            return \App\Models\DbConcert::whereIn('artist_id', $artistIds)
+                ->whereDate('date1', '<=', $date)
+                ->where(fn ($q) => $q->whereDate('date2', '>=', $date)->orWhere(fn ($q2) => $q2->whereNull('date2')->whereDate('date1', $date)))
+                ->orderByDesc('date1')->first();
+        }
+        // アーティストごとに、始まりの新しい順 [[始まり, 終わり, ライブ], …]
+        $byArtist = \App\Support\BatchMemo::remember('concertsByArtist', function () {
+            $rows = [];
+            foreach (\App\Models\DbConcert::whereNotNull('date1')->orderByDesc('date1')->orderBy('id')->get(['id', 'artist_id', 'date1', 'date2']) as $concert) {
+                $rows[(int) $concert->artist_id][] = [substr((string) $concert->date1, 0, 10), $concert->date2 !== null ? substr((string) $concert->date2, 0, 10) : null, $concert];
+            }
+
+            return $rows;
+        });
+        $best = null;
+        foreach (array_unique(array_map('intval', $artistIds)) as $artistId) {
+            foreach ($byArtist[$artistId] ?? [] as [$start, $end, $concert]) {
+                if ($start <= $date && ($end !== null ? $end >= $date : $start === $date)) {
+                    if ($best === null || $start > $best[0]) {
+                        $best = [$start, $concert];
+                    }
+                    break;
+                }
+            }
         }
 
-        return static::$memo[$key];
+        return $best[1] ?? null;
     }
 
     public function liveStats(SlSetlist $setlist): array
@@ -339,20 +389,17 @@ class SlSetlistController extends Controller
             : array_filter([(int) $setlist->artist_id]);
         $date = substr((string) $setlist->date, 0, 10);
         // 名義の曲が無いソロプロジェクト（桜井和寿など）：その日に Database でそのアーティストのライブがあれば、帰属しているバンドの曲で数える
-        $soloConcertOf = fn (Artist $artist) => $artist->band_artist_id && !static::memo('hasSongs:' . $artist->id, fn () => \App\Models\DbSong::where('artist_id', $artist->id)->exists())
-            ? \App\Models\DbConcert::where('artist_id', $artist->id)
-                ->whereDate('date1', '<=', $date)
-                ->where(fn ($q) => $q->whereDate('date2', '>=', $date)->orWhere(fn ($q2) => $q2->whereNull('date2')->whereDate('date1', $date)))
-                ->orderByDesc('date1')->first()
+        $soloConcertOf = fn (Artist $artist) => $artist->band_artist_id && !static::hasDbSongs($artist->id)
+            ? static::concertOn([(int) $artist->id], $date)
             : null;
-        $setlistsUntilToday = static::memo('setlistsUntilToday', fn () => SlSetlist::where('date', '<=', now()->toDateString())->get());
+        $setlistsUntilToday = \App\Support\BatchMemo::remember('setlistsUntilToday', fn () => SlSetlist::where('date', '<=', now()->toDateString())->get());
         $stats = new StatsController();
         $result = [];
         // フェスはステージに出た順（セットリストのブロックの順）に並べる
-        foreach (Artist::whereIn('id', $artistIds)->get()->sortBy(fn ($artist) => array_search($artist->id, $artistIds, true)) as $artist) {
+        foreach (static::artistsIn($artistIds)->sortBy(fn ($artist) => array_search($artist->id, $artistIds, true)) as $artist) {
             if ($soloConcert = $soloConcertOf($artist)) {
                 $band = Artist::find($artist->band_artist_id);
-                ['heard' => $heard, 'topics' => $topics] = static::memo('yukiHeard:' . $band->id, fn () => $stats->yukiHeard($band, $setlistsUntilToday));
+                ['heard' => $heard, 'topics' => $topics] = \App\Support\BatchMemo::remember('yukiHeard:' . $band->id, fn () => $stats->yukiHeard($band, $setlistsUntilToday));
                 $show = collect($heard)->firstWhere('sl_setlist_id', $setlist->id);
                 if ($show) {
                     $show['tour_id'] = $soloConcert->id;
@@ -368,13 +415,13 @@ class SlSetlistController extends Controller
             }
             // Database に曲が無く、マイページで作ったアーティストとも結び付いていないアーティストは、Yuki's Setlists の曲で
             // 初めて聴いた曲・久しぶりに聴いた曲だけ出す（久しぶりに演奏された曲・初披露の曲は演奏記録が要るので出さない）
-            if (!static::memo('hasSongs:' . $artist->id, fn () => \App\Models\DbSong::where('artist_id', $artist->id)->exists()) && !\App\Support\ArtistLink::userArtistFor($artist)) {
-                $heard = static::memo('slHeard:' . $artist->id, fn () => $this->slHeard($artist, $setlistsUntilToday));
+            if (!static::hasDbSongs($artist->id) && !\App\Support\ArtistLink::userArtistFor($artist)) {
+                $heard = \App\Support\BatchMemo::remember('slHeard:' . $artist->id, fn () => $this->slHeard($artist, $setlistsUntilToday));
                 $show = collect($heard)->firstWhere('sl_setlist_id', $setlist->id);
                 if ($show) {
                     $result[] = [
                         'artist' => $artist,
-                        'stats' => \App\Support\ArtistTopics::personalListens($show, $heard, static::memo('sungBy:' . $artist->id, fn () => SlSong::sungBy($artist->id)->pluck('title', 'id')->all())) + ['returns' => [], 'debuts' => [], 'releaseYears' => []],
+                        'stats' => \App\Support\ArtistTopics::personalListens($show, $heard, static::sungByTitles($artist->id)) + ['returns' => [], 'debuts' => [], 'releaseYears' => []],
                         'songUrl' => fn ($id) => url('/setlists/songs/' . $id),
                         'tourUrl' => fn ($id) => route('setlists.show', $id),
                         // お知らせで使う（初めて行ったアーティストか）。Complete は出さないので topics は無し
@@ -383,17 +430,14 @@ class SlSetlistController extends Controller
                 }
                 continue;
             }
-            ['heard' => $heard, 'topics' => $topics, 'topicUserArtist' => $userArtist] = static::memo('yukiHeard:' . $artist->id, fn () => $stats->yukiHeard($artist, $setlistsUntilToday));
+            ['heard' => $heard, 'topics' => $topics, 'topicUserArtist' => $userArtist] = \App\Support\BatchMemo::remember('yukiHeard:' . $artist->id, fn () => $stats->yukiHeard($artist, $setlistsUntilToday));
             $show = collect($heard)->firstWhere('sl_setlist_id', $setlist->id);
             if (!$show) {
                 continue;
             }
             $show['tour_id'] = $userArtist
                 ? null
-                : \App\Models\DbConcert::whereIn('artist_id', static::memo('songArtistIds:' . $artist->id, fn () => Artist::songArtistIds($artist->id)))
-                    ->whereDate('date1', '<=', $date)
-                    ->where(fn ($q) => $q->whereDate('date2', '>=', $date)->orWhere(fn ($q2) => $q2->whereNull('date2')->whereDate('date1', $date)))
-                    ->orderByDesc('date1')->value('id');
+                : static::concertOn(Artist::songArtistIds($artist->id), $date)?->id;
             $result[] = [
                 'artist' => $artist,
                 'stats' => $topics->attendanceSummary($show, $heard),

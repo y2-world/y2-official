@@ -149,6 +149,7 @@ Route::prefix('mypage')->name('mypage.')->group(function () {
         // お知らせの箱：都道府県が未設定の会場の都道府県を選ぶ
         Route::post('venue-prefecture', [MyPageHubController::class, 'setVenuePrefecture'])->name('venue_prefecture');
         Route::get('notices', [MyPageHubController::class, 'notices'])->name('notices');
+        Route::get('notices/count', [MyPageHubController::class, 'noticeCount'])->name('notices.count');
         Route::post('notices/dismiss', [MyPageHubController::class, 'dismissNotice'])->name('notices.dismiss');
         Route::post('notices/read', [MyPageHubController::class, 'readNotice'])->name('notices.read');
         Route::post('notices/seen', [MyPageHubController::class, 'seeNotices'])->name('notices.seen');

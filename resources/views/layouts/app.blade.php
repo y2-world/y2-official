@@ -71,16 +71,41 @@
                 })();
                 </script>
             @endif
-            @php
-                $mypageNoticeCount = auth('external')->check() ? \App\Support\MyPageNotices::count(\App\Support\MyPageNotices::for(auth('external')->user())) : 0;
-                $hasMypageNotice = $mypageNoticeCount > 0;
-                // 管理画面のダッシュボードの通知（都道府県が未設定の会場など）があれば「Admin」にも件数
-                $adminNoticeCount = auth('external')->check() ? \App\Filament\Widgets\DataNotices::countFor(auth('external')->user()) : 0;
-            @endphp
+            @auth('external')
+                {{-- お知らせ（MyPageNotices）の件数は My Page のボタンに、管理画面のダッシュボードの通知（都道府県が未設定の会場など）は「Admin」に、
+                     スマホはメニューのボタンに点も付ける。計算が重いことがあるので、ページを出してから読み込む（2026-12-27） --}}
+                <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        fetch(@json(route('mypage.notices.count')), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                            .then(function (r) { return r.ok ? r.json() : null; })
+                            .then(function (data) {
+                                if (!data) return;
+                                var badge = function (holder, n, label) {
+                                    if (!n || holder.querySelector('.mypage-notice-badge')) return;
+                                    var el = document.createElement('span');
+                                    el.className = 'mypage-notice-badge';
+                                    el.textContent = n;
+                                    el.setAttribute('aria-label', label + ' ' + n + '件');
+                                    holder.appendChild(el);
+                                };
+                                document.querySelectorAll('.mypage-nav-button').forEach(function (h) { badge(h, data.mypage, 'お知らせ'); });
+                                document.querySelectorAll('.admin-nav-link').forEach(function (h) { badge(h, data.admin, '通知'); });
+                                if (data.mypage || data.admin) {
+                                    document.querySelectorAll('.navbar-toggler').forEach(function (h) {
+                                        if (h.querySelector('.mypage-notice-dot')) return;
+                                        var dot = document.createElement('span');
+                                        dot.className = 'mypage-notice-dot';
+                                        h.appendChild(dot);
+                                    });
+                                }
+                            })
+                            .catch(function () {});
+                    });
+                </script>
+            @endauth
             <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent"
                 aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
                 <div class="navbar-toggler-icon"></div>
-                @if ($hasMypageNotice || $adminNoticeCount)<span class="mypage-notice-dot"></span>@endif
             </button>
             <div class="sns-nav">
                 {{-- <a href="https://www.facebook.com/yuki92496?locale=ja_JP" target="_blank"><i class="fab fa-facebook"></i></a>
@@ -125,17 +150,15 @@
                             target="_blank">Blog</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link admin-nav-link" href="{{ url('/admin') }}" target="_blank"><span>Admin</span>@if ($adminNoticeCount)<span class="mypage-notice-badge" aria-label="通知 {{ $adminNoticeCount }}件">{{ $adminNoticeCount }}</span>@endif</a>
+                        <a class="nav-link admin-nav-link" href="{{ url('/admin') }}" target="_blank"><span>Admin</span></a>
                     </li>
                     {{-- <li class="nav-item">
                         <a class="nav-link" href="{{ url('/filament') }}" target="_blank">Admin</a>
                     </li> --}}
                     <li class="nav-item">
                         @auth('external')
-                            {{-- お知らせ（MyPageNotices）があれば、右上に件数を付ける（スマホはメニューのボタンに点も） --}}
-                            <a class="btn btn-outline-dark mypage-nav-button" href="{{ route('mypage.index') }}">My Page
-                                @if ($hasMypageNotice)<span class="mypage-notice-badge" aria-label="お知らせ {{ $mypageNoticeCount }}件">{{ $mypageNoticeCount }}</span>@endif
-                            </a>
+                            {{-- お知らせ（MyPageNotices）があれば、右上に件数を付ける（ページを出してから読み込む。上の script） --}}
+                            <a class="btn btn-outline-dark mypage-nav-button" href="{{ route('mypage.index') }}">My Page</a>
                         @else
                             <a class="btn btn-outline-dark mypage-nav-button" href="{{ route('mypage.login') }}">Login</a>
                         @endauth

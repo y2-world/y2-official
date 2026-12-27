@@ -48,7 +48,7 @@ class MyPageNotices
         static::$seenKeys = $marks->filter(fn ($k) => str_starts_with($k, 'seen:'))->mapWithKeys(fn ($k) => [substr($k, 5) => true])->all();
         // 都道府県が未設定の会場は、管理画面のダッシュボードの通知（DataNotices）に移した
         // 最近登録したライブでできたこと（First Listens・Complete）。× で消すまで出す
-        if ($rows = SlSetlistController::withMemo(fn () => static::liveEvents($user))) {
+        if ($rows = BatchMemo::run(fn () => static::liveEvents($user))) {
             $notices[] = ['type' => 'live', 'lives' => $rows];
         }
 
@@ -384,7 +384,23 @@ class MyPageNotices
         }
         $ids = array_values(array_unique(array_map('intval', array_filter(array_column($items, 'song'), 'is_numeric'))));
 
-        return $ids ? \App\Models\SlSong::whereIn('id', $ids)->whereNotNull('db_song_id')->pluck('title', 'db_song_id')->all() : [];
+        if (!$ids) {
+            return [];
+        }
+        // まとめて計算するとき（BatchMemo::run の中）は、曲を1回だけ全部読んで使い回す
+        if (!BatchMemo::active()) {
+            return \App\Models\SlSong::whereIn('id', $ids)->whereNotNull('db_song_id')->pluck('title', 'db_song_id')->all();
+        }
+        $songs = BatchMemo::remember('slSongsWithDbSong', fn () => \App\Models\SlSong::whereNotNull('db_song_id')->orderBy('id')->get(['id', 'title', 'db_song_id'])->keyBy('id'));
+        sort($ids);
+        $titles = [];
+        foreach ($ids as $id) {
+            if ($song = $songs->get($id)) {
+                $titles[$song->db_song_id] = $song->title;
+            }
+        }
+
+        return $titles;
     }
 
     // お知らせに出す曲名：その公演の別表記があればそれ、なければセットリストの曲名、どちらも無ければ Database の曲名

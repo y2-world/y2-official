@@ -27,6 +27,17 @@ class MyPageHubController extends Controller
         ])->header('Cache-Control', 'no-store');
     }
 
+    // サイトの上の My Page・Admin の件数。ページを先に出して、あとから読み込む（計算が重いことがあり、ページの表示を待たせないため）
+    public function noticeCount()
+    {
+        $user = Auth::guard('external')->user();
+
+        return response()->json([
+            'mypage' => \App\Support\MyPageNotices::count(\App\Support\MyPageNotices::for($user)),
+            'admin' => \App\Filament\Widgets\DataNotices::countFor($user),
+        ])->header('Cache-Control', 'no-store');
+    }
+
     // お知らせの箱（都道府県が未設定の会場）：会場の都道府県を決める（自分の記録の会場で、まだ都道府県が決まっていないものだけ。決まっているものは変えない）
     // お知らせの key（お知らせの一覧に書いてあるもの）
     private const NOTICE_KEY = '/^((live|complete|welcome|today):(sl:)?\d+|post:\d+|comment:\d+|venue:[0-9a-f]{40})$/';

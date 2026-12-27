@@ -29,7 +29,8 @@ class Artist extends Model
     // データベースのセットリストの曲の選択肢・集計に使う
     public static function songArtistIds($artistId): array
     {
-        return static::soloProjectArtistIds(static::query(), $artistId);
+        // まとめて計算するとき（ベルのお知らせ）は、同じアーティストの分を1回だけ読む
+        return \App\Support\BatchMemo::remember('songArtistIds:' . (int) $artistId, fn () => static::soloProjectArtistIds(static::query(), $artistId));
     }
 
     public static function soloProjectArtistIds($query, $artistId): array
