@@ -584,14 +584,14 @@ img {
 .album-wrapper-scroll .album-wrapper-inner {
     display: flex;
     gap: 32px;
-    padding: 0 20px;
+    padding: 0 32px;
 }
 
-/* 左右の余白（影のぶん）は外側の margin で戻して、1枚目の左端を上の最新作とそろえる */
+/* 左右の余白（ホバーの影のぼかし 32px が横スクロールの枠で切れないぶん。PC のジャケットの間隔は 40px なので、止まったときに隣の1枚はのぞかない）は外側の margin で戻して、1枚目の左端を上の最新作とそろえる */
 .album-wrapper.album-wrapper-scroll {
     width: auto;
-    margin-left: -20px;
-    margin-right: -20px;
+    margin-left: -32px;
+    margin-right: -32px;
 }
 
 .album-wrapper-scroll .album-container {
@@ -627,12 +627,8 @@ img {
     }
 }
 
-/* 画面いっぱいの幅のスマホは、棚を画面の端まで広げる（外側の余白12px のぶん）。送るときにジャケットが画面の端まで流れるように */
-@media (max-width: 575px) {
-    .music-wrapper {
-        overflow-x: visible;
-    }
-
+/* スマホ・タブレットの狭い幅は、棚の左右の余白を12px に（画面いっぱいの幅なら画面の端まで届く）。ジャケットの間隔（16px）より狭くして、止まったときに隣の1枚がのぞかないように */
+@media (max-width: 768px) {
     .album-wrapper.album-wrapper-scroll {
         margin-left: -12px;
         margin-right: -12px;
@@ -652,11 +648,16 @@ img {
 @media (min-width: 769px) {
     .album-wrapper.album-wrapper-scroll {
         container-type: inline-size;
-        scroll-padding-left: 20px;
+        scroll-padding-left: 32px;
+    }
+
+    /* 間隔は枠の余白（32px）より広く。隣のジャケットのふだんの影（5px）も余白にのぞかないように */
+    .album-wrapper-scroll .album-wrapper-inner {
+        gap: 40px;
     }
 
     .album-wrapper-scroll .album-container {
-        flex: 0 0 calc((100cqw - 40px - 64px) / 3);
+        flex: 0 0 calc((100cqw - 64px - 80px) / 3);
         min-width: 0;
         scroll-snap-align: start;
     }
@@ -671,7 +672,7 @@ img {
 
 @media (min-width: 992px) {
     .album-wrapper-scroll .album-container {
-        flex-basis: calc((100cqw - 40px - 96px) / 4);
+        flex-basis: calc((100cqw - 64px - 120px) / 4);
     }
 }
 
@@ -700,7 +701,7 @@ img {
 @media (min-width: 769px) {
     .album-wrapper-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        column-gap: 32px;
+        column-gap: 40px;
     }
 }
 
@@ -736,7 +737,10 @@ img {
 
 .music-wrapper {
     position: relative;
-    /* 棚を左右に広げた分（影の余白）がページの外にはみ出して、横スクロールが出ないように */
+}
+
+/* 横スクロールの枠を左右に広げたぶんが、狭い画面でページの外にはみ出して横スクロールが出ないように、画面の幅（Music の区切り全体）で切る */
+#music {
     overflow-x: clip;
 }
 
