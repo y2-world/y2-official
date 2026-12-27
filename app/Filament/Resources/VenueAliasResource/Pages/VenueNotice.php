@@ -35,6 +35,9 @@ class VenueNotice extends Page implements HasForms, HasTable
 
     public ?array $data = [];
 
+    // 「＋」で追加した会場名（選択肢に足す）
+    public array $addedNames = [];
+
     public function mount(string $pair): void
     {
         $this->pair = $pair;
@@ -78,13 +81,22 @@ class VenueNotice extends Page implements HasForms, HasTable
     public function form(Form $form): Form
     {
         return $form->schema([
-            Forms\Components\TextInput::make('venue')
+            // 組の表記から選ぶ。ほかの名前にするときは「＋」で追加
+            Forms\Components\Select::make('venue')
                 ->label('会場名')
+                ->options(fn () => collect([...$this->names(), ...$this->addedNames])->unique()->mapWithKeys(fn ($n) => [$n => $n])->all())
+                ->searchable()->native(false)
                 // ボタンの「〜に変更」を欄に合わせる
-                ->live(debounce: 500)
-                ->datalist(fn () => $this->names())
+                ->live()
                 ->required()
-                ->maxLength(255),
+                ->createOptionForm([Forms\Components\TextInput::make('name')->label('会場名')->required()->maxLength(255)])
+                ->createOptionModalHeading('会場名を追加')
+                ->createOptionUsing(function (array $data): string {
+                    $name = trim($data['name']);
+                    $this->addedNames[] = $name;
+
+                    return $name;
+                }),
         ])->statePath('data');
     }
 

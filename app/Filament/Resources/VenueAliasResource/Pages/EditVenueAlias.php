@@ -30,6 +30,9 @@ class EditVenueAlias extends EditRecord implements HasTable
 
     private ?array $detailsCache = null;
 
+    // 「＋」で追加した会場名（選択肢に足す）
+    public array $addedNames = [];
+
     public function getTitle(): string
     {
         return $this->getRecord()->venue;
@@ -38,14 +41,22 @@ class EditVenueAlias extends EditRecord implements HasTable
     public function form(Form $form): Form
     {
         return $form->schema([
-            Forms\Components\TextInput::make('venue')
+            // 会場名・別名から選ぶ。ほかの名前にするときは「＋」で追加（類似会場名の組の画面と同じ）
+            Forms\Components\Select::make('venue')
                 ->label('会場名')
-                // 会場名・別名から選べる（類似会場名の組の画面と同じ）
-                ->datalist(fn () => $this->allNames())
+                ->options(fn () => collect([...$this->allNames(), ...$this->addedNames])->unique()->mapWithKeys(fn ($n) => [$n => $n])->all())
+                ->searchable()->native(false)
                 // ボタンの「〜に変更」を欄に合わせる
-                ->live(debounce: 500)
+                ->live()
                 ->required()
-                ->maxLength(255)
+                ->createOptionForm([Forms\Components\TextInput::make('name')->label('会場名')->required()->maxLength(255)])
+                ->createOptionModalHeading('会場名を追加')
+                ->createOptionUsing(function (array $data): string {
+                    $name = trim($data['name']);
+                    $this->addedNames[] = $name;
+
+                    return $name;
+                })
                 ->rules([fn () => function (string $attribute, $value, \Closure $fail) {
                     foreach (VenueAlias::conflicts((string) $value, $this->aliasesAfterRename((string) $value), $this->getRecord()->venue) as $message) {
                         $fail($message);
