@@ -995,7 +995,11 @@ class ArtistTopics
     {
         $dates = [];
         foreach ($this->discModels() as $model) {
-            foreach ($model::where($this->artistColumn(), $this->artistId)->whereNotNull('date')->get(['date', 'tracklist']) as $disc) {
+            // まとめて計算するとき（BatchMemo::run の中）は、全アーティストの盤を1回だけ読んで、アーティストごとに分けて使う（いちばん早い日を取るので順は関係ない）
+            $discs = \App\Support\BatchMemo::active()
+                ? (\App\Support\BatchMemo::remember('discsWithDate:' . $model, fn () => $model::whereNotNull('date')->get([$this->artistColumn(), 'date', 'tracklist'])->groupBy($this->artistColumn())->all())[$this->artistId] ?? [])
+                : $model::where($this->artistColumn(), $this->artistId)->whereNotNull('date')->get(['date', 'tracklist']);
+            foreach ($discs as $disc) {
                 $date = substr((string) $disc->date, 0, 10);
                 foreach ($disc->tracklist ?? [] as $track) {
                     if (is_numeric($track['id'] ?? null)) {

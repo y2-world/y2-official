@@ -30,7 +30,16 @@ class Artist extends Model
     public static function songArtistIds($artistId): array
     {
         // まとめて計算するとき（ベルのお知らせ）は、同じアーティストの分を1回だけ読む
-        return \App\Support\BatchMemo::remember('songArtistIds:' . (int) $artistId, fn () => static::soloProjectArtistIds(static::query(), $artistId));
+        if (!$artistId || !\App\Support\BatchMemo::active()) {
+            return static::soloProjectArtistIds(static::query(), $artistId);
+        }
+        // まとめて計算するとき（BatchMemo::run の中）は、全アーティストのバンドを1回だけ読んで、そこから組を作る（soloProjectArtistIds と同じ組）
+        return \App\Support\BatchMemo::remember('songArtistIds:' . (int) $artistId, function () use ($artistId) {
+            $bands = \App\Support\BatchMemo::remember('artistBands', fn () => static::query()->orderBy('id')->pluck('band_artist_id', 'id')->all());
+            $solos = array_keys(array_filter($bands, fn ($band) => (int) $band === (int) $artistId));
+
+            return collect([$artistId, $bands[(int) $artistId] ?? null])->merge($solos)->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
+        });
     }
 
     public static function soloProjectArtistIds($query, $artistId): array

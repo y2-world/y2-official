@@ -84,6 +84,12 @@ class StatsController extends Controller
             return $this->getDatabaseStats((int)$artistId);
         }
 
+        // アーティストごとの集計で同じ表を何度も読まないよう、このページを作る間だけ覚えて使い回す（BatchMemo。2026-12-27）
+        return \App\Support\BatchMemo::run(fn () => $this->personalIndex());
+    }
+
+    private function personalIndex()
+    {
         // Personal stats (参加したライブの履歴)
         $overallStats = $this->getPersonalOverallStats();
         $songStats = $this->getPersonalSongStats();
