@@ -122,12 +122,32 @@ class ArtistTopics
             : \App\Models\Artist::whereKey($this->artistId)->value('setlists_complete'));
     }
 
+    // 曲ごとの並べたツアー・ツアーの終わりの日（何度も使うので1回だけ作る。ツアーと曲はコンストラクタで決まったまま変わらない）
+    private array $sortedToursCache = [];
+    private ?array $tourEndDates = null;
+
     private function sortedTours(int $songId): array
     {
-        $ids = array_keys($this->toursBySong[$songId] ?? []);
-        usort($ids, fn ($a, $b) => strcmp($this->tours[$a]->date1, $this->tours[$b]->date1));
+        if (!isset($this->sortedToursCache[$songId])) {
+            $ids = array_keys($this->toursBySong[$songId] ?? []);
+            usort($ids, fn ($a, $b) => strcmp($this->tours[$a]->date1, $this->tours[$b]->date1));
+            $this->sortedToursCache[$songId] = $ids;
+        }
 
-        return $ids;
+        return $this->sortedToursCache[$songId];
+    }
+
+    // ツアーの終わりの日（date2、無ければ date1。「2026-10-31」の形）
+    private function tourEndDate(int $tourId): string
+    {
+        if ($this->tourEndDates === null) {
+            $this->tourEndDates = [];
+            foreach ($this->tours as $id => $tour) {
+                $this->tourEndDates[$id] = substr($tour->date2 ?? $tour->date1, 0, 10);
+            }
+        }
+
+        return $this->tourEndDates[$tourId];
     }
 
     private static function years(string $from, string $to): float
@@ -692,12 +712,12 @@ class ArtistTopics
                 if (!isset($this->songs[$songId])) {
                     continue;
                 }
-                // 参加した公演より前に終わったツアーのうち、いちばん最近のもの
+                // 参加した公演より前に終わったツアーのうち、いちばん最近のもの（始まりの順に並べて、条件に合う最後のもの。後ろから探して最初に合ったもの）
                 $prev = null;
-                foreach ($this->sortedTours($songId) as $tourId) {
-                    $tour = $this->tours[$tourId];
-                    if (substr($tour->date2 ?? $tour->date1, 0, 10) < $show['date']) {
+                foreach (array_reverse($this->sortedTours($songId)) as $tourId) {
+                    if ($this->tourEndDate($tourId) < $show['date']) {
                         $prev = $tourId;
+                        break;
                     }
                 }
                 if ($prev === null) {
