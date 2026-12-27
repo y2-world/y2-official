@@ -24,6 +24,15 @@
             <h1 class="database-title" style="">{{$singles->title}}</h1>
             <p class="database-subtitle" style="">Release: {{ date('Y.m.d', strtotime($singles->date)) }}</p>
 
+            {{-- 見出しブロックの右下：編集（管理画面のこの作品の編集へ。曲のページと同じく Yuki でログインしているときだけ） --}}
+            @if (\App\Support\YukiSetlistRows::viewerIsYuki() || (auth('web')->check() && !auth('web')->user()->external_user_id))
+                <div class="database-hero-icons">
+                    <a href="{{ route('filament.admin.resources.db-singles.edit', ['record' => $singles->id]) }}" class="database-edit-button" target="_blank" rel="noopener" aria-label="管理画面で編集" title="管理画面で編集">
+                        <i class="fa-solid fa-pen"></i>
+                    </a>
+                </div>
+            @endif
+
             {{-- 検索フォーム（SP表示） --}}
             <div class="sp" id="spSearchFormSingle" style="margin-top: 10px; display: none;">
                 @livewire('database-song-search', ['artistId' => $artist->id])
