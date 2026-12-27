@@ -23,6 +23,8 @@ class MyPageNotices
     private static array $seenKeys = [];
     // ブラウザの通知を送った日時（'sent:キー' の印。一覧ではその日時に並べる）[キー => 日時]
     private static array $sentTimes = [];
+    // Yuki の id（Complete の Themes を数えるとき。公演ごとに読み直さない）
+    private static ?int $yukiId = null;
 
     // ブラウザの通知を送る範囲（登録・公演日がこの日数以内のライブ。NoticePushes）
     const LIVE_DAYS = 30;
@@ -46,7 +48,7 @@ class MyPageNotices
         static::$seenKeys = $marks->filter(fn ($k) => str_starts_with($k, 'seen:'))->mapWithKeys(fn ($k) => [substr($k, 5) => true])->all();
         // 都道府県が未設定の会場は、管理画面のダッシュボードの通知（DataNotices）に移した
         // 最近登録したライブでできたこと（First Listens・Complete）。× で消すまで出す
-        if ($rows = static::liveEvents($user)) {
+        if ($rows = SlSetlistController::withMemo(fn () => static::liveEvents($user))) {
             $notices[] = ['type' => 'live', 'lives' => $rows];
         }
 
@@ -289,7 +291,7 @@ class MyPageNotices
                 }
                 if ($context && $context['topics']) {
                     // Themes は Yuki が付けた色で数える
-                    foreach ($context['topics']->completedBy($context['show'], $context['heard'], ExternalUser::where('is_yuki', true)->value('id')) as $filter => $title) {
+                    foreach ($context['topics']->completedBy($context['show'], $context['heard'], static::$yukiId ??= ExternalUser::where('is_yuki', true)->value('id')) as $filter => $title) {
                         $completes[] = $entry['artist']->name . '：' . $title;
                         $completeUrl ??= static::stampUrl(route('stats.stamps', $entry['artist']->id), $filter);
                     }

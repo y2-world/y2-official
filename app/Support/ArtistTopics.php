@@ -774,14 +774,11 @@ class ArtistTopics
         return array_slice($rows, 0, $limit);
     }
 
-    // その公演で、全部の曲を生で聴き終えたもの（マイページのお知らせ「Complete」。MyPageNotices）。
-    // スタンプ帳の絞り込みで選べるもの全部：シングル（表題曲）・アルバム（ベスト盤・企画盤・ミニアルバムも）・Themes（$userId の人が付けた色）・そのアーティストの全曲。
-    // この公演より前の参加記録ではそろっていなくて、この公演まで（同じ日を含む）でそろったもの。
-    // ['single' => 'Singles', 'album-ID' => 'アルバム名', 'color:ID' => 'Themes のタイトル', 'all' => 'スタンプ帳'] の形（キーはスタンプ帳の絞り込みの値）
-    public function completedBy(array $show, array $heard, ?int $userId = null): array
+    // completedBy の絞り込みの組（公演によらないので、同じアーティストで何公演も計算するときは1回だけ作る）
+    private array $completeGroups = [];
+
+    private function buildCompleteGroups(?int $userId): array
     {
-        $heard = $this->splitHeard($heard);
-        $show = $this->splitShow($show);
         // 絞り込みの値 => [タイトル, 曲 ID]（曲はこのアーティストの曲だけ数える）
         $groups = ['single' => ['Singles', array_keys($this->singleSongIds())]];
         $albumModel = $this->discModels()[1];
@@ -802,6 +799,19 @@ class ArtistTopics
         foreach ($groups as $filter => [$title, $ids]) {
             $groups[$filter] = [$title, array_values(array_unique(array_filter($ids, fn ($id) => isset($this->songs[$id]))))];
         }
+
+        return $groups;
+    }
+
+    // その公演で、全部の曲を生で聴き終えたもの（マイページのお知らせ「Complete」。MyPageNotices）。
+    // スタンプ帳の絞り込みで選べるもの全部：シングル（表題曲）・アルバム（ベスト盤・企画盤・ミニアルバムも）・Themes（$userId の人が付けた色）・そのアーティストの全曲。
+    // この公演より前の参加記録ではそろっていなくて、この公演まで（同じ日を含む）でそろったもの。
+    // ['single' => 'Singles', 'album-ID' => 'アルバム名', 'color:ID' => 'Themes のタイトル', 'all' => 'スタンプ帳'] の形（キーはスタンプ帳の絞り込みの値）
+    public function completedBy(array $show, array $heard, ?int $userId = null): array
+    {
+        $heard = $this->splitHeard($heard);
+        $show = $this->splitShow($show);
+        $groups = $this->completeGroups[$userId ?? 0] ??= $this->buildCompleteGroups($userId);
 
         $completeIn = function (array $list) use ($groups) {
             $heardIds = [];
