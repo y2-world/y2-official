@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 // 通知の1組（同じ会場かもしれない2つの名前）の画面。会場の別名の編集画面と同じ形。
 // 内訳の行を1つチェックすると、その名前が会場名の欄に入る（打ち直してもよい）。そのあと
 // ・統合：その名前で書いてある公演（アーティストを分けず全部。（Yuki's Setlists・Database のツアーとスケジュール）を会場名に書き換える
+// ・保存：別名の編集画面と同じ。会場名の欄の表記を会場名、組のほかの表記を別名にする（公演はそのまま）
 class VenueNotice extends Page implements HasForms, HasTable
 {
     use InteractsWithForms;
@@ -155,6 +156,22 @@ class VenueNotice extends Page implements HasForms, HasTable
         \App\Models\VenueUnifyLog::record($target, array_values(array_unique(array_column($rows, 'name'))), $changed);
         Notification::make()->title("「{$target}」に変更しました（{$changed}件 更新しました）")->success()->send();
         $this->afterChange();
+    }
+
+    // 保存（別名の編集画面と同じ）：会場名の欄の表記を会場名にし、組のほかの表記をその別名にする。公演の会場名は変えない
+    public function save(): void
+    {
+        $target = trim($this->form->getState()['venue']);
+        $names = array_values(array_diff($this->names(), [$target]));
+        if ($errors = VenueAlias::conflicts($target, $names)) {
+            Notification::make()->title('保存できません')->body(implode("\n", $errors))->danger()->send();
+
+            return;
+        }
+        VenueAlias::saveGroup($target, $names);
+        Notification::make()->title('保存しました')->success()->send();
+        $record = VenueAlias::where('venue', $target)->orderBy('id')->first();
+        $this->redirect($record ? VenueAliasResource::getUrl('edit', ['record' => $record->id]) : VenueAliasResource::getUrl('notices'));
     }
 
     // 別の会場とする（確認のダイアログを出す）
