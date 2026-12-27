@@ -66,13 +66,14 @@
                     <div class="element js-fadein">
                         <h2 class="music-header">Music</h2>
                         <div class="music-wrapper">
+                            {{-- ジャケットは Cloudinary で表示の大きさ（250px の2倍）に縮め、形式・画質は自動（元の画像は1枚数百KB〜1MB） --}}
                             <div class="album-wrapper album-wrapper-scroll" id="music-container">
                                 <div class="album-wrapper-inner">
                                     @foreach ($discos as $disc)
                                         <div class="album-container">
                                             <a href="{{ route('music.show', $disc->id) }}">
                                                 @if (!empty($disc->image))
-                                                    <img src="https://res.cloudinary.com/hqrgbxuiv/{{ $disc->image }}"
+                                                    <img src="https://res.cloudinary.com/hqrgbxuiv/image/upload/w_500,c_limit,f_auto,q_auto/{{ $disc->image }}"
                                                         class="album-image">
                                                 @else
                                                     <div class="album-image album-image--placeholder">NOW PRINTING</div>
@@ -90,8 +91,8 @@
                                         <div class="album-container">
                                             <a href="{{ route('music.show', $disc->id) }}">
                                                 @if (!empty($disc->image))
-                                                    <img src="https://res.cloudinary.com/hqrgbxuiv/{{ $disc->image }}"
-                                                        class="album-image">
+                                                    <img src="https://res.cloudinary.com/hqrgbxuiv/image/upload/w_500,c_limit,f_auto,q_auto/{{ $disc->image }}"
+                                                        class="album-image" loading="lazy">
                                                 @else
                                                     <div class="album-image album-image--placeholder">NOW PRINTING</div>
                                                 @endif
@@ -128,8 +129,8 @@
                                 @foreach ($profiles as $profile)
                                     <div class="col-lg-6 my-auto">
                                         <div class="prof_img">
-                                            <img src="https://res.cloudinary.com/hqrgbxuiv/{{ $profile->image }}"
-                                                class="image" width="80%">
+                                            <img src="https://res.cloudinary.com/hqrgbxuiv/image/upload/w_1000,c_limit,f_auto,q_auto/{{ $profile->image }}"
+                                                class="image" width="80%" loading="lazy">
                                         </div>
                                     </div>
                                     <div class="col-lg-5 my-auto">
@@ -195,5 +196,5 @@
 @endsection
 
 @section('page-script')
-    <script src="{{ asset('/js/top.js?time=' . time()) }}"></script>
+    <script src="{{ asset('/js/top.js?time=' . filemtime(public_path('js/top.js'))) }}"></script>
 @endsection

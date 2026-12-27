@@ -9,6 +9,12 @@ use Illuminate\Support\Facades\Auth;
 
 class DbSong extends Model
 {
+    // 一覧の find(id) を索引で引く（ライブのページを速くするため。中身は DbSongCollection）
+    public function newCollection(array $models = []): Collections\DbSongCollection
+    {
+        return new Collections\DbSongCollection($models);
+    }
+
     protected $table = 'db_songs';
 
     protected $fillable = [

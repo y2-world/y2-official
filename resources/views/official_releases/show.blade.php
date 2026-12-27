@@ -139,5 +139,5 @@
 @endsection
 
 @section('page-script')
-<script src="{{ asset('/js/music.js?time=' . time()) }}"></script>
+<script src="{{ asset('/js/music.js?time=' . filemtime(public_path('js/music.js'))) }}"></script>
 @endsection

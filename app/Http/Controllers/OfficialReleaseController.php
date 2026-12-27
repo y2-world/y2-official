@@ -47,7 +47,8 @@ class OfficialReleaseController extends Controller
      */
     public function show($id)
     {
-        $discos = OfficialRelease::find($id);
+        // 無い番号は 404（以前はエラー 500 になっていた）
+        $discos = OfficialRelease::findOrFail($id);
         $lyrics = OfficialLyric::orderBy('id', 'asc')
             ->get();
         $previous = OfficialRelease::where('id', '<', $discos->id)->orderBy('id', 'desc')->first();
