@@ -158,8 +158,27 @@ class VenueNotice extends Page implements HasForms, HasTable
         $this->afterChange();
     }
 
+    // 保存（確認のダイアログを出す）
+    public function saveAction(): \Filament\Actions\Action
+    {
+        return \Filament\Actions\Action::make('save')
+            ->label('保存')
+            ->requiresConfirmation()
+            ->modalHeading('保存')
+            ->modalDescription(function () {
+                $target = trim((string) ($this->data['venue'] ?? ''));
+                if ($target === '') {
+                    return '会場名を入力してください';
+                }
+
+                return new \Illuminate\Support\HtmlString(e('「' . implode('」「', array_diff($this->names(), [$target])) . '」を「' . $target . '」の別名として保存します。') . '<br>よろしいですか？');
+            })
+            ->modalSubmitActionLabel('保存')
+            ->action(fn () => $this->save());
+    }
+
     // 保存（別名の編集画面と同じ）：会場名の欄の表記を会場名にし、組のほかの表記をその別名にする。公演の会場名は変えない
-    public function save(): void
+    private function save(): void
     {
         $target = trim($this->form->getState()['venue']);
         $names = array_values(array_diff($this->names(), [$target]));

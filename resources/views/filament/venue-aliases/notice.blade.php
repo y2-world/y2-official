@@ -9,7 +9,7 @@
 
     <div class="flex gap-3">
         {{-- 保存：別名の編集画面と同じ（会場名の欄を会場名、ほかの表記を別名にする） --}}
-        <x-filament::button wire:click="save">保存</x-filament::button>
+        {{ $this->saveAction }}
         <x-filament::button color="gray" tag="a" :href="\App\Filament\Resources\VenueAliasResource::getUrl('notices')">キャンセル</x-filament::button>
         {{-- 別の会場とするは選べる操作の1つなので、通常の色 --}}
         {{ $this->markDifferentAction }}
