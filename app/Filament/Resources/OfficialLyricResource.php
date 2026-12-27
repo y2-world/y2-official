@@ -73,11 +73,11 @@ class OfficialLyricResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('album_id')
                     ->label('アルバム')
-                    ->options(fn() => \App\Models\OfficialRelease::where('type', 1)->orderBy('date', 'asc')->pluck('title', 'id'))
+                    ->options(fn() => \App\Models\OfficialRelease::albums()->orderBy('date', 'asc')->pluck('title', 'id'))
                     ->searchable(),
                 Tables\Filters\SelectFilter::make('single_id')
                     ->label('シングル')
-                    ->options(fn() => \App\Models\OfficialRelease::where('type', 0)->orderBy('date', 'asc')->pluck('title', 'id'))
+                    ->options(fn() => \App\Models\OfficialRelease::singles()->orderBy('date', 'asc')->pluck('title', 'id'))
                     ->searchable(),
             ])
             ->actions([

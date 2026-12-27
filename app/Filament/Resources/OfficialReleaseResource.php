@@ -42,10 +42,12 @@ class OfficialReleaseResource extends Resource
                     ->label('サブタイトル')
                     ->maxLength(191),
                 \App\Filament\Forms\TypedDate::make('date', '発売日'),
-                Forms\Components\Toggle::make('type')
-                    ->label('アルバム')
-                    ->onColor('success')
-                    ->offColor('gray'),
+                Forms\Components\Select::make('type')
+                    ->label('種別')
+                    ->options(\App\Enums\ReleaseType::class)
+                    ->default(\App\Enums\ReleaseType::Single)
+                    ->selectablePlaceholder(false)
+                    ->required(),
                 Forms\Components\Toggle::make('visible')
                     ->label('公開')
                     ->onColor('success')
@@ -119,10 +121,8 @@ class OfficialReleaseResource extends Resource
                     ->label('発売日')
                     ->date('Y.m.d')
                     ->sortable(),
-                Tables\Columns\ToggleColumn::make('type')
-                    ->label('アルバム')
-                    ->onColor('success')
-                    ->offColor('gray'),
+                Tables\Columns\TextColumn::make('type')
+                    ->label('種別'),
                 Tables\Columns\ToggleColumn::make('visible')
                     ->label('公開')
                     ->onColor('success')
@@ -136,10 +136,7 @@ class OfficialReleaseResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('type')
                     ->label('種別')
-                    ->options([
-                        0 => 'シングル',
-                        1 => 'アルバム',
-                    ]),
+                    ->options(\App\Enums\ReleaseType::class),
                 Tables\Filters\TernaryFilter::make('visible')
                     ->label('公開状態')
                     ->placeholder('すべて')

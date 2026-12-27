@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ReleaseType;
 use Illuminate\Database\Eloquent\Model;
 
 class OfficialRelease extends Model
@@ -22,6 +23,7 @@ class OfficialRelease extends Model
 
     protected $casts = [
         'tracklist' =>'json',
+        'type' => ReleaseType::class,
     ];
 
     public function getTourAttribute($value)
@@ -37,12 +39,12 @@ class OfficialRelease extends Model
     // スコープ: アルバムのみ取得
     public function scopeAlbums($query)
     {
-        return $query->where('type', 'album');
+        return $query->where('type', ReleaseType::Album);
     }
 
     // スコープ: シングルのみ取得
     public function scopeSingles($query)
     {
-        return $query->where('type', 'single');
+        return $query->where('type', ReleaseType::Single);
     }
 }
