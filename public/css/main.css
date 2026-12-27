@@ -583,7 +583,7 @@ img {
 
 .album-wrapper-scroll .album-wrapper-inner {
     display: flex;
-    gap: 24px;
+    gap: 32px;
     padding: 0 20px;
 }
 
@@ -599,14 +599,8 @@ img {
     scroll-snap-align: center;
 }
 
-/* トップの棚のジャケットは一覧ページより小さく */
-.album-wrapper-scroll .album-image {
-    width: 180px;
-    height: 180px;
-}
-
 @media (max-width: 768px) {
-    /* スマホも画面の幅に3枚ちょうど収まる大きさにして、端の1枚が切れないように（1枚ずつ送っているのが分かるように） */
+    /* スマホも画面の幅に2枚ちょうど収まる大きさにして、端の1枚が切れないように（1枚ずつ送っているのが分かるように） */
     .album-wrapper-scroll .album-image {
         width: 100%;
         height: auto;
@@ -626,7 +620,7 @@ img {
 
     /* 強くはじいても飛ばさず、1回のスワイプで1枚ずつ送る */
     .album-wrapper-scroll .album-container {
-        flex: 0 0 calc((100cqw - 40px - 32px) / 3);
+        flex: 0 0 calc((100cqw - 40px - 16px) / 2);
         min-width: 0;
         scroll-snap-align: start;
         scroll-snap-stop: always;
@@ -650,11 +644,11 @@ img {
     }
 
     .album-wrapper-scroll .album-container {
-        flex-basis: calc((100cqw - 24px - 32px) / 3);
+        flex-basis: calc((100cqw - 24px - 16px) / 2);
     }
 }
 
-/* パソコン・タブレットは、枠の幅にジャケットがちょうど収まる大きさにして（992px 以上は5枚、それより狭いと4枚）、左端にそろえて止める。端の1枚が切れないように */
+/* パソコン・タブレットは、枠の幅にジャケットがちょうど収まる大きさにして（992px 以上は4枚、それより狭いと3枚）、左端にそろえて止める。端の1枚が切れないように */
 @media (min-width: 769px) {
     .album-wrapper.album-wrapper-scroll {
         container-type: inline-size;
@@ -662,7 +656,7 @@ img {
     }
 
     .album-wrapper-scroll .album-container {
-        flex: 0 0 calc((100cqw - 40px - 72px) / 4);
+        flex: 0 0 calc((100cqw - 40px - 64px) / 3);
         min-width: 0;
         scroll-snap-align: start;
     }
@@ -677,7 +671,7 @@ img {
 
 @media (min-width: 992px) {
     .album-wrapper-scroll .album-container {
-        flex-basis: calc((100cqw - 40px - 96px) / 5);
+        flex-basis: calc((100cqw - 40px - 96px) / 4);
     }
 }
 
@@ -735,18 +729,18 @@ img {
     display: flex;
     align-items: center;
     gap: 40px;
-    margin: 10px 0 32px;
+    margin: 10px 0 40px;
 }
 
 .music-featured__art {
-    flex: 0 0 260px;
+    flex: 0 0 340px;
     display: block;
 }
 
 .music-featured__art img,
 .music-featured__art .album-image--placeholder {
-    width: 260px;
-    height: 260px;
+    width: 340px;
+    height: 340px;
     object-fit: cover;
     transition: box-shadow 0.5s;
 }
@@ -815,15 +809,15 @@ img {
 
     .music-featured__art img,
     .music-featured__art .album-image--placeholder {
-        width: min(64vw, 260px);
-        height: min(64vw, 260px);
+        width: min(80vw, 340px);
+        height: min(80vw, 340px);
     }
 
     .music-featured__body {
         text-align: center;
     }
 
-    /* ジャケットを小さくしたのに合わせて、スマホは文字も一回り小さく */
+    /* スマホは文字を一回り小さく */
     .music-featured__label {
         font-size: 0.7rem;
     }
