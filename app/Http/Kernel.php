@@ -38,6 +38,8 @@ class Kernel extends HttpKernel
             // \Illuminate\Session\Middleware\AuthenticateSession::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
+            // ログインしていない人のページ（HTML）は保存して使い回す（データが変わったら作り直す。GuestPageCache）
+            \App\Http\Middleware\GuestPageCache::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ],
 
