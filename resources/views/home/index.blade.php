@@ -69,33 +69,45 @@
                     <div class="element js-fadein">
                         <h2 class="music-header">Music</h2>
                         <div class="music-wrapper">
-                            {{-- ジャケットは Cloudinary で表示の大きさ（250px の2倍）に縮め、形式・画質は自動（元の画像は1枚数百KB〜1MB） --}}
+                            {{-- もう発売された中でいちばん新しい作品は大きく出す（ジャケット・タイトル・発売日・Streaming。詳細ページへはジャケットとタイトルから）。残りは下の横スクロールの棚に（2026-12-27） --}}
+                            @php
+                                // もう発売された中でいちばん新しい作品（これから出る作品は棚に並べる）。発売済みが無ければいちばん新しい作品
+                                $latest = $discos->first(fn ($disc) => $disc->date && date('Y-m-d', strtotime($disc->date)) <= date('Y-m-d')) ?? $discos->first();
+                            @endphp
+                            @if ($latest)
+                                <div class="music-featured">
+                                    <a class="music-featured__art" href="{{ route('music.show', $latest->id) }}">
+                                        @if (!empty($latest->image))
+                                            <img src="https://res.cloudinary.com/hqrgbxuiv/image/upload/w_800,c_limit,f_auto,q_auto/{{ $latest->image }}" alt="{{ $latest->title }}">
+                                        @else
+                                            <div class="album-image--placeholder">NOW PRINTING</div>
+                                        @endif
+                                    </a>
+                                    <div class="music-featured__body">
+                                        <p class="music-featured__label">New Release</p>
+                                        <h3 class="music-featured__title"><a href="{{ route('music.show', $latest->id) }}">{{ $latest->title }}</a></h3>
+                                        @if ($latest->subtitle)
+                                            <p class="music-featured__subtitle">{{ $latest->subtitle }}</p>
+                                        @endif
+                                        <p class="music-featured__date">{{ date('Y.m.d', strtotime($latest->date)) }}</p>
+                                        <div class="music-featured__actions">
+                                            @if (!empty($latest->url))
+                                                <a class="btn btn-outline-dark" href="{{ $latest->url }}" target="_blank" rel="noopener">Streaming</a>
+                                            @endif
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
+                            {{-- ジャケットは Cloudinary で表示の大きさ（250px の2倍）に縮め、形式・画質は自動（元の画像は1枚数百KB〜1MB）。
+                                 Database のカードと同じく、指で横にスワイプして送り、1枚ずつ止まる（前は自動で流れていて、好きな所で見られなかった。2026-12-27） --}}
                             <div class="album-wrapper album-wrapper-scroll" id="music-container">
                                 <div class="album-wrapper-inner">
-                                    @foreach ($discos as $disc)
+                                    @foreach ($discos->reject(fn ($disc) => $latest && $disc->id === $latest->id) as $disc)
                                         <div class="album-container">
                                             <a href="{{ route('music.show', $disc->id) }}">
                                                 @if (!empty($disc->image))
                                                     <img src="https://res.cloudinary.com/hqrgbxuiv/image/upload/w_500,c_limit,f_auto,q_auto/{{ $disc->image }}"
                                                         class="album-image">
-                                                @else
-                                                    <div class="album-image album-image--placeholder">NOW PRINTING</div>
-                                                @endif
-                                            </a>
-                                            <div class="music-item__gray">
-                                                <a style="color: black;" href="{{ route('music.show', $disc->id) }}">{{ $disc->title }}</a>
-                                                <p>
-                                                    @if ($disc->subtitle){{ $disc->subtitle }}<br>@endif{{ date('Y.m.d', strtotime($disc->date)) }}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    @endforeach
-                                    @foreach ($discos as $disc)
-                                        <div class="album-container">
-                                            <a href="{{ route('music.show', $disc->id) }}">
-                                                @if (!empty($disc->image))
-                                                    <img src="https://res.cloudinary.com/hqrgbxuiv/image/upload/w_500,c_limit,f_auto,q_auto/{{ $disc->image }}"
-                                                        class="album-image" loading="lazy">
                                                 @else
                                                     <div class="album-image album-image--placeholder">NOW PRINTING</div>
                                                 @endif
@@ -161,11 +173,18 @@
                     <div class="element js-fadein">
                         <h2>Radio</h2>
                         <div class="radio-wrapper">
-                            <iframe style="border-radius:12px"
-                                src="https://open.spotify.com/embed/show/5uQQnvpk9DSuY4rBwptQkZ?utm_source=generator&theme=0"
+                            {{-- Spotify の埋め込みは、ページを読み終わってから読む（先に読むと、表示が終わるまでの時間が0.6秒ほどのびていた。2026-12-27） --}}
+                            <iframe style="border-radius:12px" id="radio-embed"
+                                data-src="https://open.spotify.com/embed/show/5uQQnvpk9DSuY4rBwptQkZ?utm_source=generator&theme=0"
                                 width="100%" height="352" frameBorder="0" allowfullscreen=""
                                 allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                                loading="lazy"></iframe>
+                                title="Spotify"></iframe>
+                            <script>
+                                window.addEventListener('load', function () {
+                                    var frame = document.getElementById('radio-embed');
+                                    if (frame && !frame.src) frame.src = frame.dataset.src;
+                                });
+                            </script>
                         </div>
                     </div>
                 </div>

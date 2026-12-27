@@ -181,37 +181,6 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 });
 
-// シンプルな自動スクロール（CSSアニメーション使用）
-document.addEventListener('DOMContentLoaded', function() {
-    const scrollContainer = document.querySelector('.album-wrapper-scroll');
-    if (!scrollContainer) return;
-    
-    const inner = scrollContainer.querySelector('.album-wrapper-inner');
-    if (!inner) return;
-    
-    // マウスホバー時は一時停止
-    scrollContainer.addEventListener('mouseenter', function() {
-        inner.classList.add('paused');
-    });
-    
-    scrollContainer.addEventListener('mouseleave', function() {
-        inner.classList.remove('paused');
-    });
-    
-    // タッチ開始時は一時停止
-    let touchTimeout = null;
-    scrollContainer.addEventListener('touchstart', function() {
-        inner.classList.add('paused');
-        clearTimeout(touchTimeout);
-    }, { passive: true });
-    
-    scrollContainer.addEventListener('touchend', function() {
-        // タッチが終わってから少し待って再開
-        touchTimeout = setTimeout(function() {
-            inner.classList.remove('paused');
-        }, 1500);
-    }, { passive: true });
-});
 
 document.addEventListener('DOMContentLoaded', function () {
     const overlay = document.getElementById('overlay');

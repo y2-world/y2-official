@@ -56,13 +56,14 @@
                                                 }
                                             }
                                         @endphp
-                                        <img src="{{ $imageUrl }}"
+                                        {{-- ジャケット（無いときの NOW PRINTING も）はリンクではないので、押しても長押ししても何も起きないようにする（.album-detail-image） --}}
+                                        <img src="{{ $imageUrl }}" class="album-detail-image"
                                             style="width: 100%;"
                                             alt="{{ $discos->title }}"
                                             loading="lazy"
                                             decoding="async">
                                     @else
-                                        <div class="album-image--placeholder" style="width: 100%; aspect-ratio: 1 / 1;">NOW PRINTING</div>
+                                        <div class="album-image--placeholder album-detail-image" style="width: 100%; aspect-ratio: 1 / 1;">NOW PRINTING</div>
                                     @endif
                                 </div>
                             </div>
