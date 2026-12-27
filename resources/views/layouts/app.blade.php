@@ -178,15 +178,6 @@
                 </ul>
             </div>
         </nav>
-        <script src="https://code.jquery.com/jquery-3.3.1.slim.min.js"
-            integrity="sha384-q8i/X+965DzO0rT7abK41JStQIAqVgRVzpbzo5smXKp4YfRvH+8abtTE1Pi6jizo" crossorigin="anonymous">
-        </script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.3/umd/popper.min.js"
-            integrity="sha384-ZMP7rVo3mIykV+2+9J3UJ46jBk0WLaUAdn689aCwoqbBJiSnjAK/l8WvCWPIPm49" crossorigin="anonymous">
-        </script>
-        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
-            integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM" crossorigin="anonymous">
-        </script>
     </div>
 </div>
 <div class="header_space"></div>
@@ -473,6 +464,8 @@ function initTimelineCard(card) {
 </script>
 
 <!-- JS -->
+{{-- jQuery・Popper・Bootstrap は1つずつ（前は jQuery 2つ・Popper 3つ・Bootstrap 3つを読んでいて、ナビの途中の3つは表示を止めていた。2026-12-27）。
+     ハンバーガーメニューの開け閉め（data-toggle="collapse"）は Bootstrap 4 の書き方なので 4.3.1 を残す。Bootstrap 5 のスクリプトと Typeahead はどこからも使っていなかった --}}
 <script src='https://code.jquery.com/jquery-3.6.4.min.js'></script>
 <script src="{{ asset('/js/main.js?v=20261018') }}"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.7/umd/popper.min.js"></script>
@@ -512,16 +505,6 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
 </script>
 @yield('page-script')
 
-<!-- Typeahead.js -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/typeahead.js/0.11.1/typeahead.bundle.min.js"></script>
-
-<!-- Bootstrap scripts -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.3/umd/popper.min.js"
-    integrity="sha384-ZMP7rVo3mIykV+2+9J3UJ46jBk0WLaUAdn689aCwoqbBJiSnjAK/l8WvCWPIPm49" crossorigin="anonymous">
-</script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
-    integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM" crossorigin="anonymous">
-</script>
 @livewireScripts
 <script src="{{ asset('js/app.js') }}"></script>
 <script>
@@ -666,6 +649,7 @@ document.querySelectorAll('details.live-list-accordion').forEach(function (detai
                     data.append('_token', document.querySelector('meta[name="csrf-token"]').content);
                     data.append('path', location.pathname);
                     data.append('nav_type', nav.type || '');
+                    data.append('wd', navigator.webdriver ? '1' : '0');
                     data.append('ttfb', Math.round(nav.responseStart));
                     data.append('download', Math.round(nav.responseEnd - nav.responseStart));
                     if (nav.domContentLoadedEventEnd > 0) data.append('dom', Math.round(nav.domContentLoadedEventEnd));

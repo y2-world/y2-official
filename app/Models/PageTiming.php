@@ -9,5 +9,5 @@ class PageTiming extends Model
 {
     const UPDATED_AT = null;
 
-    protected $fillable = ['path', 'viewer', 'nav_type', 'ttfb', 'download', 'dom', 'load', 'bytes', 'app_ms', 'db_ms', 'queries'];
+    protected $fillable = ['path', 'viewer', 'bot', 'nav_type', 'ttfb', 'download', 'dom', 'load', 'bytes', 'app_ms', 'db_ms', 'queries'];
 }
