@@ -80,6 +80,8 @@ class UserSongController extends Controller
         if ($songStats && $request->query('tab') === 'analyze') {
             $secondTab = 'analyze';
         }
+        // Analyze の Stamp：Database の曲のページと同じ（2つ目のタブと同じ人のスタンプ帳）
+        [$songStamp, $songStampLists] = $songStats ? \App\Support\SongStamp::forUser($statsUser, 'user', (int) $song->user_artist_id, (int) $song->id) : [null, []];
 
         // Live Performancesタブ用：アーティスト内のsort_order順位・前後の曲
         $previous = UserSong::where('user_artist_id', $song->user_artist_id)
@@ -134,7 +136,7 @@ class UserSongController extends Controller
 
         return view('mypage.user_songs.show', compact(
             'song', 'tours', 'previous', 'next', 'songNumber', 'secondTab', 'secondTabSetlists',
-            'songNumberMine', 'previousMine', 'nextMine', 'tourTitles', 'secondTabTitles', 'performanceTitles', 'initialTitle', 'partialPatterns', 'onlyPatterns', 'secondTabLabel', 'userParam', 'secondTabAttendances', 'viewedUser', 'songStats', 'songListens', 'listensLabel'
+            'songNumberMine', 'previousMine', 'nextMine', 'tourTitles', 'secondTabTitles', 'performanceTitles', 'initialTitle', 'partialPatterns', 'onlyPatterns', 'secondTabLabel', 'userParam', 'secondTabAttendances', 'viewedUser', 'songStats', 'songListens', 'listensLabel', 'songStamp', 'songStampLists'
         ));
     }
 }

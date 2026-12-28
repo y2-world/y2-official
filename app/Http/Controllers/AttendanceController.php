@@ -209,6 +209,8 @@ class AttendanceController extends Controller
         }
         $songStats ??= [];
         $songListens ??= null;
+        // Analyze の Stamp：Database の曲のページと同じ（このページの参加記録の人のスタンプ帳）
+        [$songStamp, $songStampLists] = $song && $songStats ? \App\Support\SongStamp::forUser($targetUser, $songKind, (int) ($songKind === 'official' ? $song->artist_id : $song->user_artist_id), (int) $song->id) : [null, []];
         $listensLabel = (filled($targetUser->name) ? $targetUser->name . "'s" : 'My') . ' Listens';
 
         if ($song) {
@@ -309,7 +311,7 @@ class AttendanceController extends Controller
             'attendances', 'officialArtists', 'myArtists', 'artistId', 'liveArtistRefs', 'artistFirstDates', 'yukiAddableDates', 'song', 'songKind', 'liveType',
             'songNumberMine', 'previousSongMine', 'nextSongMine',
             'songNumberPerformances', 'previousSongPerformances', 'nextSongPerformances',
-            'filterArtist', 'years', 'year', 'venue', 'targetUser', 'tours', 'secondTab', 'initialTitle',
+            'filterArtist', 'years', 'year', 'venue', 'targetUser', 'tours', 'secondTab', 'initialTitle', 'songStamp', 'songStampLists',
             'performanceTitles', 'tourTitles', 'attendanceTitles', 'partialPatterns', 'onlyPatterns', 'songStats', 'songListens', 'listensLabel'
         ));
     }
@@ -1363,7 +1365,12 @@ class AttendanceController extends Controller
         // 明示的に「戻り先」を?from=で指定してもらい、ここでは既知の値だけをホワイトリストで
         // 受け付ける。指定が無い・未知の値の場合は常にMy Pageトップへ安全にフォールバックする。
         $from = $request->query('from');
-        if (is_string($from) && str_starts_with($from, 'profile-')) {
+        if (is_string($from) && preg_match('/^song-(official|user)-(\d+)$/', $from, $fromSong)) {
+            // 曲の詳細から来たときは、その曲の詳細（参加記録のタブ）へ戻る
+            $backUrl = $fromSong[1] === 'official'
+                ? route('songs.show', ['id' => $fromSong[2], 'tab' => 'mine'])
+                : route('mypage.user_songs.show', ['id' => $fromSong[2], 'tab' => 'mine']);
+        } elseif (is_string($from) && str_starts_with($from, 'profile-')) {
             $profileUserId = substr($from, strlen('profile-'));
             // プロフィール（mypage/users/{id}）の最近の参加記録から開いたときは、そのプロフィールへ戻る
             $backUrl = ctype_digit($profileUserId)

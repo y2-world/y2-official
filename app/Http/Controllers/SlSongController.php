@@ -188,9 +188,16 @@ class SlSongController extends Controller
         $partialPatterns = \App\Support\PartialPatterns::of(collect($performedTourSetlists));
         $onlyPatterns = \App\Support\PartialPatterns::onlyOne(collect($performedTourSetlists));
 
+        // Analyze のツアー名・公演名の後のギター：DOUBLE ENCORE（弾き語り）でだけ演奏した・聴いたもの（Database の曲のページと同じ）
+        $analyzeHikigatariTours = array_diff_key($hikigatariTourIds, $normalTourIds);
+        $analyzeHikigatariShows = collect(array_keys(array_diff_key($hikigatariSetlistIds, $normalSetlistIds)))
+            ->mapWithKeys(fn ($id) => [parse_url(route('setlists.show', $id), PHP_URL_PATH) => true])->all();
+
         return view('sl_songs.show', compact(
             'songStamp',
             'songStampLists',
+            'analyzeHikigatariTours',
+            'analyzeHikigatariShows',
             'songStats',
             'songListens',
             'analyzeTitles',

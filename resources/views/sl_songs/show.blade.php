@@ -108,16 +108,16 @@
                 @if ($hasAnalyzeTab)
                     <div id="song-analyze-panel" style="display: {{ $initialTab === 'analyze' ? 'block' : 'none' }};">
                         @if (!empty($analyzeTitles))
-                            @include('songs._analyze_titles', ['analyzeTitles' => $analyzeTitles, 'initialTitle' => $initialTitle, 'listensLabel' => "Yuki's Listens"])
+                            @include('songs._analyze_titles', ['analyzeTitles' => $analyzeTitles, 'initialTitle' => $initialTitle, 'listensLabel' => "Yuki's Listens", 'analyzeFromSong' => ['kind' => 'official', 'id' => (int) $song->db_song_id, 'slsong' => $song->id]])
                         @else
-                            @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => "Yuki's Listens"])
+                            @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => "Yuki's Listens", 'analyzeFromSong' => ['kind' => 'official', 'id' => (int) $song->db_song_id, 'slsong' => $song->id]])
                         @endif
                     </div>
                 @endif
 
                 <div id="second-tab-panel" style="display: {{ $initialTab === 'mine' ? 'block' : 'none' }};">
                     @if ($setlists->isEmpty())
-                        <p style="color: #718096; text-align: center; margin: 0; padding: 25px 0;">参加記録がありません。</p>
+                        <p style="color: #718096; text-align: center; margin: 0; padding: 0 0 25px;">参加記録がありません。</p>
                     @else
                         <table class="table table-striped count fixed-cols">
                             <thead>

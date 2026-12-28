@@ -331,4 +331,11 @@
         });
         </script>
     @endif
+{{-- 曲の詳細から来たとき（?from=song-official-123 / song-user-123）は、その曲名まで移って黄色で目立たせる（ライブのページと同じ） --}}
+@if (preg_match('/^song-(official|user)-(\d+)$/', (string) request('from'), $fromSongMatch))
+    @include('partials._song_highlight', [
+        'highlightPaths' => [($fromSongMatch[1] === 'official' ? '/database/songs/' : '/mypage/songs/') . $fromSongMatch[2]],
+        'highlightSongIds' => [$fromSongMatch[1] . '-' . $fromSongMatch[2]],
+    ])
+@endif
 @endsection

@@ -6,17 +6,50 @@ use App\Http\Controllers\StatsController;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 
-// 曲のページの Analyze の Stamp：Yuki's のスタンプ帳での、この曲のはんこと、この曲が入っているスタンプリスト（Singles・アルバム・Themes）と、
-// そのリストの曲をすべて聴いたか。Database の曲のページと Yuki's Setlists の曲のページで共通。
+// 曲のページの Analyze の Stamp：スタンプ帳での、この曲のはんこと、この曲が入っているスタンプリスト（Singles・アルバム・Themes）と、
+// そのリストの曲をすべて聴いたか。Yuki は Yuki's のスタンプ帳、マイページの人はその人のマイページのスタンプ帳で出す（ログインしているときに出すものは全員共通）。
 // スタンプ帳を作るのは重いので、関係する表が変わるまでキャッシュ
 class SongStamp
 {
+    // Yuki's のスタンプ帳（公式アーティスト）
     /** @return array{0: ?array, 1: array} [曲のはんこ, スタンプリスト] */
     public static function for(int $artistId, int $songId): array
     {
-        $version = collect([\App\Models\SlSetlist::class, \App\Models\SlSong::class, \App\Models\DbSong::class, \App\Models\DbSingle::class, \App\Models\DbAlbum::class, \App\Models\StampMark::class, \App\Models\StampColor::class])
-            ->map(fn ($model) => $model::max('updated_at') . '/' . $model::count())->implode('|');
-        $book = Cache::remember('song_stamp_lists:v2:' . $artistId . ':' . sha1($version), 86400, fn () => static::build($artistId));
+        $book = Cache::remember('song_stamp_lists:v3:yuki:' . $artistId . ':' . static::version(), 86400,
+            fn () => static::build((new StatsController())->getStampBook($artistId)->getData()));
+
+        return static::pick($book, $songId, fn ($key) => route('stats.stamps', ['id' => $artistId, 'view' => 'hanko', 'filter' => $key]));
+    }
+
+    // その人のスタンプ帳（$kind：official＝公式アーティスト／user＝マイページで作ったアーティスト）。Yuki の公式アーティストは Yuki's のスタンプ帳
+    /** @return array{0: ?array, 1: array} [曲のはんこ, スタンプリスト] */
+    public static function forUser(\App\Models\ExternalUser $user, string $kind, int $artistId, int $songId): array
+    {
+        if ($user->is_yuki && $kind === 'official') {
+            return static::for($artistId, $songId);
+        }
+        $ref = $kind . '-' . $artistId;
+        // ほかの人のページを見ているときは、その人のスタンプ帳（?user=）
+        $userParam = (int) $user->id === (int) \Illuminate\Support\Facades\Auth::guard('external')->id() ? [] : ['user' => $user->id];
+        $book = Cache::remember('song_stamp_lists:v3:user-' . $user->id . ':' . $ref . ':' . static::version(), 86400, function () use ($ref, $userParam) {
+            $response = app(\App\Http\Controllers\MyPageStatsController::class)->stamps(\Illuminate\Http\Request::create('/', 'GET', $userParam), $ref);
+            // Yuki's のスタンプ帳へ移るアーティスト（Yuki のマイページで作ったアーティストなど）は出さない
+            return $response instanceof \Illuminate\View\View ? static::build($response->getData()) : ['lists' => [], 'songKeys' => [], 'songStamps' => []];
+        });
+
+        return static::pick($book, $songId, fn ($key) => route('mypage.stats.stamps', ['artistId' => $ref, 'view' => 'hanko', 'filter' => $key] + $userParam));
+    }
+
+    // キャッシュを作り直す目印：スタンプ帳のもとになる表が変わったら変わる
+    private static function version(): string
+    {
+        return sha1(collect([\App\Models\SlSetlist::class, \App\Models\SlSong::class, \App\Models\DbSong::class, \App\Models\DbSingle::class, \App\Models\DbAlbum::class, \App\Models\DbSetlist::class,
+            \App\Models\ExternalUserAttendance::class, \App\Models\UserSong::class, \App\Models\UserSingle::class, \App\Models\UserAlbum::class, \App\Models\UserSetlist::class, \App\Models\StampMark::class, \App\Models\StampColor::class])
+            ->map(fn ($model) => $model::max('updated_at') . '/' . $model::count())->implode('|'));
+    }
+
+    private static function pick(array $book, int $songId, callable $url): array
+    {
 
         $stamp = $book['songStamps'][$songId] ?? null;
         if ($stamp) {
@@ -25,16 +58,15 @@ class SongStamp
         $lists = [];
         foreach ($book['songKeys'][$songId] ?? [] as $key) {
             if ($list = $book['lists'][$key] ?? null) {
-                $lists[] = $list + ['url' => route('stats.stamps', ['id' => $artistId, 'view' => 'hanko', 'filter' => $key])];
+                $lists[] = $list + ['url' => $url($key)];
             }
         }
 
         return [$stamp, $lists];
     }
 
-    private static function build(int $artistId): array
+    private static function build(array $data): array
     {
-        $data = (new StatsController())->getStampBook($artistId)->getData();
         // リストの key => [title, 曲数, 聴いた曲数]（key はスタンプ帳の ?filter= の値）
         $lists = [];
         if (count($data['stampFilters']['single_song_ids'] ?? [])) {

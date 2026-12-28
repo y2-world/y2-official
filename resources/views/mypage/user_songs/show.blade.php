@@ -78,13 +78,13 @@
 
         @if ($songStats)
         <div id="song-analyze-panel" style="display: {{ $secondTab === 'analyze' ? 'block' : 'none' }};">
-            @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => $listensLabel, 'analyzeTourUrl' => fn ($id) => route('mypage.user_concerts.show', $id)])
+            @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => $listensLabel, 'analyzeTourUrl' => fn ($id) => route('mypage.user_concerts.show', $id), 'analyzeFromSong' => ['kind' => 'user', 'id' => $song->id]])
         </div>
         @endif
 
         <div id="second-tab-panel" style="display: {{ $secondTab === 'mine' ? 'block' : 'none' }};">
             @if ($secondTabAttendances->isEmpty())
-                <p style="color: #718096; text-align: center; margin: 0; padding: 25px 0;">参加記録がありません。</p>
+                <p style="color: #718096; text-align: center; margin: 0; padding: 0 0 25px;">参加記録がありません。</p>
             @else
                 <table class="table table-striped count">
                     <thead>
@@ -101,7 +101,7 @@
                             <tr data-titles="{{ json_encode($secondTabTitles[$attendance->userSetlist->user_concert_id] ?? [], JSON_UNESCAPED_UNICODE) }}">
                                 <td></td>
                                 <td class="td_date">{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
-                                <td class="td_title"><a href="{{ route('mypage.attendances.show', $attendance) }}">{{ $attendance->userSetlist->concert->title }}</a></td>
+                                <td class="td_title"><a href="{{ \App\Support\FromSong::url(route('mypage.attendances.show', $attendance), 'user', $song->id) }}">{{ $attendance->userSetlist->concert->title }}</a></td>
                                 <td class="pc">@if ($attendance->venue)<a href="{{ route('mypage.attendances.index', ($viewedUser ? ['user_id' => $viewedUser->id] : []) + ['venue' => $attendance->venue]) }}">{{ $attendance->venue }}</a>@endif</td>
                             </tr>
                         @endforeach
@@ -152,3 +152,10 @@
         </div>
     </div>
 @endsection
+
+{{-- Analyze の Stamp：Database の曲のページと同じく、画面に入ったら押し、タップで押し直す --}}
+@if (!empty($songStamp) || !empty($songStampLists))
+@section('page-script')
+@include('stats._stamp_book_script')
+@endsection
+@endif

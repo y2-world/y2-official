@@ -308,12 +308,28 @@ class DbSongController extends Controller
         // スタンプ等から ?title= で来た場合は、その表記を選んだ状態で開く
         $initialTitle = \App\Support\PerformanceTitles::pick($performanceTitles, $request->query('title'));
 
-        // Analyze の Stamp（Yuki のときだけ）：この曲のはんこと、この曲が入っているスタンプリスト
-        [$songStamp, $songStampLists] = $secondTab === 'yuki' ? \App\Support\SongStamp::for((int) $songs->artist_id, (int) $songs->id) : [null, []];
+        // Analyze のツアー名・公演名の後のギター：DOUBLE ENCORE（弾き語り）でだけ演奏した・聴いたもの（ツアーの id／公演のページのパス）
+        $analyzeHikigatariTours = array_diff_key($hikigatariTourIds, $normalTourIds);
+        $analyzeHikigatariShows = [];
+        foreach (array_keys(array_diff_key($hikigatariSecondTabIds, $normalSecondTabIds)) as $id) {
+            if ($secondTab === 'yuki') {
+                $analyzeHikigatariShows[parse_url(route('setlists.show', $id), PHP_URL_PATH)] = true;
+            } elseif ($secondTab === 'mine') {
+                // 参加記録のタブは、ツアーごとに数えている
+                foreach ($attended->filter(fn ($a) => (int) $a->dbSetlist?->tour_id === (int) $id) as $attendance) {
+                    $analyzeHikigatariShows[parse_url(route('mypage.attendances.show', $attendance), PHP_URL_PATH)] = true;
+                }
+            }
+        }
+
+        // Analyze の Stamp（ログインしているとき）：この曲のはんこと、この曲が入っているスタンプリスト。Yuki は Yuki's のスタンプ帳、マイページの人はその人のスタンプ帳
+        [$songStamp, $songStampLists] = $secondTab ? \App\Support\SongStamp::forUser($externalUser, 'official', (int) $songs->artist_id, (int) $songs->id) : [null, []];
 
         return view('db_songs.show', compact(
             'songStamp',
             'songStampLists',
+            'analyzeHikigatariTours',
+            'analyzeHikigatariShows',
             'songStats',
             'songListens',
             'analyzeTitles',

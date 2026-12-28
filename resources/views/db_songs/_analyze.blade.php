@@ -16,8 +16,14 @@
     // ライブを「2015 - タイトル」の形で（タイトルだけをリンクに）
     // ライブのページ（マイページで作ったアーティストはマイページのライブのページ。$analyzeTourUrl：ライブの id => URL）
     $analyzeTourUrl ??= fn ($id) => route('live.show', $id);
-    $tourLink = fn ($tour) => e(substr($tour['date'], 0, 4)) . ' - <a href="' . e($analyzeTourUrl($tour['id'])) . '" class="stats-link">' . e($tour['title']) . '</a>';
-    $showLink = fn ($show) => e(date('Y.m.d', strtotime($show['date']))) . ' - ' . ($show['url'] ? '<a href="' . e($show['url']) . '" class="stats-link">' . e($show['title']) . '</a>' : e($show['title']));
+    // リンクに ?from= を付けて、移った先でこの曲の位置へ移る（App\Support\FromSong。$analyzeFromSong：['kind' => official|user, 'id' => 曲ID, 'slsong' => Yuki's Setlists の曲ID]）
+    $analyzeFrom = fn ($url) => !empty($analyzeFromSong['id']) ? \App\Support\FromSong::url($url, $analyzeFromSong['kind'], (int) $analyzeFromSong['id'], $analyzeFromSong['slsong'] ?? null) : $url;
+    // DOUBLE ENCORE（弾き語り）でだけ演奏した・聴いたツアー・公演は、名前の後にギター（一覧の弾き語りの列と同じ印。$analyzeHikigatariTours：ツアーの id、$analyzeHikigatariShows：公演のページのパス）
+    $guitar = ' <i class="fa-solid fa-guitar" title="弾き語り（DOUBLE ENCORE）" style="color: #764ba2;"></i>';
+    $tourGuitar = fn ($tour) => isset(($analyzeHikigatariTours ?? [])[$tour['id']]) ? $guitar : '';
+    $showGuitar = fn ($show) => $show['url'] && isset(($analyzeHikigatariShows ?? [])[parse_url($show['url'], PHP_URL_PATH)]) ? $guitar : '';
+    $tourLink = fn ($tour) => e(substr($tour['date'], 0, 4)) . ' - <a href="' . e($analyzeFrom($analyzeTourUrl($tour['id']))) . '" class="stats-link">' . e($tour['title']) . '</a>' . $tourGuitar($tour);
+    $showLink = fn ($show) => e(date('Y.m.d', strtotime($show['date']))) . ' - ' . ($show['url'] ? '<a href="' . e($analyzeFrom($show['url'])) . '" class="stats-link">' . e($show['title']) . '</a>' : e($show['title'])) . $showGuitar($show);
     $years = fn ($value) => number_format($value, 1) . '年';
     // アーティストの曲の中での順位（多いか少ないかが分かるように）
     $rankText = fn ($ranked) => $ranked['rank'] . '/' . $ranked['of'] . '位';

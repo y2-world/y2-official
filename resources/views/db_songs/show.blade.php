@@ -104,7 +104,7 @@
         @if ($secondTab)
         <div id="second-tab-panel" style="display: {{ $isSecondTab ? 'block' : 'none' }};">
             @if ($secondTabSetlists->isEmpty())
-                <p style="color: #718096; text-align: center; margin: 0; padding: 25px 0;">参加記録がありません。</p>
+                <p style="color: #718096; text-align: center; margin: 0; padding: 0 0 25px;">参加記録がありません。</p>
             @else
                 {{-- SlSetlist: date/title/venueを直接持つ --}}
                 <table class="table table-striped count fixed-cols">
@@ -125,7 +125,7 @@
                                 <tr data-titles="{{ json_encode($secondTabTitles[$attendedTourId] ?? [], JSON_UNESCAPED_UNICODE) }}" @if ($isHikigatariArtist && isset($hikigatariSecondTabIds[$attendedTourId]) && !isset($normalSecondTabIds[$attendedTourId])) data-double-encore-only="1" @endif>
                                     <td></td>
                                     <td class="td_date">{{ $attendance->attended_date?->format('Y.m.d') ?? '-' }}</td>
-                                    <td class="td_title"><a href="{{ route('mypage.attendances.show', $attendance) }}">{{ $attendance->dbSetlist->tour->title }}</a></td>
+                                    <td class="td_title"><a href="{{ \App\Support\FromSong::url(route('mypage.attendances.show', $attendance), 'official', $songs->id) }}">{{ $attendance->dbSetlist->tour->title }}</a></td>
                                     @if ($isHikigatariArtist)@include('songs._hikigatari_cell', ['hikigatari' => isset($hikigatariSecondTabIds[$attendedTourId]), 'normal' => isset($normalSecondTabIds[$attendedTourId])])@endif
                                     <td class="pc">@if ($attendance->venue)<a href="{{ route('mypage.attendances.index', ($viewedUser ? ['user_id' => $viewedUser->id] : []) + ['venue' => $attendance->venue]) }}">{{ $attendance->venue }}</a>@endif</td>
                                 </tr>
@@ -150,9 +150,9 @@
         @if (!empty($songStats))
         <div id="song-analyze-panel" style="display: {{ $initialTab === 'analyze' ? 'block' : 'none' }};">
             @if (!empty($analyzeTitles))
-                @include('songs._analyze_titles', ['analyzeTitles' => $analyzeTitles, 'initialTitle' => $initialTitle, 'listensLabel' => $listensLabel])
+                @include('songs._analyze_titles', ['analyzeTitles' => $analyzeTitles, 'initialTitle' => $initialTitle, 'listensLabel' => $listensLabel, 'analyzeFromSong' => ['kind' => 'official', 'id' => $songs->id]])
             @else
-                @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => $listensLabel])
+                @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => $listensLabel, 'analyzeFromSong' => ['kind' => 'official', 'id' => $songs->id]])
             @endif
         </div>
         @endif

@@ -23,6 +23,11 @@
     @php
         // 行のリンク。Yuki の一覧（Yuki's Setlists の公演の行、YukiSetlistRows）は行が持っている URL（投稿した公演は参加記録のページ、投稿していない公演は Yuki's Setlists のページ）
         $attendanceUrl = fn ($attendance) => $attendance->url ?? route('mypage.attendances.show', ['attendance' => $attendance, 'from' => 'attendances']);
+        // 曲で絞り込んでいるとき（曲の詳細）は、移った先でその曲の位置へ移る（App\Support\FromSong）
+        if ($song) {
+            $attendanceUrlBase = $attendanceUrl;
+            $attendanceUrl = fn ($attendance) => \App\Support\FromSong::url($attendanceUrlBase($attendance), $songKind, (int) $song->id);
+        }
         // Yuki の一覧（Yuki's Setlists の公演の行）では、ライブの一覧のカードに投稿の印（表には出さない）
         $showPostedCol = $targetUser->is_yuki;
         // 行・カードの data-posted（Posted で隠す行を JS が見分ける）
@@ -325,19 +330,20 @@
             </div>
 
             <div id="live-performances-panel" style="{{ $secondTab === 'performances' ? 'display: block;' : 'display: none;' }}">
-                @include('songs._performance_tours', ['tourUrl' => fn ($tour) => $songKind === 'official' ? route('live.show', $tour->id) : route('mypage.user_concerts.show', $tour->id)])
+                @include('songs._performance_tours', ['tourUrl' => fn ($tour) => \App\Support\FromSong::url($songKind === 'official' ? route('live.show', $tour->id) : route('mypage.user_concerts.show', $tour->id), $songKind, (int) $song->id)])
             </div>
 
             @if ($songStats)
             <div id="song-analyze-panel" style="display: {{ $secondTab === 'analyze' ? 'block' : 'none' }};">
                 @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => $listensLabel]
-                    + ($songKind === 'official' ? [] : ['analyzeTourUrl' => fn ($id) => route('mypage.user_concerts.show', $id)]))
+                    + ($songKind === 'official' ? [] : ['analyzeTourUrl' => fn ($id) => route('mypage.user_concerts.show', $id)])
+                    + ['analyzeFromSong' => ['kind' => $songKind, 'id' => $song->id]])
             </div>
             @endif
 
             <div id="second-tab-panel" style="{{ $secondTab === 'mine' ? 'display: block;' : 'display: none;' }}">
                 @if ($attendances->isEmpty())
-                    <p style="color: #718096; text-align: center; margin: 0; padding: 25px 0;">参加記録がありません。</p>
+                    <p style="color: #718096; text-align: center; margin: 0; padding: 0 0 25px;">参加記録がありません。</p>
                 @else
                     <table class="table table-striped count">
                         <thead>
@@ -650,5 +656,9 @@
         });
     });
 </script>
+@endif
+{{-- Analyze の Stamp：Database の曲のページと同じく、画面に入ったら押し、タップで押し直す --}}
+@if (!empty($songStamp) || !empty($songStampLists))
+@include('stats._stamp_book_script')
 @endif
 @endsection

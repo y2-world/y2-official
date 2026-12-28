@@ -1,6 +1,7 @@
 {{-- 曲のページからライブ・セットリストのページに来たとき（?from=song-… / slsong-…）、その曲名を Chrome のページ内検索のように黄色で目立たせる。
      パターンがいくつもあると、どこにあるか気づきにくいため。いちばん上のものまでスクロールし、数秒で消える。
-     $highlightPaths：目立たせる曲のリンク先のパス（例：/database/songs/123）。空なら何もしない --}}
+     $highlightPaths：目立たせる曲のリンク先のパス（例：/database/songs/123）。空なら何もしない。
+     $highlightSongIds（任意）：参加記録の一覧の曲のリンク（/mypage/attendances?song_id=official-123）の song_id。参加記録のページの曲のリンクに使う --}}
 @if (!empty($highlightPaths))
     <style>
         a.song-find-highlight {
@@ -17,9 +18,11 @@
     <script>
     document.addEventListener('DOMContentLoaded', function () {
         var paths = @json(array_values($highlightPaths));
+        var songIds = @json(array_values($highlightSongIds ?? []));
         var links = Array.prototype.filter.call(document.querySelectorAll('a[href]'), function (a) {
             try {
-                return paths.indexOf(new URL(a.href, location.href).pathname) !== -1;
+                var url = new URL(a.href, location.href);
+                return paths.indexOf(url.pathname) !== -1 || (url.pathname === '/mypage/attendances' && songIds.indexOf(url.searchParams.get('song_id')) !== -1);
             } catch (e) {
                 return false;
             }
@@ -27,7 +30,32 @@
         if (!links.length) return;
         links.forEach(function (a) { a.classList.add('song-find-highlight'); });
         // 開いているタブ（見えているもの）の中で、いちばん最初の曲のパターンまでスクロールする
-        var first = links.find(function (a) { return a.offsetParent !== null; });
+        var first = null;
+        // 移る先の曲：開いているタブ（見えているもの）の中で、いちばん最初の曲。
+        // セトリが段のタブに分かれていて、曲が開いていない段にしかないときは、その段を開く（Setlists・Summary とも）
+        function pickFirst() {
+            var visible = function (a) { return a.offsetParent !== null; };
+            var found = links.find(visible);
+            if (found) return found;
+            var openTab = document.querySelector('[data-live-tab-panel]:not([hidden])');
+            for (var i = 0; i < links.length; i++) {
+                var a = links[i];
+                if (openTab && !openTab.contains(a)) continue;
+                var rowPanel = a.closest('.setlist-row-panel[hidden]');
+                if (rowPanel && typeof openSetlistRow === 'function') {
+                    openSetlistRow(rowPanel.getAttribute('data-setlist-row-panel'));
+                    break;
+                }
+                var summaryPanel = a.closest('[data-summary-row-panel]:not(.is-active)');
+                var box = summaryPanel ? summaryPanel.closest('.setlist') : null;
+                var btn = box ? box.querySelector('[data-summary-row-tab="' + summaryPanel.getAttribute('data-summary-row-panel') + '"]') : null;
+                if (btn) {
+                    btn.click();
+                    break;
+                }
+            }
+            return links.find(visible) || null;
+        }
 
         // 曲名が、上の固定メニューの下から画面の下まで・横にスクロールする段の見えている幅の中に、まるごと入っているか
         function isOnScreen(el) {
@@ -59,6 +87,7 @@
         }
 
         function centerFirst() {
+            first = pickFirst();
             if (!first) return;
             var isMobile = window.matchMedia('(max-width: 767px)').matches;
             // PC もスマホも、1段のセットリストは1曲目から見えるので、曲の位置ではなく曲のあるパターンの頭から見せる。
