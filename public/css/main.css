@@ -5108,9 +5108,15 @@ body.stamp-deco-open {
     color: #667eea;
 }
 
-/* スマホでは触れたところに hover の色が残り、選んでいないのに選んだように見えるので、マウスのときだけ */
+/* スマホでは触れたところに hover の色が残り、選んでいないのに選んだように見えるので、マウスのときだけ。
+   選んだときの色と同じだと、押して外してもマウスが乗っている間は選んだままに見えるので、選んだときより薄い色にする */
 @media (hover: hover) {
     .stamp-deco-choice:hover {
+        border-color: #c3cbf3;
+        background: #fafbff;
+    }
+
+    .stamp-deco-choice.is-current:hover {
         border-color: #667eea;
         background: #f5f6ff;
     }
