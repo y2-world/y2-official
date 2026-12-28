@@ -321,7 +321,7 @@
             {{-- タブはほかの曲のページと共通（songs._tabs）。見出しはユーザー名（名前が無ければ My）。Analyze の #・Previous/Next は Live Performances と同じ --}}
             @include('songs._tabs', ['openTab' => $secondTab, 'songTabs' => array_values(array_filter([
                 ['key' => 'performances', 'target' => 'live-performances-panel', 'label' => 'Live Performances', 'query' => 'performances', 'number' => 'song-number-performances', 'nav' => 'song-nav-performances', 'keepTab' => true],
-                ['key' => 'mine', 'target' => 'second-tab-panel', 'label' => (filled($targetUser->name) ? $targetUser->name . "'s" : 'My') . ' Live Attendances', 'query' => 'mine', 'number' => 'song-number-mine', 'nav' => 'song-nav-mine'],
+                ['key' => 'mine', 'target' => 'second-tab-panel', 'label' => 'Live Attendances', 'query' => 'mine', 'number' => 'song-number-mine', 'nav' => 'song-nav-mine'],
                 $songStats ? ['key' => 'analyze', 'target' => 'song-analyze-panel', 'label' => 'Analyze', 'query' => 'analyze', 'number' => 'song-number-performances', 'nav' => 'song-nav-performances', 'keepTab' => true, 'filters' => false] : null,
             ]))])
 {{-- 表記の絞り込みは一覧のタブだけで使う（Analyze では隠す）ので、タブの下に置く --}}

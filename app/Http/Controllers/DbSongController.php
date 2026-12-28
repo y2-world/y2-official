@@ -146,10 +146,9 @@ class DbSongController extends Controller
             $secondTab = 'mine';
             $secondTabSetlists = $songs->myAttendedTours($tourSetlists, $externalUser);
         }
-        // 2つ目のタブ・聴いた記録の見出しは、その人のユーザー名（「J's Live Attendances」。名前が無ければ My）
-        $ownerName = $secondTab === 'yuki' ? 'Yuki' : (filled($externalUser?->name) ? $externalUser->name : null);
-        $secondTabLabel = $ownerName ? $ownerName . "'s Live Attendances" : 'My Live Attendances';
-        $listensLabel = $ownerName ? $ownerName . "'s Listens" : 'My Listens';
+        // 2つ目のタブは「Live Attendances」（名前は付けない）。聴いた記録の見出しは、本人は「My Listens」、ほかの人の記録（?user=）はその人の名前（「J's Listens」）
+        $secondTabLabel = 'Live Attendances';
+        $listensLabel = $viewedUser ? ($viewedUser->name ?: 'ゲスト') . "'s Listens" : 'My Listens';
         // ほかの人の記録を見ているときは、前後の曲のリンクにも ?user= を付けて、同じ人のまま移る
         $userParam = $viewedUser ? ['user' => $viewedUser->id] : [];
 

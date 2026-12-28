@@ -88,7 +88,7 @@
                 {{-- 最初のタブは Yuki's Live Attendances（URL の ?tab= なし）。Analyze の #・Previous/Next は Yuki's Live Attendances と同じ --}}
                 @include('songs._tabs', ['openTab' => $initialTab, 'songTabs' => array_values(array_filter([
                     $hasLivePerformancesTab ? ['key' => 'performances', 'target' => 'live-performances-panel', 'label' => 'Live Performances', 'query' => 'performances', 'number' => 'song-number-performances', 'nav' => 'song-nav-performances'] : null,
-                    ['key' => 'mine', 'target' => 'second-tab-panel', 'label' => "Yuki's Live Attendances", 'query' => null, 'number' => 'song-number-mine', 'nav' => 'song-nav-mine', 'keepTab' => true, 'doubleEncore' => $setlists->isNotEmpty()],
+                    ['key' => 'mine', 'target' => 'second-tab-panel', 'label' => 'Live Attendances', 'query' => null, 'number' => 'song-number-mine', 'nav' => 'song-nav-mine', 'keepTab' => true, 'doubleEncore' => $setlists->isNotEmpty()],
                     $hasAnalyzeTab ? ['key' => 'analyze', 'target' => 'song-analyze-panel', 'label' => 'Analyze', 'query' => 'analyze', 'number' => 'song-number-mine', 'nav' => 'song-nav-mine', 'keepTab' => true, 'filters' => false] : null,
                 ]))])
 
@@ -108,9 +108,9 @@
                 @if ($hasAnalyzeTab)
                     <div id="song-analyze-panel" style="display: {{ $initialTab === 'analyze' ? 'block' : 'none' }};">
                         @if (!empty($analyzeTitles))
-                            @include('songs._analyze_titles', ['analyzeTitles' => $analyzeTitles, 'initialTitle' => $initialTitle, 'listensLabel' => "Yuki's Listens", 'analyzeFromSong' => ['kind' => 'official', 'id' => (int) $song->db_song_id, 'slsong' => $song->id]])
+                            @include('songs._analyze_titles', ['analyzeTitles' => $analyzeTitles, 'initialTitle' => $initialTitle, 'listensLabel' => auth('external')->user()?->is_yuki ? 'My Listens' : "Yuki's Listens", 'analyzeFromSong' => ['kind' => 'official', 'id' => (int) $song->db_song_id, 'slsong' => $song->id]])
                         @else
-                            @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => "Yuki's Listens", 'analyzeFromSong' => ['kind' => 'official', 'id' => (int) $song->db_song_id, 'slsong' => $song->id]])
+                            @include('db_songs._analyze', ['songStats' => $songStats, 'songListens' => $songListens, 'listensLabel' => auth('external')->user()?->is_yuki ? 'My Listens' : "Yuki's Listens", 'analyzeFromSong' => ['kind' => 'official', 'id' => (int) $song->db_song_id, 'slsong' => $song->id]])
                         @endif
                     </div>
                 @endif

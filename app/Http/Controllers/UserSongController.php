@@ -64,8 +64,8 @@ class UserSongController extends Controller
         if ($request->query('user') && (int) $request->query('user') !== (int) $statsUser->id) {
             $statsUser = $viewedUser = \App\Models\ExternalUser::findOrFail((int) $request->query('user'));
         }
-        // 2つ目のタブの見出しは、その人のユーザー名（名前が無ければ My）
-        $secondTabLabel = filled($statsUser->name) ? $statsUser->name . "'s Live Attendances" : 'My Live Attendances';
+        // 2つ目のタブの見出し（名前は付けない）
+        $secondTabLabel = 'Live Attendances';
         $userParam = $viewedUser ? ['user' => $viewedUser->id] : [];
         $secondTabSetlists = $song->myAttendedTours($tourSetlists, $statsUser);
 
@@ -76,7 +76,8 @@ class UserSongController extends Controller
         $songStats = (new \App\Support\ArtistTopics((int) $song->user_artist_id, true))->songStats((int) $song->id);
         $songListens = $songStats ? \App\Support\ArtistTopics::songListens((int) $song->id, \App\Support\ArtistTopics::heardFromAttendances(
             $statsUser->attendances()->with('userSetlist.concert')->whereHas('userSetlist.concert', fn ($q) => $q->where('user_artist_id', $song->user_artist_id))->get(), true)) : null;
-        $listensLabel = filled($statsUser->name) ? $statsUser->name . "'s Listens" : 'My Listens';
+        // 本人は「My Listens」、ほかの人の記録（?user=）はその人の名前
+        $listensLabel = $viewedUser ? ($viewedUser->name ?: 'ゲスト') . "'s Listens" : 'My Listens';
         if ($songStats && $request->query('tab') === 'analyze') {
             $secondTab = 'analyze';
         }
