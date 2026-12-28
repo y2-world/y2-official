@@ -192,11 +192,11 @@ class DbSongController extends Controller
                 $stats = $splitTopics->songStats($id);
                 $listens = $listensOf($id, $splitHeard);
                 if ($stats || $listens) {
-                    $analyzeTitles[] = ['label' => $label, 'songStats' => $stats, 'songListens' => $listens];
+                    $analyzeTitles[] = ['label' => $label, 'songStats' => $stats, 'songListens' => $listens, 'stampId' => $id];
                 }
             }
             if ($analyzeTitles) {
-                array_unshift($analyzeTitles, ['label' => 'All', 'songStats' => $songStats, 'songListens' => $songListens]);
+                array_unshift($analyzeTitles, ['label' => 'All', 'songStats' => $songStats, 'songListens' => $songListens, 'stampId' => (int) $songs->id]);
             }
         }
         if ($songStats && $request->query('tab') === 'analyze') {
@@ -323,7 +323,12 @@ class DbSongController extends Controller
         }
 
         // Analyze の Stamp（ログインしているとき）：この曲のはんこと、この曲が入っているスタンプリスト。Yuki は Yuki's のスタンプ帳、マイページの人はその人のスタンプ帳
-        [$songStamp, $songStampLists] = $secondTab ? \App\Support\SongStamp::forUser($externalUser, 'official', (int) $songs->artist_id, (int) $songs->id) : [null, []];
+        $stampOf = fn (int $id) => $secondTab ? \App\Support\SongStamp::forUser($externalUser, 'official', (int) $songs->artist_id, $id) : [null, []];
+        [$songStamp, $songStampLists] = $stampOf((int) $songs->id);
+        // 表記のタブ（All / 曲名 / 表記）は、それぞれの表記のスタンプ（別曲として扱う表記は、その表記のスタンプ）
+        foreach ($analyzeTitles as $i => $analyzeTitle) {
+            [$analyzeTitles[$i]['songStamp'], $analyzeTitles[$i]['songStampLists']] = $stampOf($analyzeTitle['stampId']);
+        }
 
         return view('db_songs.show', compact(
             'songStamp',

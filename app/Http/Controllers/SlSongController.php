@@ -75,15 +75,18 @@ class SlSongController extends Controller
                     $listens['count_rank'] = $rank;
                 }
                 if ($stats || $listens) {
-                    $analyzeTitles[] = ['label' => $label, 'songStats' => $stats, 'songListens' => $listens];
+                    $analyzeTitles[] = ['label' => $label, 'songStats' => $stats, 'songListens' => $listens, 'stampId' => $id];
                 }
             }
             if ($analyzeTitles) {
-                array_unshift($analyzeTitles, ['label' => 'All', 'songStats' => $songStats, 'songListens' => $songListens]);
+                array_unshift($analyzeTitles, ['label' => 'All', 'songStats' => $songStats, 'songListens' => $songListens, 'stampId' => (int) $dbSong->id]);
             }
         }
-        // Analyze の Stamp：Database の曲のページと同じ（Database の曲に結び付いているときだけ）
+        // Analyze の Stamp：Database の曲のページと同じ（Database の曲に結び付いているときだけ）。表記のタブは、それぞれの表記のスタンプ
         [$songStamp, $songStampLists] = $dbSong ? \App\Support\SongStamp::for((int) $dbSong->artist_id, (int) $dbSong->id) : [null, []];
+        foreach ($analyzeTitles as $i => $analyzeTitle) {
+            [$analyzeTitles[$i]['songStamp'], $analyzeTitles[$i]['songStampLists']] = \App\Support\SongStamp::for((int) $dbSong->artist_id, $analyzeTitle['stampId']);
+        }
         $hasAnalyzeTab = $songStats || $songListens;
         if ($hasAnalyzeTab && $request->query('tab') === 'analyze') {
             $initialTab = 'analyze';
