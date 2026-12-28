@@ -215,4 +215,8 @@
             }, 1000);
         });
     </script>
+    {{-- Analyze の Stamp：Database の曲のページと同じく、画面に入ったら押し、タップで押し直す --}}
+    @if (!empty($songStamp) || !empty($songStampLists))
+        @include('stats._stamp_book_script')
+    @endif
 @endsection

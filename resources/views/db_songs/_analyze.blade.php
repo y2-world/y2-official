@@ -132,11 +132,10 @@
     <h2 class="section-title"><i class="fas fa-stamp"></i> Stamp
     <span class="section-title-desc">この曲が入っているスタンプリスト</span></h2>
     <div class="stamp-book is-hanko song-stamp-mini">
-        <div class="stamp-hanko-head" aria-hidden="true"><span>印</span><span>タイトル</span></div>
-        {{-- 曲の欄：スタンプ帳と同じはんこ（聴いていなければ空欄） --}}
+        {{-- 曲のはんこ：表の上に、表とは別に出す（スタンプ帳と同じはんこ。聴いていなければ空欄） --}}
         @if (!empty($songStamp))
             @php $stamp = $songStamp; @endphp
-            <div class="stamp-slot {{ $stamp['done'] ? 'is-stamped' : '' }} {{ $stamp['never_performed'] ? 'is-never-performed' : '' }} {{ $stamp['fes_only'] ? 'is-fes-only' : '' }} {{ !empty($stamp['hikigatari_only']) ? 'is-hikigatari-only' : '' }} {{ !empty($stamp['stamp_layers']) ? 'is-first-' . $stamp['stamp_layers'][0]['kind'] : '' }}"
+            <div class="stamp-slot song-stamp-self {{ $stamp['done'] ? 'is-stamped' : '' }} {{ $stamp['never_performed'] ? 'is-never-performed' : '' }} {{ $stamp['fes_only'] ? 'is-fes-only' : '' }} {{ !empty($stamp['hikigatari_only']) ? 'is-hikigatari-only' : '' }} {{ !empty($stamp['stamp_layers']) ? 'is-first-' . $stamp['stamp_layers'][0]['kind'] : '' }}"
                 data-color-id="{{ $stamp['color_id'] ?? '' }}" @if (!empty($stamp['color'])) style="--stamp-deco: {{ $stamp['color'] }};" @endif>
                 <div class="stamp-slot-frame js-stamp-tap" @if ($stamp['never_performed']) title="ライブで演奏されたことがない曲です" @endif>
                     @if ($stamp['done'])
@@ -146,7 +145,10 @@
                 <span class="stamp-slot-title">{{ $stamp['base_title'] ?? $stamp['title'] }}</span>
             </div>
         @endif
-        @foreach ($songStampLists as $list)
+        @if (!empty($songStampLists))
+            <div class="stamp-hanko-head" aria-hidden="true"><span>印</span><span>タイトル</span></div>
+        @endif
+        @foreach ($songStampLists ?? [] as $list)
             @php $completed = $list['total'] > 0 && $list['done'] === $list['total']; @endphp
             <div class="stamp-slot {{ $completed ? 'is-stamped' : '' }}" @if (!empty($list['color'])) style="--stamp-deco: {{ $list['color'] }};" @endif>
                 <div class="stamp-slot-frame js-stamp-tap">

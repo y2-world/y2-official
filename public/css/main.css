@@ -7674,6 +7674,35 @@ tr.table-empty-row > td {
 }
 
 
+/* 曲のはんこ：表の罫線は付けず、表の上に大きめに */
+.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self {
+    grid-template-columns: 64px 1fr;
+    border: none;
+    margin: 0 0 14px;
+}
+
+.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self .stamp-slot-frame {
+    width: 64px;
+    min-height: 64px;
+    border: 1px dashed #b29f82;
+    border-radius: 50%;
+}
+
+.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self .stamp-mark {
+    width: 48px;
+    height: 48px;
+}
+
+.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self .stamp-mark-text {
+    font-size: 0.65rem;
+}
+
+.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self .stamp-slot-title {
+    margin: 0 14px;
+    font-size: 1.05rem;
+    font-weight: 500;
+}
+
 /* 「済」は1文字なので、LIVE より大きく */
 .stamp-book.is-hanko.song-stamp-mini .stamp-mark.is-complete-mark .stamp-mark-text {
     font-size: 0.95rem;

@@ -308,52 +308,8 @@ class DbSongController extends Controller
         // スタンプ等から ?title= で来た場合は、その表記を選んだ状態で開く
         $initialTitle = \App\Support\PerformanceTitles::pick($performanceTitles, $request->query('title'));
 
-        // Analyze の Stamp：この曲が入っているスタンプ帳のリスト（Singles・アルバム・Themes）と、そのリストの曲をすべて聴いたか（Yuki のときだけ）。
-        // スタンプ帳を作るのは重いので、関係する表が変わるまでキャッシュ
-        $songStamp = null;
-        $songStampLists = [];
-        if ($secondTab === 'yuki') {
-            $stampVersion = collect([\App\Models\SlSetlist::class, \App\Models\SlSong::class, DbSong::class, \App\Models\DbSingle::class, \App\Models\DbAlbum::class, \App\Models\StampMark::class, \App\Models\StampColor::class])
-                ->map(fn ($model) => $model::max('updated_at') . '/' . $model::count())->implode('|');
-            $stampBook = \Illuminate\Support\Facades\Cache::remember('song_stamp_lists:v2:' . $songs->artist_id . ':' . sha1($stampVersion), 86400, function () use ($songs) {
-                $data = (new StatsController())->getStampBook($songs->artist_id)->getData();
-                // リストの key => [title, 曲数, 聴いた曲数]（key はスタンプ帳の ?filter= の値）
-                $lists = [];
-                if (count($data['stampFilters']['single_song_ids'] ?? [])) {
-                    $lists['single'] = ['title' => 'Singles', 'total' => 0, 'done' => 0];
-                }
-                foreach ($data['stampFilters']['albums'] ?? [] as $album) {
-                    $lists[$album['key']] = ['title' => $album['title'], 'total' => 0, 'done' => 0];
-                }
-                foreach ($data['stampColors'] ?? [] as $color) {
-                    $lists['theme:' . $color->id] = ['title' => $color->label, 'color' => $color->color, 'total' => 0, 'done' => 0];
-                }
-                $songKeys = [];
-                // 曲の欄（スタンプ帳と同じはんこを押すための値）
-                $songStamps = [];
-                foreach ($data['stamps'] as $stamp) {
-                    $songStamps[$stamp['song_id']] = \Illuminate\Support\Arr::only($stamp, ['song_id', 'title', 'base_title', 'done', 'never_performed', 'fes_only', 'hikigatari_only', 'stamp_layers', 'color_id']);
-                    $keys = array_merge($stamp['filter_keys'] ?? [], !empty($stamp['color_id']) ? ['theme:' . $stamp['color_id']] : []);
-                    foreach ($keys as $key) {
-                        if (isset($lists[$key])) {
-                            $lists[$key]['total']++;
-                            $lists[$key]['done'] += $stamp['done'] ? 1 : 0;
-                        }
-                    }
-                    $songKeys[$stamp['song_id']] = $keys;
-                }
-
-                return compact('lists', 'songKeys', 'songStamps');
-            });
-            if ($songStamp = $stampBook['songStamps'][$songs->id] ?? null) {
-                $songStamp['color'] = $songStamp['color_id'] ? ($stampBook['lists']['theme:' . $songStamp['color_id']]['color'] ?? null) : null;
-            }
-            foreach ($stampBook['songKeys'][$songs->id] ?? [] as $key) {
-                if ($list = $stampBook['lists'][$key] ?? null) {
-                    $songStampLists[] = $list + ['url' => route('stats.stamps', ['id' => $songs->artist_id, 'view' => 'hanko', 'filter' => $key])];
-                }
-            }
-        }
+        // Analyze の Stamp（Yuki のときだけ）：この曲のはんこと、この曲が入っているスタンプリスト
+        [$songStamp, $songStampLists] = $secondTab === 'yuki' ? \App\Support\SongStamp::for((int) $songs->artist_id, (int) $songs->id) : [null, []];
 
         return view('db_songs.show', compact(
             'songStamp',

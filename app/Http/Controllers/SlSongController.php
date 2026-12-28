@@ -82,6 +82,8 @@ class SlSongController extends Controller
                 array_unshift($analyzeTitles, ['label' => 'All', 'songStats' => $songStats, 'songListens' => $songListens]);
             }
         }
+        // Analyze の Stamp：Database の曲のページと同じ（Database の曲に結び付いているときだけ）
+        [$songStamp, $songStampLists] = $dbSong ? \App\Support\SongStamp::for((int) $dbSong->artist_id, (int) $dbSong->id) : [null, []];
         $hasAnalyzeTab = $songStats || $songListens;
         if ($hasAnalyzeTab && $request->query('tab') === 'analyze') {
             $initialTab = 'analyze';
@@ -187,6 +189,8 @@ class SlSongController extends Controller
         $onlyPatterns = \App\Support\PartialPatterns::onlyOne(collect($performedTourSetlists));
 
         return view('sl_songs.show', compact(
+            'songStamp',
+            'songStampLists',
             'songStats',
             'songListens',
             'analyzeTitles',
