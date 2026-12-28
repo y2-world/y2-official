@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 // 出演者のライブは FesLineup::members（ライブのページのボタンに並ぶライブ。アーティストごとに1つ）
 class FesEditor
 {
-    // 画面に出す形：['venues' => [会場, …], 'days' => [['date', 'venue', 'concerts' => [FesLineup::groups の行 + 'hasSetlist', 'editUrl', 'setlistUrl'], …]], …]（days は日付・会場ごとのまとまり）
+    // 画面に出す形：['venues' => [会場, …], 'days' => [['date', 'venue', 'concerts' => [FesLineup::groups の行 + 'hasSetlist', 'editUrl'], …]], …]（days は日付・会場ごとのまとまり）
     // 日ごとの並びは出演順（FesLineup::saveDay で入れたもの）→ 登録順
     public static function load(DbConcert $concert): array
     {
@@ -26,13 +26,11 @@ class FesEditor
             'days' => collect($groups)->map(function ($group) use ($withSongs) {
                 $group['concerts'] = array_map(fn ($row) => $row + [
                     'hasSetlist' => array_intersect($row['patternIds'], $withSongs) !== [],
-                    // アーティストの行：ライブ情報（アーティスト・ゲスト出演・テキストなど）は1組分の元の編集画面
-                    // 「編集」はそのライブのライブ情報（1組分の元の編集画面。日付・会場・スケジュールを直せる。セトリはその画面の下の「セットリスト」の欄）。タブの行もそのライブ
-                    'editUrl' => \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $row['id'], 'single' => 1]),
-                    // その日のパターンの編集（行は1日ごとなので、パターンの一覧ではなくその日のパターン）。パターンが無ければ追加の画面
-                    'setlistUrl' => ($row['setlistId'] ?? $row['patternIds'][0] ?? null)
+                    // 「編集」：パターンが0件・1件なら、そのライブの1組分の元の編集画面（日付・会場・スケジュールと、下の「セットリスト」の欄でセトリも直せる）。
+                    // 2件以上（何日も出た人・タブの行など）は、その行の日のパターンの編集画面
+                    'editUrl' => count($row['patternIds']) >= 2 && ($row['setlistId'] ?? $row['patternIds'][0] ?? null)
                         ? \App\Filament\Resources\DbSetlistResource::getUrl('edit', ['record' => $row['setlistId'] ?? $row['patternIds'][0]])
-                        : \App\Filament\Resources\DbSetlistResource::getUrl('create', ['tour_id' => $row['id'], 'return_to_tour' => 1]),
+                        : \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $row['id'], 'single' => 1]),
                 ], $group['concerts']);
 
                 return $group;

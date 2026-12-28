@@ -22,7 +22,7 @@ class EditDbConcert extends EditRecord
 {
     protected static string $resource = DbConcertResource::class;
 
-    // イベント（フェス）のときの出演者：[['date', 'concerts' => [['id', 'name', 'venue', 'hasSetlist', 'editUrl', 'setlistUrl'], …]], …]（FesEditor::load）
+    // イベント（フェス）のときの出演者：[['date', 'concerts' => [['id', 'name', 'venue', 'hasSetlist', 'editUrl'], …]], …]（FesEditor::load）
     public array $fesLineup = [];
 
     private ?array $fesLoaded = null;

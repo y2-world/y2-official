@@ -35,9 +35,8 @@
                         <span x-sortable-handle class="cursor-move"><x-filament::icon icon="heroicon-m-bars-2" class="h-5 w-5 text-gray-400" /></span>
                         <span class="font-medium">{{ $row['name'] }}</span>
                         <span class="ms-auto flex gap-3 text-sm">
-                            {{-- そのライブのライブ情報（1組分の編集画面）と、その日のセットリスト（無ければ追加） --}}
-                            <x-filament::link :href="$row['editUrl']" icon="heroicon-o-pencil-square">ライブ情報を編集</x-filament::link>
-                            <x-filament::link :href="$row['setlistUrl']" icon="heroicon-o-queue-list">セットリストを編集</x-filament::link>
+                            {{-- パターンが0件・1件なら1組分の編集画面（セトリもその中）、2件以上ならその日のパターンの編集画面（FesEditor） --}}
+                            <x-filament::link :href="$row['editUrl']" icon="heroicon-o-pencil-square">編集</x-filament::link>
                         </span>
                     </li>
                 @endforeach
