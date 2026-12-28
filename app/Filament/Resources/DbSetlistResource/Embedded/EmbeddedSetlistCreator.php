@@ -16,39 +16,105 @@ class EmbeddedSetlistCreator extends CreateDbSetlist implements EmbeddedSetlistF
 
     public int $embeddedTourId = 0;
 
-    public function mount(?int $embeddedTourId = null): void
+    // ライブ情報の作成画面の中（まだライブが無い）。ライブ情報の「作成」で、作ったライブにつなげて保存する
+    public bool $forNewTour = false;
+
+    // 作成画面で入力中のライブ情報（公演日の選択肢・アーティスト・コーナー名の欄に使う）
+    public array $draftTour = [];
+
+    public function mount(?int $embeddedTourId = null, $artistId = null): void
     {
         $this->embeddedTourId = (int) $embeddedTourId;
-        abort_unless(AdminData::query('concert')->whereKey($this->embeddedTourId)->exists(), 404);
+        $this->forNewTour = $this->embeddedTourId === 0;
+        abort_unless($this->forNewTour || AdminData::query('concert')->whereKey($this->embeddedTourId)->exists(), 404);
+        $this->useDraftTour();
 
         parent::mount();
 
-        $tour = AdminData::query('concert')->find($this->embeddedTourId);
+        $tour = $this->forNewTour ? null : AdminData::query('concert')->find($this->embeddedTourId);
         $this->form->fill(array_merge($this->form->getRawState(), [
-            '_artist_id' => $tour?->artist_id,
-            'tour_id' => (string) $this->embeddedTourId,
+            '_artist_id' => $this->forNewTour ? ($artistId ?: null) : $tour?->artist_id,
+            // 作成画面でまだライブが無いときは空（公演日の選択肢も空）。フェスの「出演者を追加」から開いたときは、元のライブ（「new:元のライブ」）のスケジュールから選べる
+            'tour_id' => $this->forNewTour ? (request()->filled('fes_from') ? 'new:' . request()->integer('fes_from') : null) : (string) $this->embeddedTourId,
             'row' => 1,
         ]));
     }
 
-    #[On('save-embedded-setlist-new')]
-    public function saveFromLiveInfo(): void
+    public function hydrate(): void
     {
+        $this->useDraftTour();
+    }
+
+    private function useDraftTour(): void
+    {
+        \App\Filament\Resources\DbSetlistResource::$draftTour = $this->forNewTour && $this->embeddedTourId === 0 ? $this->draftTour : null;
+    }
+
+    // ライブ情報の作成画面でライブ情報を変えたとき（曲の候補・公演日の選択肢・アーティスト・コーナー名の欄を合わせる）
+    #[On('embedded-setlist-tour-info')]
+    public function setTourInfo(array $info = []): void
+    {
+        if (!$this->forNewTour) {
+            return;
+        }
+        $this->data['_artist_id'] = ($info['artist_id'] ?? null) ?: null;
+        $this->draftTour = array_intersect_key($info, array_flip(['type', 'fes', 'schedule', 'date1', 'date2', 'venue']));
+        $this->useDraftTour();
+        // 選んでいた公演日が、新しい選択肢に無くなったら外す
+        $options = \App\Filament\Resources\DbSetlistResource::scheduleOptions($this->data['tour_id'] ?? null);
+        $this->data['schedule_dates'] = array_values(array_filter((array) ($this->data['schedule_dates'] ?? []), fn ($key) => isset($options[$key])));
+    }
+
+    // ライブ情報の編集画面の「変更を保存」、作成画面の「作成」（tourId に作ったライブ。another は「保存して次を作成」）から
+    #[On('save-embedded-setlist-new')]
+    public function saveFromLiveInfo(?int $tourId = null, bool $another = false): void
+    {
+        if ($this->forNewTour) {
+            if (!$tourId) {
+                return;
+            }
+            $this->embeddedTourId = $tourId;
+            $this->data['tour_id'] = (string) $tourId;
+            $this->useDraftTour();
+        }
         if ($this->isEmpty()) {
+            if ($this->forNewTour) {
+                $another ? $this->resetForNewTour() : $this->redirect($this->getRedirectUrl());
+            }
+
             return;
         }
         $this->returnToTourId = $this->embeddedTourId;
         try {
-            $this->create();
+            $this->create($this->forNewTour && $another);
         } catch (\Illuminate\Validation\ValidationException $e) {
             \Filament\Notifications\Notification::make()
                 ->title('セットリストを保存できませんでした')
-                ->body(implode("\n", array_unique(\Illuminate\Support\Arr::flatten($e->errors()))))
+                ->body(($this->forNewTour ? "ライブ情報は保存しました。\n" : '') . implode("\n", array_unique(\Illuminate\Support\Arr::flatten($e->errors()))))
                 ->danger()
+                ->persistent($this->forNewTour)
                 ->send();
 
-            throw $e;
+            if (!$this->forNewTour) {
+                throw $e;
+            }
+            // ライブ情報は作ってあるので、そのライブの編集画面で入れ直す（ここに残ると、もう一度「作成」でライブが2つになる）
+            $another ? $this->resetForNewTour() : $this->redirect($this->getRedirectUrl());
+
+            return;
         }
+        if ($this->forNewTour && $another) {
+            $this->resetForNewTour();
+        }
+    }
+
+    // 「保存して次を作成」のあと：次のライブのために、ライブ無しに戻す
+    private function resetForNewTour(): void
+    {
+        $this->embeddedTourId = 0;
+        $this->returnToTourId = null;
+        $this->data['tour_id'] = null;
+        $this->useDraftTour();
     }
 
     // 曲・公演日・タイトルのどれも入れていない

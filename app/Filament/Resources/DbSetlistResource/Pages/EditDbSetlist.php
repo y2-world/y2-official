@@ -47,6 +47,9 @@ class EditDbSetlist extends EditRecord
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
+        // 曲を入れていない行は外す
+        $data['setlist'] = DbSetlistResource::withoutEmptySongs((array) ($data['setlist'] ?? []));
+        $data['_encore_groups'] = array_filter(array_map(fn ($group) => ['songs' => DbSetlistResource::withoutEmptySongs((array) ($group['songs'] ?? []))] + (array) $group, (array) ($data['_encore_groups'] ?? [])), fn ($group) => $group['songs'] !== []);
         $data = DbSetlistResource::mergeEncoreFormData($data);
 
         $this->previousTourId = $this->record->tour_id;
@@ -63,7 +66,14 @@ class EditDbSetlist extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        return DbSetlistResource::splitEncoreForFormData($data);
+        $data = DbSetlistResource::splitEncoreForFormData($data);
+        // 曲がまだ無いパターンも、1曲目の行を出しておく
+        if (empty($data['setlist'])) {
+            $uuid = (string) \Illuminate\Support\Str::uuid();
+            $data['setlist'] = [$uuid => ['_uuid' => $uuid]];
+        }
+
+        return $data;
     }
 
     // 保存したら、そのセットリストのライブ情報の編集画面に戻る（パターンの一覧・編集はその中）

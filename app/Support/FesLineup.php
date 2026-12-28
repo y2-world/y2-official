@@ -92,8 +92,8 @@ class FesLineup
         return DbConcert::with('artist')->get()
             ->filter(fn ($other) => $other->artist && static::key($other->title) === $key)
             // フェスでないゲスト出演（ほかのアーティストのワンマンに出たもの）は、相手（メインアーティスト）のライブのページには並べない。
-            // ゲスト出演のページには、メインアーティストを並べる
-            ->reject(fn ($other) => $other->id !== $concert->id && static::isGuestOnly($other) && !static::isGuestOnly($concert))
+            // ゲスト出演のページも、メインアーティストのライブに出たものなので、ほかのライブは並べない（メインアーティストの名前だけを出す）
+            ->reject(fn ($other) => $other->id !== $concert->id && (static::isGuestOnly($other) || static::isGuestOnly($concert)))
             // 同じアーティストに同じ名前のライブが複数あるとき（毎年の同じ名前のイベントなど）は開いているライブを残す
             ->sortBy(fn ($other) => $other->id === $concert->id ? 0 : 1)
             ->unique('artist_id');

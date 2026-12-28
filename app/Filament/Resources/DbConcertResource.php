@@ -49,6 +49,21 @@ class DbConcertResource extends Resource
                             ->required()
                             ->native(false)
                             ->searchable()
+                            // 作成画面：中のセットリストに伝える（CreateDbConcert::updated）
+                            ->live(condition: fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbConcertResource\Pages\CreateDbConcert)
+                            ->columnSpanFull(),
+                        // フェスのライブの編集画面（出演者がまだ1組）：アーティストの下に「出演者を追加」
+                        Forms\Components\Actions::make([
+                            Forms\Components\Actions\Action::make('addFesPerformer')
+                                ->label('出演者を追加')
+                                ->icon('heroicon-o-plus')
+                                ->color('gray')
+                                ->size('sm')
+                                ->url(fn ($livewire) => $livewire->addFesPerformerUrl()),
+                        ])
+                            // フェスを選んでいるときだけ（タイプ・フェスの欄は保存前の選択に合わせる）
+                            ->visible(fn ($livewire, Forms\Get $get) => $livewire instanceof \App\Filament\Resources\DbConcertResource\Pages\EditDbConcert && $livewire->canAddFesPerformer()
+                                && (string) $get('type') === '2' && $get('fes') && !($get('is_guest') && blank($get('guest_of'))))
                             ->columnSpanFull(),
                         TextInput::make('title')
                             ->label('タイトル')
@@ -81,6 +96,7 @@ class DbConcertResource extends Resource
                         Forms\Components\Checkbox::make('fes')
                             ->label('フェス')
                             ->default(true)
+                            ->live()
                             ->visible(fn (Forms\Get $get) => !AdminData::isMember() && (string) $get('type') === '2')
                             ->columnSpanFull(),
 
@@ -100,17 +116,20 @@ class DbConcertResource extends Resource
                             ->columnSpanFull(),
 
                         \App\Filament\Forms\TypedDate::make('date1', '開始日')
-                            ->required(),
+                            ->required()
+                            ->live(onBlur: true, condition: fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbConcertResource\Pages\CreateDbConcert),
 
                         // ツアーは開始日と終了日の両方が要る
                         \App\Filament\Forms\TypedDate::make('date2', '終了日')
                             ->required(fn (Forms\Get $get) => (string) $get('type') === '0')
                             ->validationMessages(['required' => 'ツアーは終了日も入力してください。'])
                             // 終了日は開始日より後の日だけ（1日だけのときは空）
-                            ->rules([\App\Filament\Forms\TypedDate::afterStart()]),
+                            ->rules([\App\Filament\Forms\TypedDate::afterStart()])
+                            ->live(onBlur: true, condition: fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbConcertResource\Pages\CreateDbConcert),
 
                         Forms\Components\Select::make('venue')
                             ->label('会場')
+                            ->live(condition: fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbConcertResource\Pages\CreateDbConcert)
                             ->searchable()
                             ->native(false)
                             ->options(function (Forms\Get $get) {
@@ -155,6 +174,7 @@ class DbConcertResource extends Resource
                     ->schema([
                         Textarea::make('schedule')
                             ->label('スケジュール')
+                            ->live(onBlur: true, condition: fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbConcertResource\Pages\CreateDbConcert)
                             ->rows(10)
                             ->columnSpanFull(),
 

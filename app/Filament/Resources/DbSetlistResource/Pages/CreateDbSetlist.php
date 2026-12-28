@@ -97,6 +97,14 @@ class CreateDbSetlist extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        // フェスのライブから開いて別のアーティストを選び、そのアーティストの同じフェスのライブがまだ無いとき（「new:元のライブ」）は、ここで作る
+        if (DbSetlistResource::fesSourceId($data['tour_id'] ?? null)) {
+            $created = DbSetlistResource::createFesTour($data['tour_id'], $this->form->getRawState()['_artist_id'] ?? null);
+            if (!$created) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['data.tour_id' => 'ライブを作れませんでした。']);
+            }
+            $data['tour_id'] = $created;
+        }
         // 「パターンを追加」から開いたときは、合わなかった曲をここで新しい曲として登録してつなぐ（保存するまで何も登録しない）
         if ($this->fromSlSetlistId && ($tour = \App\Models\DbConcert::find($data['tour_id'] ?? null))) {
             $state = $this->form->getRawState();
@@ -110,6 +118,9 @@ class CreateDbSetlist extends CreateRecord
             $data['_encore_groups'] = array_map(fn ($group) => ['songs' => $link((array) ($group['songs'] ?? []))] + (array) $group, (array) ($data['_encore_groups'] ?? []));
         }
 
+        // 曲を入れていない行は外す
+        $data['setlist'] = DbSetlistResource::withoutEmptySongs((array) ($data['setlist'] ?? []));
+        $data['_encore_groups'] = array_filter(array_map(fn ($group) => ['songs' => DbSetlistResource::withoutEmptySongs((array) ($group['songs'] ?? []))] + (array) $group, (array) ($data['_encore_groups'] ?? [])), fn ($group) => $group['songs'] !== []);
         $data = DbSetlistResource::mergeEncoreFormData($data);
         // 段・グループは一覧の「セットリストを追加」から渡されたもの。グループはその段のものだけ
         $data['row'] = max(1, (int) ($data['row'] ?? 1));

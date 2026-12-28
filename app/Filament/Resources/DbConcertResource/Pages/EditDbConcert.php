@@ -227,6 +227,23 @@ class EditDbConcert extends EditRecord
         return DbSetlistResource::getUrl('create', ['tour_id' => $this->record->getKey(), 'return_to_tour' => 1]);
     }
 
+    // フェスのライブ（出演者がまだ1組。2組からはイベントの編集画面）：アーティストの下に「出演者を追加」を出す
+    public function canAddFesPerformer(): bool
+    {
+        // タイプ・フェス・ゲスト出演は、画面で選んでいる値で見る（DbConcertResource の visible）
+        return !$this->isFesMode() && !AdminData::isMember();
+    }
+
+    // 「出演者を追加」の行き先：フェス名・開始日・終了日・会場・スケジュールを、このライブと同じにしたライブの作成画面（保存したらセットリストへ）
+    public function addFesPerformerUrl(): string
+    {
+        return DbConcertResource::getUrl('create', [
+            'fes_from' => $this->record->getKey(),
+            'same_dates' => 1,
+            'continue_to_setlist' => 1,
+        ]);
+    }
+
     // 「セットリスト」の欄：パターンが1つならその編集をそのまま（保存はこの画面の「変更を保存」で一緒に）、2つ以上ならパターンの一覧。
     // 枠の右上に「セットリストを追加」
     private function setlistSection(): ?Forms\Components\Section

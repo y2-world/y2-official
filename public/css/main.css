@@ -4609,7 +4609,8 @@ html {
     text-decoration: none;
 }
 
-.stamp-slot-title:hover {
+/* ホバーで色を変えるのはリンクのタイトルだけ（曲のページの Stamp の曲のはんこの曲名など、リンクでないものは変えない） */
+a.stamp-slot-title:hover {
     color: #667eea;
 }
 
@@ -4630,7 +4631,7 @@ html {
     font-weight: 400;
 }
 
-.stamp-slot.is-stamped .stamp-slot-title:hover {
+.stamp-slot.is-stamped a.stamp-slot-title:hover {
     color: #764ba2;
 }
 
@@ -7712,6 +7713,11 @@ tr.table-empty-row > td {
 
 .stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self:not([data-color-id=""]) .stamp-slot-frame::before {
     display: none;
+}
+
+/* リストが無く、曲のはんこだけのときは、下をあけない（上下の余白をそろえる） */
+.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self:last-child {
+    margin-bottom: 0;
 }
 
 /* 表記ごとの組（別曲として扱う表記がある曲の All）は、組の間をあける */

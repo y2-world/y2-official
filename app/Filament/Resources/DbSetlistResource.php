@@ -710,6 +710,23 @@ class DbSetlistResource extends Resource
         return array_keys($titles);
     }
 
+    // 曲を入れずに保存できる（何も入っていない行は保存のときに外す）。別表記・共演者などを入れた行は曲名が要る
+    public static function songRequired($livewire, $get): bool
+    {
+        foreach (['alternative_title', 'featuring', 'medley_title', 'daily_note'] as $key) {
+            if (trim((string) ($get($key) ?? '')) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static function withoutEmptySongs(array $items): array
+    {
+        return array_filter($items, fn ($item) => trim((string) ($item['song'] ?? '')) !== '');
+    }
+
     public static function splitEncoreForFormData(array $data): array
     {
         $items = array_values((array) ($data['encore'] ?? []));
@@ -740,7 +757,7 @@ class DbSetlistResource extends Resource
                 Forms\Components\Repeater::make('songs')->hiddenLabel()->extraAttributes(['class' => 'setlist-encore-songs'])->schema([
                     Forms\Components\Hidden::make('_uuid')->default(fn() => (string) \Illuminate\Support\Str::uuid()),
                     Forms\Components\Hidden::make('as_text'),
-                    Forms\Components\Select::make('song')->label('曲名')->required()
+                    Forms\Components\Select::make('song')->label('曲名')->required(fn ($livewire, Forms\Get $get) => static::songRequired($livewire, $get))
                         ->options(fn(Forms\Get $get) => static::songOptions($get('../../../../_artist_id')))
                         ->searchable()->native(false)->allowHtml()->live()
                         ->afterStateUpdated(fn($state, Forms\Set $set) => static::clearSongDetails($set, $state))
@@ -873,7 +890,8 @@ class DbSetlistResource extends Resource
                                 // アーティストを切り替えたら、今のツアー選択とスケジュール候補をクリアする。
                                 // さもないと、以前選んでいた別アーティストの tour_id が残り、
                                 // 例のように同名・近いタイトルのツアーが並ぶケースで「選んだのに変わらない」状態になる。
-                                $set('tour_id', null);
+                                // フェスのライブの「セットリストを追加」から開いたときは、そのアーティストの同じフェスのライブ（無ければ新しく作る「new:」）を選んでおく
+                                $set('tour_id', static::fesTourFor($state, $get('_fes_source')));
                                 $set('schedule_dates', []);
                                 // 一括入力のあとでアーティストを選んだ・変えたときは、一括入力で入った曲をそのアーティストで照らし合わせ直す
                                 static::rematchBulkSongs($get, $set);
@@ -893,15 +911,20 @@ class DbSetlistResource extends Resource
                             ->options(fn(Get $get) => AdminData::query('concert')->when(
                                 $get('_artist_id'),
                                 fn($q, $artistId) => $q->ofArtist($artistId)
-                            )->orderBy('date1', 'asc')->pluck('title', 'id'))
+                            )->orderBy('date1', 'asc')->pluck('title', 'id')->all() + static::fesNewOption($get('_artist_id'), $get('_fes_source')))
                             ->live()
-                            // 読み書きしてよいツアーだけ
-                            ->in(fn () => AdminData::query('concert')->pluck('id')->map(fn ($id) => (string) $id)->all())
+                            // 読み書きしてよいツアーだけ（フェスのライブから開いて別のアーティストを選んだときの「new:元のライブ」も）
+                            ->in(fn (Get $get) => array_merge(AdminData::query('concert')->pluck('id')->map(fn ($id) => (string) $id)->all(), array_map('strval', array_keys(static::fesNewOption($get('_artist_id'), $get('_fes_source'))))))
                             ->searchable()
                             ->native(false)
                             ->required()
                             ->hidden(fn ($livewire) => $livewire instanceof \App\Filament\Resources\DbSetlistResource\Embedded\EmbeddedSetlistForm)
                             ->dehydratedWhenHidden(),
+
+                        // 作成画面を開いたときのライブ（?tour_id=）。フェスのライブなら、別のアーティストを選んだときにそのアーティストの同じフェスのライブを使う・作る
+                        Forms\Components\Hidden::make('_fes_source')
+                            ->default(fn () => request()->query('tour_id'))
+                            ->dehydrated(false),
 
                         // 段・グループは画面に出さない（ライブ情報の編集画面のパターンの一覧で、ドラッグで動かす）。
                         // 一覧の段・グループの「セットリストを追加」から開いたときは、その段・グループに作る（作るときだけ使う。編集の保存では変えない）
@@ -920,8 +943,8 @@ class DbSetlistResource extends Resource
                             ->multiple()
                             ->searchable()
                             // ツアーのほかのパターン（どの段でも）で選んだ公演日は出さない（このパターンで選んでいる日は残す）
-                            ->options(fn (Get $get, $state, $record) => static::scheduleOptions($get('tour_id'), (array) $state, $record?->id, [$get('tab_artist_id'), $get('tab_label')]))
-                            ->visible(fn (Get $get) => count(static::scheduleOptions($get('tour_id'))) > 0)
+                            ->options(fn (Get $get, $state, $record) => static::scheduleOptions($get('tour_id'), (array) $state, static::fesSourceId($get('tour_id')) ? false : $record?->id, [$get('tab_artist_id'), $get('tab_label')]))
+                            // 常に出す。スケジュールが無い（ライブ情報の作成画面でまだライブが無いときも）ときは選択肢が空
                             ->live()
                             // 選んだ順ではなく、スケジュールの順（日付順）で保存する
                             ->dehydrateStateUsing(fn ($state, Get $get) => array_values(array_map(
@@ -942,7 +965,7 @@ class DbSetlistResource extends Resource
                             ->label('アーティスト・コーナー名')
                             // フェスのライブのときだけ（もう入っているパターンは、消せるようにフェスでなくても出す）
                             ->visible(function (Get $get, $record) {
-                                $tour = filled($get('tour_id')) ? AdminData::query('concert')->find($get('tour_id')) : null;
+                                $tour = filled($get('tour_id')) ? AdminData::query('concert')->find(static::fesSourceId($get('tour_id')) ?? $get('tour_id')) : static::draftTourModel();
 
                                 return ($tour && (int) $tour->type === 2 && !empty($tour->fes))
                                     || filled($record?->tab_artist_id) || filled($record?->tab_label);
@@ -995,7 +1018,7 @@ class DbSetlistResource extends Resource
                                     ->options(fn(Get $get) => static::songOptions($get('../../_artist_id')))
                                     ->searchable()
                                     ->native(false)
-                                    ->required()
+                                    ->required(fn ($livewire, Get $get) => static::songRequired($livewire, $get))
                                     ->allowHtml()
                                     ->live()
                                     ->afterStateUpdated(function ($state, $set) {
@@ -1268,10 +1291,102 @@ class DbSetlistResource extends Resource
         ];
     }
 
+    // フェスのライブの「セットリストを追加」から開いた作成画面（?tour_id= がフェスのライブ）で、別のアーティストを選んだとき：
+    // そのアーティストの同じフェスのライブがあればその id、無ければ「new:元のライブの id」（保存のときに作る）。フェスから開いていなければ null
+    public static function fesTourFor($artistId, $sourceId): int|string|null
+    {
+        $source = static::fesSourceTour($sourceId);
+        if (!$source || !$artistId) {
+            return null;
+        }
+        if ((int) $artistId === (int) $source->artist_id) {
+            return (int) $source->id;
+        }
+        $existing = static::fesTourOfArtist($source, (int) $artistId);
+
+        return $existing ? (int) $existing->id : 'new:' . $source->id;
+    }
+
+    // タイトルの選択肢に足す「new:元のライブ」（そのアーティストに同じフェスのライブがまだ無いときだけ）
+    public static function fesNewOption($artistId, $sourceId): array
+    {
+        $key = static::fesTourFor($artistId, $sourceId);
+
+        return is_string($key) ? [$key => static::fesSourceTour($sourceId)->title . '（新しく作成）'] : [];
+    }
+
+    // 「new:123」なら 123（作る元のフェスのライブ）
+    public static function fesSourceId($tourId): ?int
+    {
+        return is_string($tourId) && preg_match('/^new:(\d+)$/', $tourId, $m) ? (int) $m[1] : null;
+    }
+
+    // 「new:元のライブ」を、そのアーティストの同じフェスのライブにする（無ければ元のライブのタイトル・タイプ・フェス・日付・会場・スケジュールで作る）。作ったライブの id
+    public static function createFesTour($tourId, $artistId): ?int
+    {
+        $sourceId = static::fesSourceId($tourId);
+        $source = $sourceId && !AdminData::isMember() ? \App\Models\DbConcert::find($sourceId) : null;
+        if (!$source || !$artistId || (int) $source->type !== 2 || !$source->fes) {
+            return null;
+        }
+        $existing = static::fesTourOfArtist($source, (int) $artistId);
+        if ($existing) {
+            return (int) $existing->id;
+        }
+
+        return (int) \App\Models\DbConcert::create([
+            'artist_id' => (int) $artistId,
+            'title' => $source->title,
+            'type' => $source->type,
+            'fes' => true,
+            'is_guest' => false,
+            'date1' => $source->date1,
+            'date2' => $source->date2,
+            'venue' => $source->venue,
+            'schedule' => $source->schedule,
+        ])->id;
+    }
+
+    // 作成画面を開いたときのライブ（_fes_source。?tour_id=）が、フェスのライブ（タイプ 2・フェス）ならそのライブ（マイページの人は対象外）
+    private static function fesSourceTour($sourceId): ?\App\Models\DbConcert
+    {
+        static $cache = [];
+        $id = (int) $sourceId;
+        if (!$id || AdminData::isMember()) {
+            return null;
+        }
+
+        return $cache[$id] ??= (function () use ($id) {
+            $tour = \App\Models\DbConcert::find($id);
+
+            return $tour && (int) $tour->type === 2 && $tour->fes ? $tour : null;
+        })();
+    }
+
+    // そのアーティストの、同じフェス（タイトルが同じ）のライブ
+    private static function fesTourOfArtist(\App\Models\DbConcert $source, int $artistId): ?\App\Models\DbConcert
+    {
+        $key = \App\Support\FesLineup::key($source->title);
+
+        return \App\Models\DbConcert::where('artist_id', $artistId)->get()
+            ->first(fn ($c) => \App\Support\FesLineup::key($c->title) === $key);
+    }
+
     // ツアーのスケジュールの公演（parseScheduleEntries。同じ日に何回かあるときは「1部」「2部」も）
+    // ライブ情報の作成画面の中のセットリスト（まだライブが無い）で使う、入力中のライブ情報（スケジュール・開始日・終了日・会場・タイプ・フェス）
+    public static ?array $draftTour = null;
+
+    public static function draftTourModel(): ?\App\Models\DbConcert
+    {
+        return static::$draftTour === null ? null : (new \App\Models\DbConcert)->forceFill(static::$draftTour);
+    }
+
     public static function scheduleEntries($tourId): array
     {
-        $concert = $tourId ? AdminData::query('concert')->find($tourId) : null;
+        // まだ作っていないフェスのライブ（「new:元のライブ」）は、元のライブのスケジュール
+        $tourId = static::fesSourceId($tourId) ?? $tourId;
+        // ライブ情報の作成画面の中では、入力中のスケジュール（無ければ入力中の開始日〜終了日と会場）
+        $concert = $tourId ? AdminData::query('concert')->find($tourId) : static::draftTourModel();
 
         return $concert ? $concert->parseScheduleEntries() : [];
     }
@@ -1284,6 +1399,7 @@ class DbSetlistResource extends Resource
     public static function scheduleOptions($tourId, array $selected = [], $patternId = false, array $tab = [null, null]): array
     {
         $schedule = static::scheduleEntries($tourId);
+        $tourId = static::fesSourceId($tourId) ? null : $tourId;
         $taken = [];
         if ($patternId !== false && $tourId) {
             $tabKey = fn ($artistId, $label) => filled(trim((string) $label)) ? 'l:' . trim((string) $label) : ($artistId ? 'a:' . $artistId : '');
