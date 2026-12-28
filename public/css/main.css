@@ -7666,3 +7666,17 @@ tr.table-empty-row > td {
         line-height: 19px;
     }
 }
+
+/* 曲のページの Analyze の Stamp：この曲と、この曲が入っているリストを Hanko の表で（db_songs/_analyze）。押す演出はスタンプ帳と同じ（stats/_stamp_book_script） */
+.stamp-book.is-hanko.song-stamp-mini {
+    padding: 16px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+
+/* 「済」は1文字なので、LIVE より大きく */
+.stamp-book.is-hanko.song-stamp-mini .stamp-mark.is-complete-mark .stamp-mark-text {
+    font-size: 0.95rem;
+    letter-spacing: 0;
+    font-weight: 700;
+}

@@ -38,11 +38,28 @@
         'Not Heard For' => $songListens['since_years'] >= 1 ? e($years($songListens['since_years'])) : null,
     ]) : [];
 @endphp
+@php
+    // General（この曲のライブでの演奏）と Personal（聴いた記録・Stamp）に分ける。両方あるときだけ General / Personal のタブを出す（ライブのページの Analyze と同じ形）
+    $listenGaps = $songListens['gaps'] ?? [];
+    $hasGeneral = count($overviewRows) || count($songStats['gaps']);
+    $hasPersonal = count($listenRows) || count($listenGaps) || !empty($songStamp) || !empty($songStampLists);
+    $analyzeSplit = $hasGeneral && $hasPersonal;
+@endphp
 <div class="live-stats song-analyze">
 
-{{-- 項目と値の2列の表（Overview・聴いた記録） --}}
-@foreach ([['rows' => $overviewRows, 'icon' => 'fa-chart-simple', 'title' => 'Overview', 'desc' => 'この曲のライブでの演奏'],
-           ['rows' => $listenRows, 'icon' => 'fa-headphones', 'title' => $listensLabel ?? 'My Listens', 'desc' => 'この曲を生で聴いた記録']] as $section)
+@if ($analyzeSplit)
+    {{-- 表記のタブ（songs._analyze_titles）の中では、表記のタブの下に出す --}}
+    <div class="live-analyze-tabs {{ !empty($analyzeInTitles) ? 'is-nested' : '' }}" style="display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;">
+        @foreach (['general' => 'General', 'personal' => 'Personal'] as $analyzeKey => $analyzeLabel)
+            <button type="button" class="live-analyze-tab-btn{{ $analyzeKey === 'general' ? ' is-active' : '' }}" data-analyze-tab="{{ $analyzeKey }}">{{ $analyzeLabel }}</button>
+        @endforeach
+    </div>
+    @include('stats._analyze_tabs_assets')
+@endif
+
+<div @if ($analyzeSplit) data-analyze-panel="general" @endif>
+{{-- Overview（項目と値の2列の表） --}}
+@foreach ([['rows' => $overviewRows, 'icon' => 'fa-chart-simple', 'title' => 'Overview', 'desc' => 'この曲のライブでの演奏']] as $section)
     @if (count($section['rows']))
     <div class="stats-section visible">
         <h2 class="section-title"><i class="fas {{ $section['icon'] }}"></i> {{ $section['title'] }}
@@ -62,29 +79,6 @@
     </div>
     @endif
 @endforeach
-
-@php $listenGaps = $songListens['gaps'] ?? []; @endphp
-@if (count($listenGaps))
-<div class="stats-section visible">
-    <h2 class="section-title"><i class="fas fa-hand-sparkles"></i> Welcome Back
-    <span class="section-title-desc">前に聴いてから何年ぶりに聴いたか (1年以上)</span></h2>
-    <div class="stats-table-container">
-        <table class="stats-table">
-            <thead><tr><th class="rank-col">Rank</th><th>Title</th><th class="count-col">Years</th></tr></thead>
-            <tbody>
-                @foreach ($listenGaps as $index => $gap)
-                <tr @if ($index >= $shown) data-more="1" style="display: none;" @endif>
-                    <td class="rank-col">{!! $topicRank($listenGaps, $index, 'years') !!}</td>
-                    <td style="font-size: 0.85em; line-height: 1.8;"><div>{!! $showLink($gap['from']) !!}</div><div>→ {!! $showLink($gap['to']) !!}</div></td>
-                    <td class="count-col"><span class="count-badge">{{ $years($gap['years']) }}</span></td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-        @include('stats._show_more', ['count' => count($listenGaps), 'limit' => $shown])
-    </div>
-</div>
-@endif
 
 @if (count($songStats['gaps']))
 <div class="stats-section visible">
@@ -107,6 +101,86 @@
     </div>
 </div>
 @endif
+</div>
 
+<div @if ($analyzeSplit) data-analyze-panel="personal" hidden @endif>
+{{-- 聴いた記録（項目と値の2列の表） --}}
+@foreach ([['rows' => $listenRows, 'icon' => 'fa-headphones', 'title' => $listensLabel ?? 'My Listens', 'desc' => 'この曲を生で聴いた記録']] as $section)
+    @if (count($section['rows']))
+    <div class="stats-section visible">
+        <h2 class="section-title"><i class="fas {{ $section['icon'] }}"></i> {{ $section['title'] }}
+        <span class="section-title-desc">{{ $section['desc'] }}</span></h2>
+        <div class="stats-table-container">
+            <table class="stats-table">
+                <tbody>
+                    @foreach ($section['rows'] as $label => $value)
+                    <tr>
+                        <td style="width: 38%; color: #718096; font-size: 0.85em; white-space: nowrap;">{{ $label }}</td>
+                        <td>{!! $value !!}</td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
+@endforeach
+
+{{-- Stamp：この曲が入っているスタンプ帳のリスト（Singles・アルバム・Themes）。リストの曲をすべて聴いていたら、Hanko のはんこを押す（DbSongController の $songStampLists。Yuki のときだけ） --}}
+@if (!empty($songStamp) || !empty($songStampLists))
+<div class="stats-section visible">
+    <h2 class="section-title"><i class="fas fa-stamp"></i> Stamp
+    <span class="section-title-desc">この曲が入っているスタンプリスト</span></h2>
+    <div class="stamp-book is-hanko song-stamp-mini">
+        <div class="stamp-hanko-head" aria-hidden="true"><span>印</span><span>タイトル</span></div>
+        {{-- 曲の欄：スタンプ帳と同じはんこ（聴いていなければ空欄） --}}
+        @if (!empty($songStamp))
+            @php $stamp = $songStamp; @endphp
+            <div class="stamp-slot {{ $stamp['done'] ? 'is-stamped' : '' }} {{ $stamp['never_performed'] ? 'is-never-performed' : '' }} {{ $stamp['fes_only'] ? 'is-fes-only' : '' }} {{ !empty($stamp['hikigatari_only']) ? 'is-hikigatari-only' : '' }} {{ !empty($stamp['stamp_layers']) ? 'is-first-' . $stamp['stamp_layers'][0]['kind'] : '' }}"
+                data-color-id="{{ $stamp['color_id'] ?? '' }}" @if (!empty($stamp['color'])) style="--stamp-deco: {{ $stamp['color'] }};" @endif>
+                <div class="stamp-slot-frame js-stamp-tap" @if ($stamp['never_performed']) title="ライブで演奏されたことがない曲です" @endif>
+                    @if ($stamp['done'])
+                        @include('stats._stamp_marks')
+                    @endif
+                </div>
+                <span class="stamp-slot-title">{{ $stamp['base_title'] ?? $stamp['title'] }}</span>
+            </div>
+        @endif
+        @foreach ($songStampLists as $list)
+            @php $completed = $list['total'] > 0 && $list['done'] === $list['total']; @endphp
+            <div class="stamp-slot {{ $completed ? 'is-stamped' : '' }}" @if (!empty($list['color'])) style="--stamp-deco: {{ $list['color'] }};" @endif>
+                <div class="stamp-slot-frame js-stamp-tap">
+                    @if ($completed)
+                        <div class="stamp-mark is-complete-mark"><span class="stamp-mark-text">済</span></div>
+                    @endif
+                </div>
+                <a href="{{ $list['url'] }}" class="stamp-slot-title">{{ $list['title'] }}</a><span class="stamp-slot-credit">{{ $list['done'] }} / {{ $list['total'] }}</span>
+            </div>
+        @endforeach
+    </div>
+</div>
+@endif
+@if (count($listenGaps))
+<div class="stats-section visible">
+    <h2 class="section-title"><i class="fas fa-hand-sparkles"></i> Welcome Back
+    <span class="section-title-desc">前に聴いてから何年ぶりに聴いたか (1年以上)</span></h2>
+    <div class="stats-table-container">
+        <table class="stats-table">
+            <thead><tr><th class="rank-col">Rank</th><th>Title</th><th class="count-col">Years</th></tr></thead>
+            <tbody>
+                @foreach ($listenGaps as $index => $gap)
+                <tr @if ($index >= $shown) data-more="1" style="display: none;" @endif>
+                    <td class="rank-col">{!! $topicRank($listenGaps, $index, 'years') !!}</td>
+                    <td style="font-size: 0.85em; line-height: 1.8;"><div>{!! $showLink($gap['from']) !!}</div><div>→ {!! $showLink($gap['to']) !!}</div></td>
+                    <td class="count-col"><span class="count-badge">{{ $years($gap['years']) }}</span></td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+        @include('stats._show_more', ['count' => count($listenGaps), 'limit' => $shown])
+    </div>
+</div>
+@endif
+</div>
 
 </div>

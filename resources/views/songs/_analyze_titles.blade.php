@@ -13,7 +13,7 @@
 </div>
 @foreach ($analyzeTitles as $i => $analyzeTitle)
     <div data-analyze-title-panel="{{ $i }}" style="display: {{ $i === $analyzeOpen ? 'block' : 'none' }};">
-        @include('db_songs._analyze', ['songStats' => $analyzeTitle['songStats'], 'songListens' => $analyzeTitle['songListens'], 'listensLabel' => $listensLabel])
+        @include('db_songs._analyze', ['songStats' => $analyzeTitle['songStats'], 'songListens' => $analyzeTitle['songListens'], 'listensLabel' => $listensLabel, 'analyzeInTitles' => true])
     </div>
 @endforeach
 <script>

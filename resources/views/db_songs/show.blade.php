@@ -204,3 +204,10 @@
         </div>
     </div>
 @endsection
+
+{{-- Analyze の Stamp：スタンプ帳と同じく、画面に入ったら押し、タップで押し直す --}}
+@if (!empty($songStamp) || !empty($songStampLists))
+@section('page-script')
+@include('stats._stamp_book_script')
+@endsection
+@endif
