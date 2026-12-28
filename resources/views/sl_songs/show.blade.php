@@ -88,7 +88,7 @@
                 {{-- 最初のタブは Yuki's Live Attendances（URL の ?tab= なし）。Analyze の #・Previous/Next は Yuki's Live Attendances と同じ --}}
                 @include('songs._tabs', ['openTab' => $initialTab, 'songTabs' => array_values(array_filter([
                     $hasLivePerformancesTab ? ['key' => 'performances', 'target' => 'live-performances-panel', 'label' => 'Live Performances', 'query' => 'performances', 'number' => 'song-number-performances', 'nav' => 'song-nav-performances'] : null,
-                    ['key' => 'mine', 'target' => 'second-tab-panel', 'label' => "Yuki's Live Attendances", 'query' => null, 'number' => 'song-number-mine', 'nav' => 'song-nav-mine', 'keepTab' => true],
+                    ['key' => 'mine', 'target' => 'second-tab-panel', 'label' => "Yuki's Live Attendances", 'query' => null, 'number' => 'song-number-mine', 'nav' => 'song-nav-mine', 'keepTab' => true, 'doubleEncore' => $setlists->isNotEmpty()],
                     $hasAnalyzeTab ? ['key' => 'analyze', 'target' => 'song-analyze-panel', 'label' => 'Analyze', 'query' => 'analyze', 'number' => 'song-number-mine', 'nav' => 'song-nav-mine', 'keepTab' => true, 'filters' => false] : null,
                 ]))])
 
@@ -97,7 +97,7 @@
                 @include('songs._title_filter', ['songTitle' => $song->title, 'showDoubleEncoreToggle' => $isHikigatariArtist])
                 </div>
                 <div class="song-list-filters" @if ($initialTab === 'analyze') style="display: none;" @endif>
-                @include('songs._double_encore_toggle')
+                @include('songs._double_encore_toggle', ['hideDoubleEncore' => $initialTab === 'mine' && $setlists->isEmpty()])
                 </div>
                 @if ($hasLivePerformancesTab)
                     <div id="live-performances-panel" style="display: {{ $initialTab === 'performances' ? 'block' : 'none' }};">

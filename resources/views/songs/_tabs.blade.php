@@ -2,7 +2,8 @@
      $songTabs：[['key' => タブの名前, 'target' => 中身の要素の id, 'label' => 見出し, 'query' => URL の ?tab= の値（null ならクエリを外す＝最初のタブ）,
                   'number' => このタブで出す #（曲番）の要素のクラス, 'nav' => このタブで出す Previous/Next の要素のクラス,
                   'keepTab' => true なら、その Previous/Next のリンクにもこのタブの ?tab= を付ける（同じ Previous/Next を使うタブどうしで、移った先も同じタブで開くため）,
-                  'filters' => false なら表記・DOUBLE ENCORE の絞り込み（.song-list-filters）を隠す], ...]
+                  'filters' => false なら表記・DOUBLE ENCORE の絞り込み（.song-list-filters）を隠す,
+                  'doubleEncore' => false なら「DOUBLE ENCOREを除く」だけ隠す（参加記録が無いタブ）], ...]
      $openTab：開いているタブの key。中身・#・Previous/Next の最初の表示は、ページの側で開いているタブに合わせておく --}}
 {{-- 大きさ・位置はライブのページのタブ（mypage.attendances._live_tabs）と同じ：文字 0.8rem・余白 上下6px 左右16px、真ん中、紫の帯から 27px 下、下も 27px --}}
 <div class="song-performance-tabs song-tabs-bar" data-song-tabs='@json($songTabs)' style="display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; margin-bottom: 27px;">
@@ -64,6 +65,7 @@ document.addEventListener('click', function (e) {
     show(tab.number && '.' + tab.number, '');
     show(tab.nav && '.' + tab.nav, 'flex');
     show('.song-list-filters', tab.filters === false ? 'none' : '');
+    show('.double-encore-toggle', tab.doubleEncore === false ? 'none' : 'flex');
 
     var withTab = function (href) {
         var url = new URL(href, window.location.href);

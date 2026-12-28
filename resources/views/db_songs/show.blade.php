@@ -83,7 +83,7 @@
         @if ($hasSongTabs)
             @include('songs._tabs', ['openTab' => $isSecondTab ? 'second' : $initialTab, 'songTabs' => array_values(array_filter([
                 ['key' => 'performances', 'target' => 'live-performances-panel', 'label' => 'Live Performances', 'query' => null, 'number' => 'song-number-performances', 'nav' => 'song-nav-performances', 'keepTab' => true],
-                $secondTab ? ['key' => 'second', 'target' => 'second-tab-panel', 'label' => $secondTabLabel, 'query' => 'mine', 'number' => 'song-number-second', 'nav' => 'song-nav-second'] : null,
+                $secondTab ? ['key' => 'second', 'target' => 'second-tab-panel', 'label' => $secondTabLabel, 'query' => 'mine', 'number' => 'song-number-second', 'nav' => 'song-nav-second', 'doubleEncore' => $secondTabSetlists->isNotEmpty()] : null,
                 !empty($songStats) ? ['key' => 'analyze', 'target' => 'song-analyze-panel', 'label' => 'Analyze', 'query' => 'analyze', 'number' => 'song-number-performances', 'nav' => 'song-nav-performances', 'keepTab' => true, 'filters' => false] : null,
             ]))])
         @else
@@ -95,7 +95,7 @@
         @include('songs._title_filter', ['songTitle' => $songs->title, 'showDoubleEncoreToggle' => $isHikigatariArtist])
         </div>
         <div class="song-list-filters" @if ($initialTab === 'analyze') style="display: none;" @endif>
-        @include('songs._double_encore_toggle')
+        @include('songs._double_encore_toggle', ['hideDoubleEncore' => $isSecondTab && $secondTabSetlists->isEmpty()])
         </div>
         <div id="live-performances-panel" style="display: {{ $initialTab !== 'performances' ? 'none' : 'block' }};">
             @include('songs._performance_tours', ['tourUrl' => fn ($tour) => route('live.show', ['id' => $tour->id, 'from' => 'song-' . $songs->id])])

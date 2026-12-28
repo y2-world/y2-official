@@ -6564,9 +6564,9 @@ a.setlist-card:hover {
     background: radial-gradient(circle, rgba(139, 90, 43, 0.07), rgba(139, 90, 43, 0) 70%);
 }
 
-/* テーマ：Stamps の枠の色と同じ色を、Hanko では行の左の帯にする */
+/* テーマ：Stamps の枠の色と同じ色を、Hanko では印の欄の内側を四角く囲む（罫線の内側なので、上下の行の罫線とは重ならない） */
 .stamp-book.is-hanko .stamp-slot:not([data-color-id=""]) .stamp-slot-frame {
-    box-shadow: inset 5px 0 0 var(--stamp-deco);
+    box-shadow: inset 0 0 0 3px var(--stamp-deco);
 }
 
 /* テーマで絞り込んだときは、台紙の枠をその色に（Stamps と同じ） */
@@ -6626,23 +6626,17 @@ a.setlist-card:hover {
     45%, 100% { transform: translateX(440%); }
 }
 
-/* Hanko：行の左の帯を金属の模様に（光は流さない） */
+/* Hanko：印の欄の内側の四角を、Stamps と同じ3段の縁取りに（光は流さない） */
 .stamp-book.is-hanko .stamp-slot[style*="#d4af37"]:not([data-color-id=""]) .stamp-slot-frame,
 .stamp-book.is-hanko .stamp-slot[style*="#a8adb4"]:not([data-color-id=""]) .stamp-slot-frame,
 .stamp-book.is-hanko .stamp-slot[style*="#b0703c"]:not([data-color-id=""]) .stamp-slot-frame {
-    box-shadow: none;
+    box-shadow: inset 0 0 0 1px var(--stamp-metal-dark), inset 0 0 0 2px var(--stamp-deco), inset 0 0 0 3px var(--stamp-metal-light);
 }
 
 .stamp-book.is-hanko .stamp-slot[style*="#d4af37"]:not([data-color-id=""]) .stamp-slot-frame::before,
 .stamp-book.is-hanko .stamp-slot[style*="#a8adb4"]:not([data-color-id=""]) .stamp-slot-frame::before,
 .stamp-book.is-hanko .stamp-slot[style*="#b0703c"]:not([data-color-id=""]) .stamp-slot-frame::before {
-    left: 0;
-    width: 5px;
-    z-index: 1;
-    background: var(--stamp-metal);
-    background-size: 100% 60px;
-    animation: none;
-    transform: none;
+    display: none;
 }
 
 /* 選んだバージョンとは違う表記で出ているとき（その盤で絞り込んだとき）は、テーマの枠の色を付けない */
@@ -7701,6 +7695,22 @@ tr.table-empty-row > td {
     margin: 0 14px;
     font-size: 1.05rem;
     font-weight: 500;
+}
+
+/* 曲のはんこの枠にテーマの色があるときは、行の左の帯ではなく、丸い枠をその色の輪にする。金・銀・銅は Stamps と同じ3段の縁取り（光は流さない） */
+.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self:not([data-color-id=""]) .stamp-slot-frame {
+    border-color: transparent;
+    box-shadow: 0 0 0 3px var(--stamp-deco);
+}
+
+.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self[style*="#d4af37"]:not([data-color-id=""]) .stamp-slot-frame,
+.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self[style*="#a8adb4"]:not([data-color-id=""]) .stamp-slot-frame,
+.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self[style*="#b0703c"]:not([data-color-id=""]) .stamp-slot-frame {
+    box-shadow: 0 0 0 1px var(--stamp-metal-light), 0 0 0 2px var(--stamp-deco), 0 0 0 3px var(--stamp-metal-dark), inset 0 0 0 1px var(--stamp-metal-light);
+}
+
+.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self:not([data-color-id=""]) .stamp-slot-frame::before {
+    display: none;
 }
 
 /* 「済」は1文字なので、LIVE より大きく */
