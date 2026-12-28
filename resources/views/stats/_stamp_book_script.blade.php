@@ -374,11 +374,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
             const slot = pickingSlot;
-            const colorId = choice.dataset.colorId;
-            // 選択中の色付けを、前に選んでいたものから今選んだものへ移す（少し見せてから閉じる）
+            // 選んでいるテーマをもう一度押したときは、テーマを外す（「なし」の選択肢は置かない）
+            const removing = choice.classList.contains('is-current');
+            const colorId = removing ? '' : choice.dataset.colorId;
+            // 選択中の色付けを、前に選んでいたものから今選んだものへ移す（外すときは何も選んでいない形に。少し見せてから閉じる）
             const choices = Array.from(pickModal.querySelectorAll('.js-stamp-deco-choice'));
             const previous = choices.find(function (c) { return c.classList.contains('is-current'); });
-            choices.forEach(function (c) { c.classList.toggle('is-current', c === choice); });
+            choices.forEach(function (c) { c.classList.toggle('is-current', !removing && c === choice); });
             const shownAt = Date.now();
             saveStampMark(slot, { color_id: colorId ? Number(colorId) : null }).then(function () {
                 slot.dataset.colorId = colorId;

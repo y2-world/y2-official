@@ -71,9 +71,7 @@
                         <span class="stamp-deco-swatch" data-color="{{ $color->color }}" style="background: {{ $color->color }};"></span>{{ $color->label }}
                     </button>
                 @endforeach
-                <button type="button" class="stamp-deco-choice js-stamp-deco-choice" data-color-id="" data-color="" data-label="">
-                    <span class="stamp-deco-swatch stamp-deco-swatch--none"></span>なし
-                </button>
+                {{-- 「なし」は置かない。選んでいるテーマをもう一度押すと外れる（バージョンと同じ） --}}
             </div>
         </div>
     </div>
