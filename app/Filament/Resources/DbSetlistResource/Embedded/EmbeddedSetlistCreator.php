@@ -67,7 +67,7 @@ class EmbeddedSetlistCreator extends CreateDbSetlist implements EmbeddedSetlistF
 
     // ライブ情報の編集画面の「変更を保存」、作成画面の「作成」（tourId に作ったライブ。another は「保存して次を作成」）から
     #[On('save-embedded-setlist-new')]
-    public function saveFromLiveInfo(?int $tourId = null, bool $another = false): void
+    public function saveFromLiveInfo(?int $tourId = null, bool $another = false, ?string $redirectTo = null): void
     {
         if ($this->forNewTour) {
             if (!$tourId) {
@@ -80,6 +80,8 @@ class EmbeddedSetlistCreator extends CreateDbSetlist implements EmbeddedSetlistF
         if ($this->isEmpty()) {
             if ($this->forNewTour) {
                 $another ? $this->resetForNewTour() : $this->redirect($this->getRedirectUrl());
+            } elseif ($redirectTo) {
+                $this->redirect($redirectTo);
             }
 
             return;

@@ -11,12 +11,16 @@ class EmbeddedSetlistEditor extends EditDbSetlist implements EmbeddedSetlistForm
 {
     protected static string $view = 'filament.embedded.setlist-editor';
 
+    // redirectTo：保存したあとに移る先（フェスの出演者1組分の画面から保存したときの、イベントの編集画面）
     #[On('save-embedded-setlist')]
-    public function saveFromLiveInfo(): void
+    public function saveFromLiveInfo(?string $redirectTo = null): void
     {
         // 「保存しました」はライブ情報の側で出すので、ここでは出さない。入力に誤りがあれば、それを知らせる（誤りの中身は欄の下に出る）
         try {
             $this->save(shouldRedirect: false, shouldSendSavedNotification: false);
+            if ($redirectTo) {
+                $this->redirect($redirectTo);
+            }
         } catch (\Illuminate\Validation\ValidationException $e) {
             \Filament\Notifications\Notification::make()
                 ->title('セットリストを保存できませんでした')

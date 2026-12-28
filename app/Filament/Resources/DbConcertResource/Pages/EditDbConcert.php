@@ -270,13 +270,19 @@ class EditDbConcert extends EditRecord
 
     protected function afterSave(): void
     {
+        // フェスの出演者1組分の画面（?single=1）から保存したら、イベントの編集画面（出演者の一覧）に戻る。
+        // 中のセットリストがあるときは、その保存が済んでから移る（ここで移ると、保存の合図が届かない）
+        $back = $this->singleMode ? static::getResource()::getUrl('edit', ['record' => $this->record]) : null;
         // パターンが1つのときは、この画面の中のセットリストも保存する
         if (!$this->isFesMode() && $this->patternCount() === 1) {
-            $this->dispatch('save-embedded-setlist')->to(EmbeddedSetlistEditor::class);
-        }
-        // まだ無いときは、この画面で入れた1件目のセットリストを作る（何も入れていなければ作らない）
-        if (!$this->isFesMode() && $this->patternCount() === 0) {
-            $this->dispatch('save-embedded-setlist-new')->to(EmbeddedSetlistCreator::class);
+            $this->dispatch('save-embedded-setlist', redirectTo: $back)->to(EmbeddedSetlistEditor::class);
+        } elseif (!$this->isFesMode() && $this->patternCount() === 0) {
+            // まだ無いときは、この画面で入れた1件目のセットリストを作る（何も入れていなければ作らない）
+            $this->dispatch('save-embedded-setlist-new', redirectTo: $back)->to(EmbeddedSetlistCreator::class);
+        } elseif ($back) {
+            $this->redirect($back);
+
+            return;
         }
 
         // 混合フェスにしたら、元の編集画面で開き直す
