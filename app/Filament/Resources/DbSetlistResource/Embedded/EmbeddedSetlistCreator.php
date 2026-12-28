@@ -27,6 +27,12 @@ class EmbeddedSetlistCreator extends CreateDbSetlist implements EmbeddedSetlistF
         $this->embeddedTourId = (int) $embeddedTourId;
         $this->forNewTour = $this->embeddedTourId === 0;
         abort_unless($this->forNewTour || AdminData::query('concert')->whereKey($this->embeddedTourId)->exists(), 404);
+        // フェスの「出演者を追加」から開いたときは、作成画面に入れたのと同じ値（CreateDbConcert::mount）から始める。日付などを変えたら setTourInfo で入れ替わる
+        if ($this->forNewTour && request()->filled('fes_from') && ($fes = \App\Models\DbConcert::find(request()->integer('fes_from')))) {
+            $this->draftTour = ['type' => '2', 'fes' => (bool) $fes->fes] + (request()->boolean('same_dates')
+                ? ['schedule' => $fes->schedule, 'date1' => \App\Filament\Forms\TypedDate::parse($fes->date1), 'date2' => \App\Filament\Forms\TypedDate::parse($fes->date2), 'venue' => $fes->venue ?: null]
+                : ['schedule' => null, 'date1' => \App\Filament\Forms\TypedDate::parse(request()->query('date')), 'date2' => null, 'venue' => (string) request()->query('venue') ?: null]);
+        }
         $this->useDraftTour();
 
         parent::mount();
@@ -34,8 +40,7 @@ class EmbeddedSetlistCreator extends CreateDbSetlist implements EmbeddedSetlistF
         $tour = $this->forNewTour ? null : AdminData::query('concert')->find($this->embeddedTourId);
         $this->form->fill(array_merge($this->form->getRawState(), [
             '_artist_id' => $this->forNewTour ? ($artistId ?: null) : $tour?->artist_id,
-            // 作成画面でまだライブが無いときは空（公演日の選択肢も空）。フェスの「出演者を追加」から開いたときは、元のライブ（「new:元のライブ」）のスケジュールから選べる
-            'tour_id' => $this->forNewTour ? (request()->filled('fes_from') ? 'new:' . request()->integer('fes_from') : null) : (string) $this->embeddedTourId,
+            'tour_id' => $this->forNewTour ? null : (string) $this->embeddedTourId,
             'row' => 1,
         ]));
     }
@@ -131,6 +136,12 @@ class EmbeddedSetlistCreator extends CreateDbSetlist implements EmbeddedSetlistF
         return $songs->every(fn ($item) => blank($item['song'] ?? null))
             && blank($state['subtitle'] ?? null)
             && empty(array_filter((array) ($state['schedule_dates'] ?? [])));
+    }
+
+    // 「作成しました」「保存しました」はライブ情報の側で出すので、ここでは出さない（2つ出ないように）
+    protected function getCreatedNotification(): ?\Filament\Notifications\Notification
+    {
+        return null;
     }
 
     // 作ったら、ライブ情報の編集画面を開き直す
