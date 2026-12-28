@@ -548,7 +548,8 @@ class MyPageStatsController extends Controller
                 'hikigatari_only' => isset($hikigatariDbSongIds[$song->id]),
                 'stamp_layers' => \App\Support\StampLayers::order($firstDates[$song->id] ?? [], isset($fesOnlyDbSongIds[$song->id]), isset($hikigatariDbSongIds[$song->id])),
                 'filter_keys' => $this->stampFilterKeys($song->id, $stampFilters),
-                'track_titles' => $this->stampTrackTitles($song->id, $stampFilters),
+                // Singles で絞り込んだときは曲名のまま（シングルの表記にしない）
+                'track_titles' => \Illuminate\Support\Arr::except($this->stampTrackTitles($song->id, $stampFilters), 'single'),
                 'versions' => $this->stampVersions($song->id, $stampFilters, $performed[$song->id]['performed_titles'] ?? []),
                 'track_orders' => $this->stampTrackOrders($song->id, $stampFilters),
             ];
@@ -622,7 +623,8 @@ class MyPageStatsController extends Controller
                 'fes_only' => isset($fesOnlyUserSongIds[$song->id]),
                 'stamp_layers' => \App\Support\StampLayers::order($firstDates[$song->id] ?? [], isset($fesOnlyUserSongIds[$song->id]), false),
                 'filter_keys' => $this->stampFilterKeys($song->id, $stampFilters),
-                'track_titles' => $this->stampTrackTitles($song->id, $stampFilters),
+                // Singles で絞り込んだときは曲名のまま（シングルの表記にしない）
+                'track_titles' => \Illuminate\Support\Arr::except($this->stampTrackTitles($song->id, $stampFilters), 'single'),
                 'versions' => $this->stampVersions($song->id, $stampFilters, $performed[$song->id]['performed_titles'] ?? []),
                 'track_orders' => $this->stampTrackOrders($song->id, $stampFilters),
             ];

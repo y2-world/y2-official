@@ -1570,7 +1570,8 @@ class StatsController extends Controller
                 'hikigatari_only' => !empty($hikigatariDbSongIds[$song->id]),
                 'stamp_layers' => \App\Support\StampLayers::order($firstDatesDb[$song->id] ?? [], isset($fesOnlyDbSongIds[$song->id]), !empty($hikigatariDbSongIds[$song->id])),
                 'filter_keys' => $this->stampFilterKeys($song->id, $stampFilters),
-                'track_titles' => $this->stampTrackTitles($song->id, $stampFilters),
+                // Singles で絞り込んだときは曲名のまま（シングルの表記にしない）。シングルの表記は長押しのバージョンには出す
+                'track_titles' => \Illuminate\Support\Arr::except($this->stampTrackTitles($song->id, $stampFilters), 'single'),
                 'versions' => $this->stampVersions($song->id, $stampFilters, $performed[$song->id]['performed_titles'] ?? []),
                 'track_orders' => $this->stampTrackOrders($song->id, $stampFilters),
             ];
@@ -1716,7 +1717,8 @@ class StatsController extends Controller
                     'fes_only' => isset($heardFes[$key]) && !isset($heardNormal[$key]),
                     'hikigatari_only' => false,
                     'filter_keys' => $this->stampFilterKeys($song->id, $stampFilters),
-                    'track_titles' => $this->stampTrackTitles($song->id, $stampFilters),
+                    // Singles で絞り込んだときは曲名のまま（シングルの表記にしない）。シングルの表記は長押しのバージョンには出す
+                'track_titles' => \Illuminate\Support\Arr::except($this->stampTrackTitles($song->id, $stampFilters), 'single'),
                     'versions' => $this->stampVersions($song->id, $stampFilters, $performed[$song->id]['performed_titles'] ?? []),
                     'track_orders' => $this->stampTrackOrders($song->id, $stampFilters),
                 ];

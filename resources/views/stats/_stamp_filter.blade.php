@@ -1,4 +1,4 @@
-{{-- 絞り込み: All songs / Singles / アルバム / Incompleted（まだ聴いていない曲だけ）/ Unperformed（ライブで一度も演奏されていない曲だけ） --}}
+{{-- 絞り込み: All songs / Singles / アルバム / Completed（聴いた曲だけ）/ Incompleted（まだ聴いていない曲だけ）/ Unperformed（ライブで一度も演奏されていない曲だけ） --}}
 <div class="stamp-filter">
     <select id="stampFilterSelect" class="stamp-filter-select" aria-label="Filter by discography">
         <option value="">All songs</option>
@@ -22,6 +22,7 @@
         @endif
         {{-- アルバムとの間に仕切り（見出し付きのグループ） --}}
         <optgroup label="Status">
+            <option value="completed">Completed</option>
             <option value="incompleted">Incompleted</option>
             @if ($hasUnperformed ?? true)
                 <option value="unperformed">Unperformed</option>

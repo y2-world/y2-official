@@ -138,6 +138,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (performedOnly && slot.dataset.neverPerformed === '1') {
             return false;
         }
+        // Completed: 聴いた曲だけ
+        if (key === 'completed') {
+            return slot.dataset.done === '1';
+        }
         // Incompleted: まだ聴いていない曲だけ
         if (key === 'incompleted') {
             return slot.dataset.done !== '1';
@@ -233,8 +237,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function apply(animate) {
         const key = select ? select.value : '';
-        // 並び順・曲名の表記の切り替えはアルバム／シングルのときだけ（Incompleted は元の並びのまま）
-        const orderKey = key === 'incompleted' || key === 'unperformed' || key.indexOf('color:') === 0 ? '' : key;
+        // 並び順・曲名の表記の切り替えはアルバム／シングルのときだけ（Completed・Incompleted は元の並びのまま）
+        const orderKey = key === 'completed' || key === 'incompleted' || key === 'unperformed' || key.indexOf('color:') === 0 ? '' : key;
         // Unperformed（演奏されていない曲だけ）のときは「演奏曲のみ」は意味がないので出さず、効かせない（チェックはそのまま残す）
         const toggleLabel = checkbox ? checkbox.closest('label') : null;
         if (toggleLabel) {
@@ -353,7 +357,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // タブの「アーティスト」：選んだアーティストのスタンプ帳を開く（Hanko を開いていたら、その先も Hanko で開く）。
-    // テーマ・状態（Incompleted など）の絞り込み、演奏曲のみ、並べ替えもそのまま。シングル・アルバムの絞り込みはアーティストごとなので外す
+    // テーマ・状態（Completed・Incompleted など）の絞り込み、演奏曲のみ、並べ替えもそのまま。シングル・アルバムの絞り込みはアーティストごとなので外す
     const artistSelect = document.getElementById('stampArtistSelect');
     if (artistSelect) {
         artistSelect.addEventListener('change', function () {
