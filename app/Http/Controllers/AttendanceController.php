@@ -211,8 +211,7 @@ class AttendanceController extends Controller
         $songListens ??= null;
         // Analyze の Stamp：Database の曲のページと同じ（このページの参加記録の人のスタンプ帳）
         [$songStamp, $songStampLists] = $song && $songStats ? \App\Support\SongStamp::forUser($targetUser, $songKind, (int) ($songKind === 'official' ? $song->artist_id : $song->user_artist_id), (int) $song->id) : [null, []];
-        // 本人は「My Listens」、ほかの人の記録はその人の名前
-        $listensLabel = (int) $targetUser->id === (int) Auth::guard('external')->id() ? 'My Listens' : ($targetUser->name ?: 'ゲスト') . "'s Listens";
+        $listensLabel = (filled($targetUser->name) ? $targetUser->name . "'s" : 'My') . ' Listens';
 
         if ($song) {
             $query->orderByDesc('attended_date');
