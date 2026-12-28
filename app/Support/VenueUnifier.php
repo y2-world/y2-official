@@ -9,7 +9,7 @@ use App\Models\UserConcert;
 use App\Models\VenueAlias;
 
 // 会場の別名の書き方を、データの方で会場名にそろえる（会場の別名の編集画面の「1つに統合」）。
-// 書き換えるのは Yuki's Setlists の公演の会場名、Database のツアーの会場名（スケジュールなしのツアー）とスケジュールの中の会場名、マイページの参加記録の会場名
+// 書き換えるのは Yuki's Setlists の公演の会場名、Database のツアーの会場名とスケジュールの中の会場名、マイページの参加記録・ライブ（会場名とスケジュール）の会場名
 class VenueUnifier
 {
     // 名前ごとの件数：[名前 => ['sl' => 件数, 'db' => 件数, 'attendance' => 件数], …]
@@ -125,29 +125,46 @@ class VenueUnifier
             $concert->schedule = implode("\n", $lines);
             $concert->save();
         }
-
-        return $changed;
-    }
-
-    // 会場メニューの編集で会場名を変えたとき：$old で書いてある公演を $new に書き換える（rewrite の範囲に、マイページのライブの会場名・スケジュールも足す）。書き換えた件数を返す
-    public static function rename(string $old, string $new): int
-    {
-        $changed = static::rewrite([$old], $new);
-        $changed += UserConcert::where('venue', $old)->update(['venue' => $new]);
-        foreach (static::userScheduleHits([$old]) as $concertId => $lineNumbers) {
+        // マイページのライブの会場名・スケジュール
+        $changed += UserConcert::whereIn('venue', $names)->update(['venue' => $target]);
+        foreach (static::userScheduleHits($names) as $concertId => $lineNumbers) {
             $concert = UserConcert::find($concertId);
             $lines = preg_split('/\r\n|\r|\n/', (string) $concert->schedule);
             foreach ($lineNumbers as $line) {
-                if (($pos = mb_strpos($lines[$line], $old)) !== false) {
-                    $lines[$line] = mb_substr($lines[$line], 0, $pos) . $new . mb_substr($lines[$line], $pos + mb_strlen($old));
-                    $changed++;
+                foreach ($names as $old) {
+                    if (($pos = mb_strpos($lines[$line], $old)) !== false) {
+                        $lines[$line] = mb_substr($lines[$line], 0, $pos) . $target . mb_substr($lines[$line], $pos + mb_strlen($old));
+                        $changed++;
+                        break;
+                    }
                 }
             }
             // 保存のときのスケジュールの整形を通さない（ほかの行を変えないよう）
             UserConcert::whereKey($concertId)->update(['schedule' => implode("\n", $lines)]);
         }
+        static::carryPrefecture($names, $target);
 
         return $changed;
+    }
+
+    // 書き換えた先の会場名に都道府県が無ければ、書き換えた表記に登録してあった都道府県（と国）を移す（地図・通知で未設定にならないよう）
+    public static function carryPrefecture(array $names, string $target): void
+    {
+        $current = \App\Models\VenuePrefecture::where('venue', $target)->first();
+        if ($current?->prefecture) {
+            return;
+        }
+        $source = \App\Models\VenuePrefecture::whereIn('venue', array_values(array_diff($names, [$target])))->whereNotNull('prefecture')->orderBy('id')->first();
+        if (!$source) {
+            return;
+        }
+        \App\Models\VenuePrefecture::updateOrCreate(['venue' => $target], ['prefecture' => $source->prefecture, 'country' => $source->country]);
+    }
+
+    // 会場メニューの編集で会場名を変えたとき：$old で書いてある公演を $new に書き換える（rewrite と同じ範囲）。書き換えた件数を返す
+    public static function rename(string $old, string $new): int
+    {
+        return static::rewrite([$old], $new);
     }
 
     // rename で書き換える件数

@@ -170,9 +170,11 @@ class VenueNotice extends Page implements HasForms, HasTable
 
             return;
         }
+        // 別名の編集画面の「変更」と同じ範囲で書き換える（参加記録・マイページのライブも）。表に出ている書き方（空白などの違い）も一緒に
         $rows = array_filter($this->rows(), fn ($r) => in_array($r['name'], $names, true));
-        $changed = DataNotices::rewriteVenueRows(array_values($rows), $target);
-        \App\Models\VenueUnifyLog::record($target, array_values(array_unique(array_column($rows, 'name'))), $changed);
+        $spellings = array_values(array_unique([...$names, ...array_column($rows, 'venue')]));
+        $changed = \App\Support\VenueUnifier::rewrite($spellings, $target);
+        \App\Models\VenueUnifyLog::record($target, array_values(array_diff($spellings, [$target])), $changed);
         Notification::make()->title("「{$target}」に変更しました（{$changed}件 更新しました）")->success()->send();
         $this->afterChange();
     }

@@ -119,7 +119,8 @@ class MyPageController extends Controller
             ->filter(fn ($ref) => $ref !== 'official-' && $ref !== 'user-')
             ->unique()
             ->count();
-        $totalVenues = $attendances->pluck('venue')->filter()->unique()->count();
+        // 別名でまとめた会場（同じ会場の別の書き方は1つ）
+        $totalVenues = $attendances->pluck('venue')->map(fn ($v) => trim((string) $v))->filter()->map(fn ($v) => \App\Models\VenueAlias::resolve($v))->unique()->count();
 
         $overallStats = [
             'total_shows' => $totalShows,
@@ -196,7 +197,8 @@ class MyPageController extends Controller
             ->filter(fn ($ref) => $ref !== 'official-' && $ref !== 'user-')
             ->unique()
             ->count();
-        $totalVenues = $attendances->pluck('venue')->filter()->unique()->count();
+        // 別名でまとめた会場（同じ会場の別の書き方は1つ）
+        $totalVenues = $attendances->pluck('venue')->map(fn ($v) => trim((string) $v))->filter()->map(fn ($v) => \App\Models\VenueAlias::resolve($v))->unique()->count();
 
         // 公式（db_setlists）とユーザー登録（user_setlists）、それぞれの出席記録からセットリストを引く
         $dbAttendances = $attendances->filter(fn ($a) => $a->db_setlist_id);

@@ -241,11 +241,12 @@ class StatsController extends Controller
         $uniqueSongs = count($allSongIds);
 
         // 訪れた会場数
+        // 別名でまとめた会場（同じ会場の別の書き方は1つ）
         $uniqueVenues = SlSetlist::where('date', '<=', $today)
             ->whereNotNull('venue')
             ->where('venue', '!=', '')
-            ->distinct('venue')
-            ->count('venue');
+            ->distinct()->pluck('venue')
+            ->map(fn ($v) => \App\Models\VenueAlias::resolve(trim($v)))->unique()->count();
 
         return [
             'total_shows' => $totalShows,
