@@ -7669,6 +7669,14 @@ tr.table-empty-row > td {
 .stamp-book.is-hanko.song-stamp-mini {
     padding: 16px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    /* Safari の Adaptive Dark Mode で、紙は明るいまま文字だけ白くされて読めなくなるので、この中は色を変えさせない */
+    color-scheme: light only;
+}
+
+/* スタンプ帳のページと同じく、紙を白いカードの中に入れない（白いカードの中だと Safari のダークモードで文字だけ白くされる） */
+.stats-section:has(> .song-stamp-mini) {
+    background: transparent;
+    box-shadow: none;
 }
 
 
