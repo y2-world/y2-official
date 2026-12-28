@@ -5087,25 +5087,10 @@ body.stamp-deco-open {
     outline-offset: 2px;
 }
 
-/* 長押しの画面のバージョン：選んだものの右に星（塗りつぶしがタイトルに出すもの）。選んでいないものには出さない */
+/* 長押しの画面のバージョン */
 .stamp-title-choice-text {
     flex: 1;
     min-width: 0;
-}
-
-.stamp-title-main {
-    flex-shrink: 0;
-    padding: 2px 4px;
-    color: #c4c8f0;
-    visibility: hidden;
-}
-
-.stamp-title-choice.is-current .stamp-title-main {
-    visibility: visible;
-}
-
-.stamp-title-choice.is-main .stamp-title-main {
-    color: #667eea;
 }
 
 /* スマホでは触れたところに hover の色が残り、選んでいないのに選んだように見えるので、マウスのときだけ。
@@ -6641,15 +6626,6 @@ a.setlist-card:hover {
 .stamp-book.is-hanko .stamp-slot[style*="#a8adb4"]:not([data-color-id=""]) .stamp-slot-frame::before,
 .stamp-book.is-hanko .stamp-slot[style*="#b0703c"]:not([data-color-id=""]) .stamp-slot-frame::before {
     display: none;
-}
-
-/* 選んだバージョンとは違う表記で出ているとき（その盤で絞り込んだとき）は、テーマの枠の色を付けない */
-.stamp-book .stamp-slot.is-other-version .stamp-slot-frame {
-    box-shadow: none !important;
-}
-
-.stamp-book .stamp-slot.is-other-version .stamp-slot-frame::before {
-    display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

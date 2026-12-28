@@ -94,20 +94,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // 上の並べ替えのときは、そのときの表記（絞り込みより先）。
     // Release Date のときは、シングル・アルバムで絞り込んだらその盤の表記（無ければ元の曲名）、テーマで絞り込んだら長押しで選んだ表記、
     // それ以外は元の曲名
-    // 記号の違いだけの表記（「’」と「'」、「～」と「〜」など）は同じ表記とみなす
-    function sameVersionKey(title) {
-        return String(title || '').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/～/g, '〜');
-    }
-
-    // 選んだバージョンの表記（選んでいなければ、タイトルに出している表記だけ）
-    function selectedTitles(slot) {
-        const titles = (slot._titleKeys || []).map(function (k) { return k ? slot._versions[k] : slot._baseTitle; }).filter(Boolean);
-        if (titles.indexOf(slot._defaultTitle) === -1) {
-            titles.push(slot._defaultTitle);
-        }
-        return titles.map(sameVersionKey);
-    }
-
     function applyTitles(key) {
         const sortTitle = sortTitles[sortMode] || null;
         const discKey = key === 'single' || key.indexOf('album-') === 0;
@@ -120,8 +106,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     title = slot.dataset[sortTitle[1]] || slot._baseTitle;
                 }
                 slot._titleEl.textContent = title;
-                // テーマの枠の色は、盤の表記・聴いた（演奏した）ときの表記が長押しで選んだバージョンのどれでもないときは付けない
-                slot.classList.toggle('is-other-version', (discKey || !!sortTitle) && selectedTitles(slot).indexOf(sameVersionKey(title)) === -1);
                 // 曲名と違う表記で出しているときは、楽曲ページもその表記で絞り込んだ状態で開く
                 const url = new URL(slot._titleEl.href, window.location.href);
                 if (title !== slot._baseTitle) {
