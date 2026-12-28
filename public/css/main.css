@@ -6520,6 +6520,10 @@ a.setlist-card:hover {
 .stamp-book.is-hanko .stamp-slot.is-stamped.is-fes-only .stamp-slot-frame,
 .stamp-book.is-hanko .stamp-slot.is-stamped.is-hikigatari-only .stamp-slot-frame {
     border-right-color: #b29f82;
+}
+
+/* 影は消すが、テーマの枠（.stamp-slot:not([data-color-id=""])）より弱くしておく（FES だけ・弾き語りだけの曲でも枠が付くように） */
+.stamp-book.is-hanko .stamp-slot-frame {
     box-shadow: none;
 }
 
@@ -6600,8 +6604,7 @@ a.setlist-card:hover {
     background: var(--stamp-metal) !important;
 }
 
-/* Stamp：枠は濃い・明るい・元の色の3段で縁取って金属の縁のように。マスの上を光がときどき流れる */
-.stamp-slot[style*="#d4af37"]:not([data-color-id=""]) .stamp-slot-frame,
+/* Stamp：銀・銅の枠は濃い・明るい・元の色の3段で縁取って金属の縁のように（金は金の色だけ）。マスの上を光がときどき流れる */
 .stamp-slot[style*="#a8adb4"]:not([data-color-id=""]) .stamp-slot-frame,
 .stamp-slot[style*="#b0703c"]:not([data-color-id=""]) .stamp-slot-frame {
     box-shadow: 0 0 0 1px var(--stamp-metal-light), 0 0 0 2px var(--stamp-deco), 0 0 0 3px var(--stamp-metal-dark), inset 0 0 0 1px var(--stamp-metal-light);
@@ -6629,7 +6632,6 @@ a.setlist-card:hover {
 }
 
 /* Hanko：印の欄の内側の四角を、Stamps と同じ3段の縁取りに（光は流さない） */
-.stamp-book.is-hanko .stamp-slot[style*="#d4af37"]:not([data-color-id=""]) .stamp-slot-frame,
 .stamp-book.is-hanko .stamp-slot[style*="#a8adb4"]:not([data-color-id=""]) .stamp-slot-frame,
 .stamp-book.is-hanko .stamp-slot[style*="#b0703c"]:not([data-color-id=""]) .stamp-slot-frame {
     box-shadow: inset 0 0 0 1px var(--stamp-metal-dark), inset 0 0 0 2px var(--stamp-deco), inset 0 0 0 3px var(--stamp-metal-light);
@@ -7705,7 +7707,6 @@ tr.table-empty-row > td {
     box-shadow: 0 0 0 3px var(--stamp-deco);
 }
 
-.stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self[style*="#d4af37"]:not([data-color-id=""]) .stamp-slot-frame,
 .stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self[style*="#a8adb4"]:not([data-color-id=""]) .stamp-slot-frame,
 .stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self[style*="#b0703c"]:not([data-color-id=""]) .stamp-slot-frame {
     box-shadow: 0 0 0 1px var(--stamp-metal-light), 0 0 0 2px var(--stamp-deco), 0 0 0 3px var(--stamp-metal-dark), inset 0 0 0 1px var(--stamp-metal-light);
