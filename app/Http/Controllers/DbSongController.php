@@ -329,6 +329,10 @@ class DbSongController extends Controller
         foreach ($analyzeTitles as $i => $analyzeTitle) {
             [$analyzeTitles[$i]['songStamp'], $analyzeTitles[$i]['songStampLists']] = $stampOf($analyzeTitle['stampId']);
         }
+        // All は、表記ごとに、はんことリストの組を並べる（どのリストがどの表記のものか分かるように）
+        if ($analyzeTitles) {
+            $analyzeTitles[0]['songStampGroups'] = collect(array_slice($analyzeTitles, 1))->map(fn ($t) => ['stamp' => $t['songStamp'], 'lists' => $t['songStampLists']])->values()->all();
+        }
 
         return view('db_songs.show', compact(
             'songStamp',

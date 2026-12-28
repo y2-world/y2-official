@@ -7647,12 +7647,25 @@ tr.table-empty-row > td {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
     /* Safari の Adaptive Dark Mode で、紙は明るいまま文字だけ白くされて読めなくなるので、この中は色を変えさせない */
     color-scheme: light only;
+    /* 紙の色は単色にして、柄（紙のざらつきとグラデーション）は ::before の層に分ける。
+       背景に画像があると Safari のダークモードで紙が明るいまま残るので、単色の部分は暗くしてもらう（見た目はスタンプ帳と同じ） */
+    position: relative;
+    background-image: none;
 }
 
-/* スタンプ帳のページと同じく、紙を白いカードの中に入れない（白いカードの中だと Safari のダークモードで文字だけ白くされる） */
-.stats-section:has(> .song-stamp-mini) {
-    background: transparent;
-    box-shadow: none;
+.stamp-book.is-hanko.song-stamp-mini::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.38 0 0 0 0 0.25 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(236, 228, 210, 0.35));
+}
+
+.stamp-book.is-hanko.song-stamp-mini > * {
+    position: relative;
 }
 
 
@@ -7685,19 +7698,25 @@ tr.table-empty-row > td {
     font-weight: 500;
 }
 
-/* 曲のはんこの枠にテーマの色があるときは、行の左の帯ではなく、丸い枠をその色の輪にする。金・銀・銅は Stamps と同じ3段の縁取り（光は流さない） */
+/* 曲のはんこの枠にテーマの色があるときは、行の左の帯ではなく、丸い枠をその色の輪にする。銀・銅は Stamps と同じ3段の縁取り（光は流さない）。
+   輪は枠の内側に描き、テーマの無いはんこ（点線の丸）と同じ大きさにする */
 .stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self:not([data-color-id=""]) .stamp-slot-frame {
     border-color: transparent;
-    box-shadow: 0 0 0 3px var(--stamp-deco);
+    box-shadow: inset 0 0 0 3px var(--stamp-deco);
 }
 
 .stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self[style*="#a8adb4"]:not([data-color-id=""]) .stamp-slot-frame,
 .stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self[style*="#b0703c"]:not([data-color-id=""]) .stamp-slot-frame {
-    box-shadow: 0 0 0 1px var(--stamp-metal-light), 0 0 0 2px var(--stamp-deco), 0 0 0 3px var(--stamp-metal-dark), inset 0 0 0 1px var(--stamp-metal-light);
+    box-shadow: inset 0 0 0 1px var(--stamp-metal-dark), inset 0 0 0 2px var(--stamp-deco), inset 0 0 0 3px var(--stamp-metal-light);
 }
 
 .stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self:not([data-color-id=""]) .stamp-slot-frame::before {
     display: none;
+}
+
+/* 表記ごとの組（別曲として扱う表記がある曲の All）は、組の間をあける */
+.song-stamp-mini .song-stamp-group + .song-stamp-group {
+    margin-top: 24px;
 }
 
 /* 「済」は1文字なので、LIVE より大きく */

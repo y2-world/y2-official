@@ -1,6 +1,6 @@
 {{-- 曲のページの Analyze の表記のタブ（別曲として扱う表記がある曲：All / 曲名 / 表記）。Database の曲のページと Yuki's Setlists の曲のページで共通。
      必要な変数: $analyzeTitles（[['label', 'songStats', 'songListens'], ...]。先頭は All）、$initialTitle（?title= の表記）、$listensLabel --}}
-{{-- 別曲として扱う表記がある曲：All（まとめた数字）／曲名／表記のタブ。見た目は表記の絞り込み（songs._title_filter）と同じ --}}
+{{-- 別曲として扱う表記がある曲：All（まとめた数字）／曲名／表記のタブ。見た目は表記の絞り込み（songs._title_filter）と同じ。Stamp は表記ごとのスタンプ（All は表記ごとに、はんことリストの組を並べる） --}}
 @php $analyzeTitleKeys = collect($analyzeTitles)->map(fn ($t, $i) => $i === 0 ? null : \App\Support\PerformanceTitles::normalize($t['label']))->values()->all(); @endphp
 @php $analyzeOpen = $initialTitle === null ? 0 : (collect($analyzeTitles)->keys()->first(fn ($i) => $i > 0 && \App\Support\PerformanceTitles::normalize($analyzeTitles[$i]['label']) === \App\Support\PerformanceTitles::normalize($initialTitle)) ?? 0); @endphp
 <div class="song-performance-tabs" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: -16px 0 14px;">
@@ -13,7 +13,7 @@
 </div>
 @foreach ($analyzeTitles as $i => $analyzeTitle)
     <div data-analyze-title-panel="{{ $i }}" style="display: {{ $i === $analyzeOpen ? 'block' : 'none' }};">
-        @include('db_songs._analyze', ['songStats' => $analyzeTitle['songStats'], 'songListens' => $analyzeTitle['songListens'], 'listensLabel' => $listensLabel, 'analyzeInTitles' => true, 'songStamp' => $analyzeTitle['songStamp'] ?? null, 'songStampLists' => $analyzeTitle['songStampLists'] ?? []])
+        @include('db_songs._analyze', ['songStats' => $analyzeTitle['songStats'], 'songListens' => $analyzeTitle['songListens'], 'listensLabel' => $listensLabel, 'analyzeInTitles' => true, 'songStamp' => $analyzeTitle['songStamp'] ?? null, 'songStampGroups' => $analyzeTitle['songStampGroups'] ?? null, 'songStampLists' => $analyzeTitle['songStampLists'] ?? []])
     </div>
 @endforeach
 <script>

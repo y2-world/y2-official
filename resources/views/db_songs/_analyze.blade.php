@@ -48,7 +48,10 @@
     // General（この曲のライブでの演奏）と Personal（聴いた記録・Stamp）に分ける。両方あるときだけ General / Personal のタブを出す（ライブのページの Analyze と同じ形）
     $listenGaps = $songListens['gaps'] ?? [];
     $hasGeneral = count($overviewRows) || count($songStats['gaps']);
-    $hasPersonal = count($listenRows) || count($listenGaps) || !empty($songStamp) || !empty($songStampLists);
+    // Stamp：曲のはんこと、その曲が入っているリストの組。表記のタブの All は、表記ごとの組を並べる（$songStampGroups）
+    $stampGroups = collect($songStampGroups ?? [['stamp' => $songStamp ?? null, 'lists' => $songStampLists ?? []]])
+        ->filter(fn ($group) => !empty($group['stamp']) || !empty($group['lists']))->values()->all();
+    $hasPersonal = count($listenRows) || count($listenGaps) || count($stampGroups);
     $analyzeSplit = $hasGeneral && $hasPersonal;
 @endphp
 <div class="live-stats song-analyze">
@@ -133,14 +136,16 @@
 @endforeach
 
 {{-- Stamp：この曲が入っているスタンプ帳のリスト（Singles・アルバム・Themes）。リストの曲をすべて聴いていたら、Hanko のはんこを押す（DbSongController の $songStampLists。Yuki のときだけ） --}}
-@if (!empty($songStamp) || !empty($songStampLists))
+@if (count($stampGroups))
 <div class="stats-section visible">
     <h2 class="section-title"><i class="fas fa-stamp"></i> Stamp
     <span class="section-title-desc">この曲が入っているスタンプリスト</span></h2>
     <div class="stamp-book is-hanko song-stamp-mini">
+        @foreach ($stampGroups as $group)
+        <div class="song-stamp-group">
         {{-- 曲のはんこ：表の上に、表とは別に出す（スタンプ帳と同じはんこ。聴いていなければ空欄） --}}
-        @if (!empty($songStamp))
-            @php $stamp = $songStamp; @endphp
+        @if (!empty($group['stamp']))
+            @php $stamp = $group['stamp']; @endphp
             <div class="stamp-slot song-stamp-self {{ $stamp['done'] ? 'is-stamped' : '' }} {{ $stamp['never_performed'] ? 'is-never-performed' : '' }} {{ $stamp['fes_only'] ? 'is-fes-only' : '' }} {{ !empty($stamp['hikigatari_only']) ? 'is-hikigatari-only' : '' }} {{ !empty($stamp['stamp_layers']) ? 'is-first-' . $stamp['stamp_layers'][0]['kind'] : '' }}"
                 data-color-id="{{ $stamp['color_id'] ?? '' }}" @if (!empty($stamp['color'])) style="--stamp-deco: {{ $stamp['color'] }};" @endif>
                 <div class="stamp-slot-frame js-stamp-tap" @if ($stamp['never_performed']) title="ライブで演奏されたことがない曲です" @endif>
@@ -151,10 +156,10 @@
                 <span class="stamp-slot-title">{{ $stamp['base_title'] ?? $stamp['title'] }}</span>
             </div>
         @endif
-        @if (!empty($songStampLists))
+        @if (!empty($group['lists']))
             <div class="stamp-hanko-head" aria-hidden="true"><span>印</span><span>タイトル</span></div>
         @endif
-        @foreach ($songStampLists ?? [] as $list)
+        @foreach ($group['lists'] as $list)
             @php $completed = $list['total'] > 0 && $list['done'] === $list['total']; @endphp
             <div class="stamp-slot {{ $completed ? 'is-stamped' : '' }}" @if (!empty($list['color'])) style="--stamp-deco: {{ $list['color'] }};" @endif>
                 <div class="stamp-slot-frame js-stamp-tap">
@@ -164,6 +169,8 @@
                 </div>
                 <a href="{{ $list['url'] }}" class="stamp-slot-title">{{ $list['title'] }}</a><span class="stamp-slot-credit">{{ $list['done'] }} / {{ $list['total'] }}</span>
             </div>
+        @endforeach
+        </div>
         @endforeach
     </div>
 </div>

@@ -87,6 +87,10 @@ class SlSongController extends Controller
         foreach ($analyzeTitles as $i => $analyzeTitle) {
             [$analyzeTitles[$i]['songStamp'], $analyzeTitles[$i]['songStampLists']] = \App\Support\SongStamp::for((int) $dbSong->artist_id, $analyzeTitle['stampId']);
         }
+        // All は、表記ごとに、はんことリストの組を並べる（どのリストがどの表記のものか分かるように）
+        if ($analyzeTitles) {
+            $analyzeTitles[0]['songStampGroups'] = collect(array_slice($analyzeTitles, 1))->map(fn ($t) => ['stamp' => $t['songStamp'], 'lists' => $t['songStampLists']])->values()->all();
+        }
         $hasAnalyzeTab = $songStats || $songListens;
         if ($hasAnalyzeTab && $request->query('tab') === 'analyze') {
             $initialTab = 'analyze';
