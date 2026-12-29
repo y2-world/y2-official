@@ -55,7 +55,7 @@
         {{-- 曲目は、マイページの参加記録の詳細のセトリと同じカード --}}
         <div class="row justify-content-center">
             <div class="col-xl-9">
-                @include('database._track_cards', ['tracklist' => $singles->tracklist, 'songs' => $songs])
+                @include('database._track_cards', ['tracklist' => $singles->tracklist, 'songs' => $songs, 'withDiscs' => false])
             </div>
         </div>
         @endif

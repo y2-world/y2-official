@@ -6,7 +6,8 @@
     if (!isset($sections)) {
         $sections = [];
         foreach ((array) $tracklist as $data) {
-            $disc = $data['disc'] ?? null;
+            // シングルはディスク名を出さない（$withDiscs = false）
+            $disc = ($withDiscs ?? true) ? ($data['disc'] ?? null) : null;
             if (empty($sections) || ($disc && $disc !== end($sections)['label'])) {
                 $sections[] = ['label' => $disc, 'tracks' => []];
             }

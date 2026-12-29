@@ -48,7 +48,8 @@
             <div class="row justify-content-center">
                 <div class="col-xl-9">
                     @include('database._track_cards', ['sections' => $tracksByDisc->map(fn ($tracks, $discNumber) => [
-                        'label' => $tracksByDisc->count() > 1 ? 'Disc ' . $discNumber : null,
+                        // シングルはディスク名を出さない
+                        'label' => $kind === 'albums' && $tracksByDisc->count() > 1 ? 'Disc ' . $discNumber : null,
                         'tracks' => collect($tracks)->map(fn ($track) => isset($songs[$track['id'] ?? null])
                             ? ['title' => $track['exception'] ?? $songs[$track['id']]->title, 'url' => route('mypage.user_songs.show', $track['id'])]
                             : ['title' => $track['exception'] ?? '', 'url' => null])->all(),
