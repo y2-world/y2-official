@@ -96,18 +96,20 @@
                                 <span class="section-title-desc">このシリーズで何年ぶりに演奏されたか</span></h2>
                             <div class="stats-table-container">
                                 <table class="stats-table">
-                                    <thead><tr><th>Song Title</th><th>Previous</th><th class="count-col">Years</th></tr></thead>
+                                    <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Title</th><th class="count-col">Years</th></tr></thead>
                                     <tbody>
-                                        @foreach ($stats['returns'] as $row)
-                                            <tr>
+                                        @foreach ($stats['returns'] as $index => $row)
+                                            <tr @if ($index >= 10) data-more style="display: none;" @endif>
+                                                <td class="rank-col">{!! $rankCell($stats['returns'], $index, 'years') !!}</td>
                                                 <td class="song-title">{!! $songLink($row) !!}</td>
                                                 <td style="font-size: 0.85em;">{!! $showLink($row['from']) !!}<br>→ {!! $showLink($row['to']) !!}</td>
-                                                <td class="count-col"><span class="count-badge">{{ $row['years'] }}年</span></td>
+                                                <td class="count-col"><span class="count-badge">{{ number_format($row['years'], 1) }}年</span></td>
                                             </tr>
                                         @endforeach
                                     </tbody>
                                 </table>
                             </div>
+                            @include('stats._show_more', ['count' => count($stats['returns'])])
                         </div>
                         @endif
 
@@ -121,16 +123,17 @@
                                     <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Title</th><th class="count-col">Years</th></tr></thead>
                                     <tbody>
                                         @foreach ($stats['dormant'] as $index => $row)
-                                            <tr>
+                                            <tr @if ($index >= 10) data-more style="display: none;" @endif>
                                                 <td class="rank-col">{!! $rankCell($stats['dormant'], $index, 'years') !!}</td>
                                                 <td class="song-title">{!! $songLink($row) !!}</td>
                                                 <td style="font-size: 0.85em;">{!! $showLink($row['last']) !!}</td>
-                                                <td class="count-col"><span class="count-badge">{{ $row['years'] }}年</span></td>
+                                                <td class="count-col"><span class="count-badge">{{ number_format($row['years'], 1) }}年</span></td>
                                             </tr>
                                         @endforeach
                                     </tbody>
                                 </table>
                             </div>
+                            @include('stats._show_more', ['count' => count($stats['dormant'])])
                         </div>
                         @endif
 
