@@ -6070,6 +6070,17 @@ a.setlist-card:hover {
         height: 100%;
     }
 
+    /* パネルの間はプロフィールの3つの数字のパネルと同じ 10px */
+    .series-stats-cards {
+        margin-left: -5px;
+        margin-right: -5px;
+    }
+
+    .series-stats-cards > .col-4 {
+        padding-left: 5px;
+        padding-right: 5px;
+    }
+
     /* シリーズの Stats のプルダウン：シリーズ名が長いので、通常の Stats のアーティストの選択と同じくらいの幅にして、はみ出すぶんは「…」 */
     .stats-tab-bar .series-stats-select {
         max-width: 11em;
