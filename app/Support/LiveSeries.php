@@ -116,7 +116,7 @@ class LiveSeries
         return static::$dbKeys ??= static::buildKeys(DbConcert::query()->get(['id', 'title', 'type', 'fes', 'is_guest', 'artist_id'])
             ->mapWithKeys(fn ($concert) => [$concert->id => [
                 'title' => $concert->title,
-                'scope' => (int) $concert->type === 2 && $concert->fes && !$concert->is_guest ? 'event' : 'artist' . $concert->artist_id,
+                'scope' => (int) $concert->type === 2 && $concert->fes ? 'event' : 'artist' . $concert->artist_id,
             ]]));
     }
 
@@ -215,7 +215,7 @@ class LiveSeries
         $names = \App\Models\Artist::whereIn('id', array_keys($counts))->pluck('name', 'id');
 
         return collect($counts)->filter(fn ($count) => $count >= 2)
-            ->sortBy(fn ($count, $artistId) => [-$count, $names[$artistId] ?? ''])
+            ->sortBy(fn ($count, $artistId) => [-$count, static::sortKey($names[$artistId] ?? '')])
             ->map(fn ($count, $artistId) => $names[$artistId] ?? '')->all();
     }
 
@@ -260,7 +260,7 @@ class LiveSeries
                 ];
             })
             ->filter()
-            ->sortBy(fn ($series) => [$series['event'] ? 1 : 0, $series['group'], $series['name']])
+            ->sortBy(fn ($series) => [$series['event'] ? 1 : 0, static::sortKey($series['group']), static::sortKey($series['name'])])
             ->values();
     }
 
@@ -268,6 +268,13 @@ class LiveSeries
     public static function hasStats(Collection $rows, bool $event): bool
     {
         return $event ? static::eventArtists($rows) !== [] : static::dbStats($rows) !== null;
+    }
+
+    // 名前の並べ替え用：大文字・小文字、全角・半角を区別しない（文字コードの順で小文字の名前が後ろに回らないように）
+    private static function sortKey(string $name): string
+    {
+        // 頭の引用符・かっこ（"突然ライブ"、『Ready Set Go!!』）は飛ばす
+        return preg_replace('/^[\s"“”\'‘’「」『』()（）]+/u', '', mb_strtolower(\Normalizer::normalize($name, \Normalizer::FORM_KC)));
     }
 
     // シリーズの名前：いちばん新しい回のタイトルの年号より前

@@ -24,7 +24,7 @@
             .dn-artist { font-size: .8rem; font-weight: 600; opacity: .7; padding: 1rem 0 .25rem; }
             .dn-artist:first-child { padding-top: 0; }
             .dn-note { font-size: .75rem; opacity: .6; }
-            .dn-empty { font-size: .875rem; opacity: .7; }
+            .dn-empty { font-size: .875rem; opacity: .7; text-align: center; }
         </style>
 
         @php

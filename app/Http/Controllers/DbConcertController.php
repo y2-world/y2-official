@@ -205,7 +205,7 @@ class DbConcertController extends Controller
         $concert = DbConcert::with('artist')->findOrFail($id);
         $rows = \App\Support\LiveSeries::dbRows($concert);
         abort_if($rows->isEmpty(), 404);
-        $event = (int) $concert->type === 2 && $concert->fes && !$concert->is_guest;
+        $event = (int) $concert->type === 2 && $concert->fes;
 
         return view('db_concerts.series', [
             'name' => \App\Support\LiveSeries::name($rows),
@@ -224,7 +224,7 @@ class DbConcertController extends Controller
         $concert = DbConcert::with('artist')->findOrFail($id);
         $rows = \App\Support\LiveSeries::dbRows($concert);
         abort_if($rows->isEmpty(), 404);
-        $event = (int) $concert->type === 2 && $concert->fes && !$concert->is_guest;
+        $event = (int) $concert->type === 2 && $concert->fes;
         // フェスは、アーティストをタブで選んで、そのアーティストの出演分だけで数える（2回以上出たアーティストだけ。?artist= 、無ければ回の多いアーティスト）
         $artistTabs = [];
         $statsRows = $rows;
