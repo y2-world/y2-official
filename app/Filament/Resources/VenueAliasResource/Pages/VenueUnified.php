@@ -30,10 +30,8 @@ class VenueUnified extends Page implements HasTable
         return '統合済み';
     }
 
-    public function getSubheading(): ?\Illuminate\Contracts\Support\Htmlable
-    {
-        return view('filament.venue-aliases.tabs', ['active' => 'unified', 'search' => $this->tableSearch]);
-    }
+    // 一覧の上のタブ（ほかの一覧と同じくまん中に出すため、見出しではなく AdminPanelProvider の差し込みで出す）
+    public const VENUE_TAB = 'unified';
 
     public function table(Table $table): Table
     {

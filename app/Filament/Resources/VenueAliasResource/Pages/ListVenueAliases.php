@@ -11,10 +11,8 @@ class ListVenueAliases extends ListRecords
 {
     protected static string $resource = VenueAliasResource::class;
 
-    public function getSubheading(): ?\Illuminate\Contracts\Support\Htmlable
-    {
-        return view('filament.venue-aliases.tabs', ['active' => 'aliases', 'search' => $this->tableSearch]);
-    }
+    // 一覧の上のタブ（ほかの一覧と同じくまん中に出すため、見出しではなく AdminPanelProvider の差し込みで出す）
+    public const VENUE_TAB = 'aliases';
 
     protected function getHeaderActions(): array
     {

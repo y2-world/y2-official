@@ -33,10 +33,8 @@ class VenueNotices extends Page implements HasTable
         return '類似会場名';
     }
 
-    public function getSubheading(): ?\Illuminate\Contracts\Support\Htmlable
-    {
-        return view('filament.venue-aliases.tabs', ['active' => 'notices', 'search' => $this->tableSearch]);
-    }
+    // 一覧の上のタブ（ほかの一覧と同じくまん中に出すため、見出しではなく AdminPanelProvider の差し込みで出す）
+    public const VENUE_TAB = 'notices';
 
     public function entries(): array
     {

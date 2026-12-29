@@ -58,6 +58,21 @@ class AdminPanelProvider extends PanelProvider
                     EditDbSetlist::class,
                 ],
             )
+            // 会場の別名の一覧の上のタブ（別名 / 類似会場名 / 未使用 / 統合済み）。ほかの一覧のタブと同じくまん中に出す
+            ->renderHook(
+                PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,
+                function (): string {
+                    $page = \Livewire\Livewire::current();
+
+                    return view('filament.venue-aliases.tabs', ['active' => $page::VENUE_TAB, 'search' => $page->tableSearch ?? null])->render();
+                },
+                scopes: [
+                    \App\Filament\Resources\VenueAliasResource\Pages\ListVenueAliases::class,
+                    \App\Filament\Resources\VenueAliasResource\Pages\VenueNotices::class,
+                    \App\Filament\Resources\VenueAliasResource\Pages\VenueUnused::class,
+                    \App\Filament\Resources\VenueAliasResource\Pages\VenueUnified::class,
+                ],
+            )
             ->renderHook(
                 PanelsRenderHook::BODY_END,
                 fn (): string => view('filament.hooks.reorder-handle-only')->render(),

@@ -32,10 +32,8 @@ class VenueUnused extends Page implements HasTable
         return '未使用';
     }
 
-    public function getSubheading(): ?\Illuminate\Contracts\Support\Htmlable
-    {
-        return view('filament.venue-aliases.tabs', ['active' => 'unused', 'search' => $this->tableSearch]);
-    }
+    // 一覧の上のタブ（ほかの一覧と同じくまん中に出すため、見出しではなく AdminPanelProvider の差し込みで出す）
+    public const VENUE_TAB = 'unused';
 
     public function table(Table $table): Table
     {
