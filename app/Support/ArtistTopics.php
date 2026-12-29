@@ -1042,6 +1042,12 @@ class ArtistTopics
     private ?array $releaseDates = null;
     private ?array $patternShowsCache = null;
 
+    // 曲 id => 発売日（シリーズの Stats の Late Live Debuts で使う。LiveSeries::dbStats）
+    public function songReleaseDates(): array
+    {
+        return $this->releaseDates ??= $this->releaseDates();
+    }
+
     // 曲ごとの発売日：シングル・アルバム（ベスト盤を含む）の収録曲のうち、いちばん早く出た日
     private function releaseDates(): array
     {

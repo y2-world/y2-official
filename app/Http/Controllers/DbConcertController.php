@@ -210,7 +210,51 @@ class DbConcertController extends Controller
         return view('db_concerts.series', [
             'name' => \App\Support\LiveSeries::name($rows),
             'rows' => $rows,
+            'seriesId' => $concert->id,
+            // Stats のアイコンは、Stats を出せるシリーズだけ（フェスは、2回以上出たアーティストがいるときだけ）
+            'hasStats' => \App\Support\LiveSeries::hasStats($rows, $event),
             // フェスはアーティストを問わないシリーズなので、パンくずにアーティストを出さない
+            'artist' => $event ? null : $concert->artist,
+        ]);
+    }
+
+    // シリーズの Stats（Database の Stats と同じ項目のうち、シリーズで意味のあるもの。LiveSeries::dbStats）
+    public function seriesStats(Request $request, $id)
+    {
+        $concert = DbConcert::with('artist')->findOrFail($id);
+        $rows = \App\Support\LiveSeries::dbRows($concert);
+        abort_if($rows->isEmpty(), 404);
+        $event = (int) $concert->type === 2 && $concert->fes && !$concert->is_guest;
+        // フェスは、アーティストをタブで選んで、そのアーティストの出演分だけで数える（2回以上出たアーティストだけ。?artist= 、無ければ回の多いアーティスト）
+        $artistTabs = [];
+        $statsRows = $rows;
+        if ($event) {
+            $artists = \App\Support\LiveSeries::eventArtists($rows);
+            $selected = isset($artists[(int) $request->query('artist')]) ? (int) $request->query('artist') : array_key_first($artists);
+            foreach ($artists as $artistId => $artistName) {
+                $artistTabs[] = ['name' => $artistName, 'url' => route('database.series.stats', [$concert->id, 'artist' => $artistId]), 'current' => $artistId === $selected];
+            }
+            $statsRows = $selected ? \App\Support\LiveSeries::rowsForArtist($rows, $selected) : collect();
+        }
+        $stats = $statsRows->isEmpty() ? null : \App\Support\LiveSeries::dbStats($statsRows);
+        // Stats を出せないシリーズ（プルダウンからほかのシリーズを選んだときなど）は、シリーズのページへ
+        if ($stats === null) {
+            return redirect()->route('database.series', $concert->id);
+        }
+
+        // プルダウンのほかのシリーズ（Stats を出せるシリーズだけ）。いま開いているシリーズを選んだ状態にする
+        $seriesIds = $rows->pluck('ids')->flatten()->all();
+        $tabSeries = \App\Support\LiveSeries::allSeries()->where('hasStats', true)->map(fn ($series) => $series + [
+            'url' => route('database.series.stats', $series['id']),
+            'current' => in_array($series['id'], $seriesIds),
+        ]);
+
+        return view('db_concerts.series_stats', [
+            'name' => \App\Support\LiveSeries::name($rows),
+            'seriesId' => $concert->id,
+            'tabSeries' => $tabSeries,
+            'artistTabs' => $artistTabs,
+            'stats' => $stats,
             'artist' => $event ? null : $concert->artist,
         ]);
     }

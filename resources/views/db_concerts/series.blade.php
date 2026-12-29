@@ -10,8 +10,18 @@
                 $artist ? ['label' => $artist->name, 'url' => route('database.artist', $artist->id)] : null,
                 ['label' => $name],
             ]))])
-            <h1 class="database-title">{{ $name }}</h1>
-            <p class="database-subtitle" style="margin: 4px 0 0;">シリーズ — {{ $rows->count() }}回</p>
+            {{-- 見出しの右に Stats のアイコン（Yuki's Setlists の一覧と同じ形）。押すとシリーズの Stats のページへ --}}
+            <div class="setlists-header-row">
+                <div style="flex-shrink: 0;">
+                    <h1 class="database-title">{{ $name }}</h1>
+                    <p class="database-subtitle" style="margin: 4px 0 0;">シリーズ — {{ $rows->count() }}回</p>
+                </div>
+                @if ($hasStats)
+                    <div class="header-selects" style="display: flex; align-items: center; gap: 10px;">
+                        <a class="year-select year-select-link year-select-icon" href="{{ route('database.series.stats', $seriesId) }}" title="Stats" aria-label="Stats"><i class="fa-solid fa-chart-simple"></i></a>
+                    </div>
+                @endif
+            </div>
         </div>
     </div>
 
@@ -36,6 +46,7 @@
                 @endforeach
             </tbody>
         </table>
+
         <br>
     </div>
 @endsection
