@@ -6558,7 +6558,7 @@ a.setlist-card:hover {
 
 /* テーマ：Stamps の枠の色と同じ色を、Hanko では印の欄の内側を四角く囲む（罫線の内側なので、上下の行の罫線とは重ならない） */
 .stamp-book.is-hanko .stamp-slot:not([data-color-id=""]) .stamp-slot-frame {
-    box-shadow: inset 0 0 0 3px var(--stamp-deco);
+    box-shadow: inset 0 0 0 2px var(--stamp-deco);
 }
 
 /* テーマで絞り込んだときは、台紙の枠をその色に（Stamps と同じ） */
@@ -6620,7 +6620,7 @@ a.setlist-card:hover {
 /* Hanko：印の欄の内側の四角を、Stamps と同じ3段の縁取りに（光は流さない） */
 .stamp-book.is-hanko .stamp-slot[style*="#a8adb4"]:not([data-color-id=""]) .stamp-slot-frame,
 .stamp-book.is-hanko .stamp-slot[style*="#b0703c"]:not([data-color-id=""]) .stamp-slot-frame {
-    box-shadow: inset 0 0 0 1px var(--stamp-metal-dark), inset 0 0 0 2px var(--stamp-deco), inset 0 0 0 3px var(--stamp-metal-light);
+    box-shadow: inset 0 0 0 0.5px var(--stamp-metal-dark), inset 0 0 0 1.5px var(--stamp-deco), inset 0 0 0 2px var(--stamp-metal-light);
 }
 
 .stamp-book.is-hanko .stamp-slot[style*="#d4af37"]:not([data-color-id=""]) .stamp-slot-frame::before,
@@ -7703,12 +7703,12 @@ tr.table-empty-row > td {
    輪は枠の内側に描き、テーマの無いはんこ（点線の丸）と同じ大きさにする */
 .stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self:not([data-color-id=""]) .stamp-slot-frame {
     border-color: transparent;
-    box-shadow: inset 0 0 0 3px var(--stamp-deco);
+    box-shadow: inset 0 0 0 2px var(--stamp-deco);
 }
 
 .stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self[style*="#a8adb4"]:not([data-color-id=""]) .stamp-slot-frame,
 .stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self[style*="#b0703c"]:not([data-color-id=""]) .stamp-slot-frame {
-    box-shadow: inset 0 0 0 1px var(--stamp-metal-dark), inset 0 0 0 2px var(--stamp-deco), inset 0 0 0 3px var(--stamp-metal-light);
+    box-shadow: inset 0 0 0 0.5px var(--stamp-metal-dark), inset 0 0 0 1.5px var(--stamp-deco), inset 0 0 0 2px var(--stamp-metal-light);
 }
 
 .stamp-book.is-hanko.song-stamp-mini .stamp-slot.song-stamp-self:not([data-color-id=""]) .stamp-slot-frame::before {
