@@ -491,7 +491,8 @@ class LiveSeries
 
         return [
             'shows' => $withSetlists,
-            'songs' => $ranking($count['songs']),
+            // Most Performed は Database の Stats と同じく全曲（最初の10曲のあとは Show More）
+            'songs' => $ranking($count['songs'], PHP_INT_MAX),
             'opening' => $ranking($count['opening'], 10, true),
             'closing' => $ranking($count['closing'], 10, true),
             'encore' => $ranking($count['encore'], 10, true),
