@@ -32,7 +32,7 @@
                 <div class="element js-fadein">
                     {{-- 見出しのシリーズ名から、シリーズのページへ --}}
                     <h1 class="stats-title"><a href="{{ route('database.series', $seriesId) }}" class="header-link">{{ $name }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a></h1>
-                    <p class="stats-subtitle">セットリスト統計</p>
+                    <p class="stats-subtitle">シリーズセットリスト統計</p>
 
                     {{-- フェスのシリーズ：アーティストのタブ（そのアーティストの出演分だけで数える。2回以上出たアーティストだけ） --}}
                     @if ($artistTabs)
