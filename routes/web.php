@@ -80,6 +80,8 @@ Route::prefix('database')->group(function () {
     Route::get('live/{id}', [DbConcertController::class, 'show'])->name('live.show');
     // イベント全体のページ（出演者を日付・会場ごとに）
     Route::get('events/{id}', [DbConcertController::class, 'event'])->name('database.event');
+    // 年号だけ違うライブのシリーズ（id はシリーズのどれかのライブ。LiveSeries）
+    Route::get('series/{id}', [DbConcertController::class, 'series'])->name('database.series')->whereNumber('id');
 
     // 旧URL → Mr.Children のアーティストIDへリダイレクト（後方互換）
     Route::get('songs', function () {

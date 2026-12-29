@@ -15,7 +15,9 @@
                     <i class="fa-solid fa-pen"></i>
                 </a>
             @endif
-            <h1 class="database-title">{{ $concert->title }}</h1>
+            {{-- 年号だけ違うライブがあれば、タイトルからシリーズのページへ（LiveSeries。ライブのページのタイトルのリンクと同じ形） --}}
+            @php [$titleHead, $titleTail] = splitTitleTail($concert->title ?? ''); @endphp
+            <h1 class="database-title">@if (\App\Support\LiveSeries::dbRows($concert)->isNotEmpty())<a href="{{ route('database.series', $concert->id) }}" class="header-link">{{ $titleHead }}@if (preg_match('/^[「『]/u', $titleTail))<wbr>@endif<span style="white-space: nowrap;">{{ $titleTail }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></span></a>@else{{ $concert->title }}@endif</h1>
             <p class="database-subtitle" style="margin: 4px 0 0;">
                 @if ($firstDate)
                     {{ date('Y.m.d', strtotime($firstDate)) }}@if ($lastDate && $lastDate !== $firstDate) - {{ date('Y.m.d', strtotime($lastDate)) }}@endif

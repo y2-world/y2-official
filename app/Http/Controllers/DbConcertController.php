@@ -199,6 +199,22 @@ class DbConcertController extends Controller
         ]);
     }
 
+    // 年号だけ違うライブのシリーズ（ROCK IN JAPAN FESTIVAL 2008 / 2009 など）。回ごとに1行、古い順
+    public function series($id)
+    {
+        $concert = DbConcert::with('artist')->findOrFail($id);
+        $rows = \App\Support\LiveSeries::dbRows($concert);
+        abort_if($rows->isEmpty(), 404);
+        $event = (int) $concert->type === 2 && $concert->fes && !$concert->is_guest;
+
+        return view('db_concerts.series', [
+            'name' => \App\Support\LiveSeries::name($rows),
+            'rows' => $rows,
+            // フェスはアーティストを問わないシリーズなので、パンくずにアーティストを出さない
+            'artist' => $event ? null : $concert->artist,
+        ]);
+    }
+
     public function show(Request $request, $id)
     {
         $tours = DbConcert::findOrFail($id);

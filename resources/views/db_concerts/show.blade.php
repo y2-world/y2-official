@@ -91,9 +91,14 @@
                     @if ($guestStageHost){{ $guestStageHost }}@else<a href="{{ $artistUrl }}">{{ $artist->name }}</a>@endif
                 </p>
             @endif
-            {{-- 公式のイベントは、タイトルからイベント全体のページへ --}}
-            @php [$eventTitleHead, $eventTitleTail] = splitTitleTail($tours->title ?? ''); @endphp
-            <h1 class="database-title" style="">@if ($tours instanceof \App\Models\DbConcert && !empty($eventLinked))<a href="{{ route('database.event', $tours->id) }}" class="header-link">{{ $eventTitleHead }}@if (preg_match('/^[「『]/u', $eventTitleTail))<wbr>@endif<span style="white-space: nowrap;">{{ $eventTitleTail }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></span></a>@else{{ $tours->title }}@endif</h1>
+            {{-- 公式のイベントは、タイトルからイベント全体のページへ。それ以外で年号だけ違うライブがあれば、タイトルからシリーズのページへ（LiveSeries） --}}
+            @php
+                [$eventTitleHead, $eventTitleTail] = splitTitleTail($tours->title ?? '');
+                $titleLink = !($tours instanceof \App\Models\DbConcert) ? null
+                    : (!empty($eventLinked) ? route('database.event', $tours->id)
+                    : (\App\Support\LiveSeries::dbRows($tours)->isNotEmpty() ? route('database.series', $tours->id) : null));
+            @endphp
+            <h1 class="database-title" style="">@if ($titleLink)<a href="{{ $titleLink }}" class="header-link">{{ $eventTitleHead }}@if (preg_match('/^[「『]/u', $eventTitleTail))<wbr>@endif<span style="white-space: nowrap;">{{ $eventTitleTail }}&nbsp;<i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></span></a>@else{{ $tours->title }}@endif</h1>
             <p class="database-subtitle" style="">
                 @if (isset($tours->date1) && isset($tours->date2))
                     {{ date('Y.m.d', strtotime($tours->date1)) }} - {{ date('Y.m.d', strtotime($tours->date2)) }}
