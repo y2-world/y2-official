@@ -6058,6 +6058,23 @@ a.setlist-card:hover {
     .stats-tab-bar .stats-tab-select {
         padding-right: 28px;
     }
+
+    /* シリーズの Stats の数字のパネル：3枚を1段に並べるので、ラベルは「…」で切らずに折り返す */
+    .series-stats-cards .stat-label {
+        white-space: normal;
+        letter-spacing: 0;
+    }
+
+    /* ラベルが2行になるパネルに合わせて、3枚の高さをそろえる */
+    .series-stats-cards .stat-card {
+        height: 100%;
+    }
+
+    /* シリーズの Stats のプルダウン：シリーズ名が長いので、通常の Stats のアーティストの選択と同じくらいの幅にして、はみ出すぶんは「…」 */
+    .stats-tab-bar .series-stats-select {
+        max-width: 11em;
+        text-overflow: ellipsis;
+    }
 }
 
 /* プロフィール（アバター・名前・自己紹介） */
