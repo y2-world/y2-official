@@ -132,7 +132,22 @@ class LiveSeries
         });
         $series = $keys->filter()->groupBy(fn ($key) => $key, true)
             ->filter(fn ($group) => static::manyYears($group->keys()->map(fn ($id) => $items[$id]['title'])))
-            ->keys()->sortByDesc(fn ($key) => mb_strlen($key))->values();
+            ->keys();
+        // 年号が無くても、あるタイトルがそのまま同じ scope のほかのタイトルの頭にあればシリーズ（FATHER & MOTHER Special Prelive / … エントランスのエントランス など）
+        $wholes = $items->map(fn ($item) => strtr(static::normalizeKey($item['title']), self::SAME_IN_TITLE));
+        foreach ($items as $id => $item) {
+            $whole = $wholes[$id];
+            // 頭にあるタイトルに年号・回数があるもの（Perfume 6th Tour 2016 COSMIC EXPLORER と … Dome Edition など）は同じツアーの別公演なのでシリーズにしない
+            // 「3rd Tour」「15th Anniversary」のような番号付きのツアー・周年も、1つのツアー・周年の別公演なのでシリーズにしない
+            if ($whole === '' || static::split($item['title'])[1] !== null || preg_match('/\d+(?:st|nd|rd|th)\b/i', $item['title']) || static::isGeneric($item['title']) || $series->contains(fn ($key) => str_starts_with($key, $item['scope'] . ':') && str_contains($whole, substr($key, strlen($item['scope']) + 1)))) {
+                continue;
+            }
+            $hasLonger = $items->contains(fn ($other, $otherId) => $otherId !== $id && $other['scope'] === $item['scope'] && $wholes[$otherId] !== $whole && str_starts_with($wholes[$otherId], $whole));
+            if ($hasLonger) {
+                $series->push($item['scope'] . ':' . $whole);
+            }
+        }
+        $series = $series->unique()->sortByDesc(fn ($key) => mb_strlen($key))->values();
 
         return $keys->map(function ($key, $id) use ($items, $series) {
             if ($key !== null && $series->contains($key)) {
@@ -180,7 +195,7 @@ class LiveSeries
             })
             ->sortBy(fn ($row) => (string) $row['date1'])->values();
 
-        return static::manyYears($rows->pluck('title')) ? $rows : collect();
+        return $rows->count() >= 2 ? $rows : collect();
     }
 
     // フェスのシリーズの Stats で選べるアーティスト：[アーティスト id => 名前]。セットリストのある回が2回以上のアーティストだけ（1回だけなら Stats を出さない）。回の多い順、同じなら名前の順
@@ -260,7 +275,9 @@ class LiveSeries
     {
         $names = $rows->map(fn ($row) => static::strip($row['title']))->filter();
 
-        return (string) ($names->filter(fn ($name) => !isset(self::SAME_SERIES[static::normalizeKey($name)]))->last() ?? $names->last());
+        // 年号の無いシリーズは、いちばん短いタイトル（ほかのタイトルの頭にあるタイトル）
+        return (string) ($names->filter(fn ($name) => !isset(self::SAME_SERIES[static::normalizeKey($name)]))->last() ?? $names->last()
+            ?? $rows->pluck('title')->sortBy(fn ($title) => mb_strlen($title))->first());
     }
 
     // シリーズの中の Stats（Database の Stats と同じ項目のうち、シリーズで意味のあるものだけ）。回（シリーズのページの1行）ごとに、1度でも演奏されたら1回と数える。
