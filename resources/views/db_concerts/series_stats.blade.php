@@ -66,7 +66,7 @@
                             <div class="stat-card">
                                 <div class="stat-icon"><i class="fas fa-chart-line"></i></div>
                                 <div class="stat-value">{{ $stats['avgSongs'] }}</div>
-                                <div class="stat-label">Avg Songs/Show</div>
+                                <div class="stat-label"><span class="topic-pc">Avg Songs/Show</span><span class="topic-sp">Avg Songs</span></div>
                             </div>
                         </div>
                     </div>
