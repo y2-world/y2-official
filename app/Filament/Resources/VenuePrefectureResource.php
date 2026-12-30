@@ -110,6 +110,8 @@ class VenuePrefectureResource extends Resource
                     ->collapsible(),
             ])
             ->defaultGroup('prefecture')
+            // 「すべて」「未使用」のタブは都道府県で分けないので、グループ化の欄も出さない
+            ->groupingSettingsHidden(fn ($livewire) => in_array($livewire->activeTab ?? null, ['all', 'unused'], true))
             // 「サイトで表示」（2つ以上のとき選ぶ画面）と「編集」のポップアップ。ボタンは表の欄の中（site・edit）に出すので、ここのボタンは隠す
             ->actions([
                 Tables\Actions\Action::make('viewPage')
@@ -236,8 +238,10 @@ class VenuePrefectureResource extends Resource
                     })
                     ->deselectRecordsAfterCompletion(),
             ])
-            // 登録した順の新しい順
-            ->defaultSort('id', 'desc')
+            // 登録した順の新しい順。未使用のタブは未使用になった（会場名を変更した）新しい順、変更の記録が無いものはその後に登録の新しい順
+            ->defaultSort(fn ($query, $livewire) => ($livewire->activeTab ?? null) === 'unused'
+                ? $query->orderByRaw('(select max(l.id) from venue_unify_logs l where jsonb_exists(l.names::jsonb, venue_prefectures.venue)) desc nulls last')->orderBy('id', 'desc')
+                : $query->orderBy('id', 'desc'))
             // ほかの一覧と同じページ分け
             ->paginated([25, 50, 100, 'all']);
     }
