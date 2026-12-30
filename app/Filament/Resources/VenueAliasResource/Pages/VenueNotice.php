@@ -92,11 +92,9 @@ class VenueNotice extends Page implements HasForms, HasTable
                 ->createOptionForm([Forms\Components\TextInput::make('name')->label('会場名')->required()->maxLength(255)])
                 ->createOptionModalHeading('会場名を追加')
                 // 組の表記のうち、別名タブの会場名になっているもの
-                // 候補の会場名と、別名タブの会場名になっている表記
                 ->helperText(function () {
                     $registered = VenueAlias::whereIn('venue', $this->names())->distinct()->pluck('venue');
-                    $lines = collect([($c = $this->candidate()) !== null ? e('候補 : ' . $c) : null])
-                        ->merge($registered->map(fn ($v) => e('「' . $v . '」はすでに会場名として登録されています。')))->filter();
+                    $lines = $registered->map(fn ($v) => e('「' . $v . '」はすでに会場名として登録されています。'));
 
                     return $lines->isEmpty() ? null : new \Illuminate\Support\HtmlString($lines->implode('<br>'));
                 })
@@ -107,19 +105,6 @@ class VenueNotice extends Page implements HasForms, HasTable
                     return $name;
                 }),
         ])->statePath('data');
-    }
-
-    // 候補の会場名：別名タブの会場名になっている表記があればそれ（今の会場名を変えない）。無ければ最後の公演で使われている表記
-    public function candidate(): ?string
-    {
-        $registered = VenueAlias::whereIn('venue', $this->names())->orderBy('id')->value('venue');
-        if ($registered !== null) {
-            return $registered;
-        }
-        // 表の行の label は「2026.03.14　ツアー名」の形。日付のいちばん新しい行の表記
-        $latest = collect($this->rows())->sortByDesc(fn ($r) => substr((string) $r['label'], 0, 10))->first();
-
-        return $latest['name'] ?? null;
     }
 
     private function rows(): array
