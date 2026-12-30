@@ -34,7 +34,7 @@ class VenueMismatch
             VenueAlias::max('updated_at'), VenueAlias::count(),
         ]);
 
-        return Cache::remember('venue_mismatch:v10:' . sha1($version), 86400, fn () => static::build());
+        return Cache::remember('venue_mismatch:v11:' . sha1($version), 86400, fn () => static::build());
     }
 
     private static function build(): array
@@ -103,6 +103,10 @@ class VenueMismatch
                     continue;
                 }
                 [$short, $long] = mb_strlen($a) <= mb_strlen($b) ? [$a, $b] : [$b, $a];
+                // フェスなどの複数会場の一覧（「〇〇会場 [A / B]」「A / B」）と、その中の1つの会場は類似としない
+                if (static::isVenueList($resolved[$i]) || static::isVenueList($resolved[$j])) {
+                    continue;
+                }
                 if (mb_strlen($short) >= 5 && str_contains($long, $short)) {
                     $pairs[] = static::pair($resolved[$i], $resolved[$j], 'contains', null, $tours, $sources) + ['artists' => $shared($resolved[$i], $resolved[$j])];
                 }
@@ -131,6 +135,12 @@ class VenueMismatch
         }
 
         return $pairs;
+    }
+
+    // フェスなどの複数会場の一覧の名前（「 / 」で区切った会場名、かっこの中に「/」で区切った会場名）
+    private static function isVenueList(string $name): bool
+    {
+        return (bool) preg_match('/\s[\/／]\s|[\[［][^\]］]*[\/／][^\]］]*[\]］]/u', $name);
     }
 
     // a_tours・b_tours：その名前を使っているツアー・公演（5件まで）と、全部の数
