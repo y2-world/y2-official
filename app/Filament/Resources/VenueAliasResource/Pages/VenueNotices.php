@@ -42,6 +42,12 @@ class VenueNotices extends Page implements HasTable
         return collect(DataNotices::entriesFor(DataNotices::member()))->where('type', 'venuepair')->unique('key')->sortBy('a', SORT_NATURAL)->values()->all();
     }
 
+    // 選んだ組の名前（重複なし）
+    private static function mergeNames(\Illuminate\Support\Collection $records): \Illuminate\Support\Collection
+    {
+        return $records->flatMap(fn ($r) => [$r->a, $r->b])->unique()->values();
+    }
+
     public function table(Table $table): Table
     {
         // 通知の組を表の行にする（id は並び順）
@@ -87,16 +93,49 @@ class VenueNotices extends Page implements HasTable
                         return true;
                     }),
             ])
-            // 選んだ組の名前をまとめて1つの画面で統合する
+            // 選んだ組の名前を1つの会場に統合する：会場名を選び、ほかの名前をその別名として保存（組の画面の「保存」と同じ）
             ->bulkActions([
                 Tables\Actions\BulkAction::make('merge')
                     ->label('統合')
                     ->icon('heroicon-o-arrows-pointing-in')
-                    ->requiresConfirmation()
                     ->modalHeading('統合')
-                    ->modalDescription(fn (\Illuminate\Support\Collection $records) => new \Illuminate\Support\HtmlString(e('「' . $records->flatMap(fn ($r) => [$r->a, $r->b])->unique()->implode('」「') . '」を1つの会場に統合します。') . '<br>よろしいですか？'))
-                    ->modalSubmitActionLabel('開く')
-                    ->action(fn (\Illuminate\Support\Collection $records) => $this->redirect(VenueAliasResource::getUrl('notice', ['pair' => $records->pluck('pair')->unique()->implode('.')]))),
+                    ->modalDescription(fn (\Illuminate\Support\Collection $records) => '「' . static::mergeNames($records)->implode('」「') . '」を1つの会場に統合します。')
+                    ->form(fn (\Illuminate\Support\Collection $records) => [
+                        // 開いたときは選んだ組の名前、入力するとすでにある会場名からも候補を出す（組の画面の会場名の欄と同じ）
+                        \Filament\Forms\Components\Select::make('venue')
+                            ->label('会場名')
+                            ->options(static::mergeNames($records)->mapWithKeys(fn ($n) => [$n => $n])->all())
+                            ->searchable()->native(false)
+                            ->searchPrompt('入力して既存の会場名を検索')
+                            ->getSearchResultsUsing(function (string $search) use ($records) {
+                                $search = trim($search);
+                                $own = static::mergeNames($records)->filter(fn ($n) => mb_stripos($n, $search) !== false);
+                                $existing = \App\Models\VenuePrefecture::mains()->where('venue', 'ilike', '%' . addcslashes($search, '%_\\') . '%')
+                                    ->orderBy('venue')->limit(50)->pluck('venue');
+
+                                return $own->merge($existing)->unique()->mapWithKeys(fn ($n) => [$n => $n])->all();
+                            })
+                            ->getOptionLabelUsing(fn ($value) => $value)
+                            ->required(),
+                    ])
+                    ->modalSubmitActionLabel('統合')
+                    ->action(function (\Illuminate\Support\Collection $records, array $data) {
+                        $target = trim($data['venue']);
+                        $names = static::mergeNames($records)->reject(fn ($n) => $n === $target)->values()->all();
+                        if ($errors = VenueAlias::conflicts($target, $names)) {
+                            \Filament\Notifications\Notification::make()->title('統合できません')->body(implode("\n", $errors))->danger()->send();
+
+                            return;
+                        }
+                        VenueAlias::saveGroup($target, [...VenueAlias::where('venue', $target)->pluck('alias')->all(), ...$names]);
+                        \Filament\Notifications\Notification::make()->title("「{$target}」に統合しました")->success()->send();
+                        // 統合した会場の画面（別名タブの編集画面）へ
+                        $record = VenueAlias::where('venue', $target)->orderBy('id')->first();
+                        if ($record) {
+                            $this->redirect(VenueAliasResource::getUrl('edit', ['record' => $record->id]));
+                        }
+                    })
+                    ->deselectRecordsAfterCompletion(),
             ])
             ->defaultSort('id')
             ->emptyStateHeading('類似会場名はありません')

@@ -193,7 +193,7 @@ class VenueNotice extends Page implements HasForms, HasTable
         Notification::make()->title("「{$target}」に変更しました（{$changed}件 更新しました）")->success()->send();
         // 変更した表記を変更後の表記に置き換える
         $this->pageNames = collect($this->pageNames)->map(fn ($n) => in_array($n, $spellings, true) ? $target : $n)->unique()->values()->all();
-        $this->afterChange();
+        $this->afterChange($target);
     }
 
     // 保存（確認のダイアログを出す）
@@ -227,7 +227,13 @@ class VenueNotice extends Page implements HasForms, HasTable
         }
         VenueAlias::saveGroup($target, $names);
         Notification::make()->title('「' . implode('」「', $names) . "」を「{$target}」の別名として保存しました")->success()->send();
-        // 組が類似会場名から消えたら一覧へ、残っていればこの画面のまま
+        // 会場名を決めた会場の画面（別名タブの編集画面）へ
+        $record = VenueAlias::where('venue', $target)->orderBy('id')->first();
+        if ($record) {
+            $this->redirect(VenueAliasResource::getUrl('edit', ['record' => $record->id]));
+
+            return;
+        }
         $this->afterChange();
     }
 
@@ -259,7 +265,8 @@ class VenueNotice extends Page implements HasForms, HasTable
 
     // この画面の表記どうしの組が類似会場名のタブから外れたら一覧へ。残っていれば画面はそのまま
     // （表記を変更すると組の番号が変わるので、今の表記の組の番号にして URL も合わせる）
-    private function afterChange(): void
+    // $target：変更先の会場名。組が外れたとき、その会場が別名タブにあればその会場の画面へ（無ければ一覧）
+    private function afterChange(?string $target = null): void
     {
         $ids = collect(DataNotices::entriesFor(DataNotices::member()))
             ->where('type', 'venuepair')
@@ -267,7 +274,8 @@ class VenueNotice extends Page implements HasForms, HasTable
             ->map(fn ($e) => \App\Support\VenueMismatch::pairId($e['a'], $e['b']))
             ->unique()->values();
         if ($ids->isEmpty()) {
-            $this->redirect(VenueAliasResource::getUrl('notices'));
+            $record = $target !== null ? VenueAlias::where('venue', $target)->orderBy('id')->first() : null;
+            $this->redirect($record ? VenueAliasResource::getUrl('edit', ['record' => $record->id]) : VenueAliasResource::getUrl('notices'));
 
             return;
         }
