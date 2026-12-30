@@ -167,6 +167,54 @@ class VenuePrefectureResource extends Resource
             ])
             // 未使用のタブだけ、選んだ行をまとめて削除（公演で使われている名前は消さない）
             ->bulkActions([
+                // 選んだ会場を1つの会場に統合する：会場名を選び、ほかの会場名をその別名として保存（類似会場名の「統合」と同じ）。未使用のタブでは出さない
+                Tables\Actions\BulkAction::make('merge')
+                    ->label('統合')
+                    ->icon('heroicon-o-arrows-pointing-in')
+                    ->visible(fn ($livewire) => ($livewire->activeTab ?? null) !== 'unused')
+                    ->modalHeading('統合')
+                    ->modalDescription(fn (\Illuminate\Support\Collection $records) => '「' . $records->pluck('venue')->unique()->implode('」「') . '」を1つの会場に統合します。')
+                    ->form(fn (\Illuminate\Support\Collection $records) => [
+                        // 開いたときは選んだ会場名、入力するとすでにある会場名からも候補を出す
+                        Forms\Components\Select::make('venue')
+                            ->label('会場名')
+                            ->options($records->pluck('venue')->unique()->mapWithKeys(fn ($n) => [$n => $n])->all())
+                            ->searchable()->native(false)
+                            ->searchPrompt('入力して既存の会場名を検索')
+                            ->getSearchResultsUsing(function (string $search) use ($records) {
+                                $search = trim($search);
+                                $own = $records->pluck('venue')->unique()->filter(fn ($n) => mb_stripos($n, $search) !== false);
+                                $existing = VenuePrefecture::mains()->where('venue', 'ilike', '%' . addcslashes($search, '%_\\') . '%')
+                                    ->orderBy('venue')->limit(50)->pluck('venue');
+
+                                return $own->merge($existing)->unique()->mapWithKeys(fn ($n) => [$n => $n])->all();
+                            })
+                            ->getOptionLabelUsing(fn ($value) => $value)
+                            ->required(),
+                    ])
+                    ->modalSubmitActionLabel('統合')
+                    ->action(function (\Illuminate\Support\Collection $records, array $data, $livewire) {
+                        $target = trim($data['venue']);
+                        $names = $records->pluck('venue')->unique()->reject(fn ($n) => $n === $target)->values()->all();
+                        if (!$names) {
+                            Notification::make()->title('会場名と異なる会場を選択してください')->danger()->send();
+
+                            return;
+                        }
+                        if ($errors = VenueAlias::conflicts($target, $names)) {
+                            Notification::make()->title('統合できません')->body(implode("\n", $errors))->danger()->send();
+
+                            return;
+                        }
+                        VenueAlias::saveGroup($target, [...VenueAlias::where('venue', $target)->pluck('alias')->all(), ...$names]);
+                        Notification::make()->title("「{$target}」に統合しました")->success()->send();
+                        // 統合した会場の画面（会場の別名の編集画面）へ
+                        $record = VenueAlias::where('venue', $target)->orderBy('id')->first();
+                        if ($record) {
+                            $livewire->redirect(VenueAliasResource::getUrl('edit', ['record' => $record->id]));
+                        }
+                    })
+                    ->deselectRecordsAfterCompletion(),
                 Tables\Actions\BulkAction::make('deleteUnused')
                     ->label('削除')
                     ->icon('heroicon-m-trash')
