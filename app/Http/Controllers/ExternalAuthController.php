@@ -32,6 +32,8 @@ class ExternalAuthController extends Controller
 
         Auth::guard('external')->login($user, true);
         $request->session()->regenerate();
+        // 管理画面でログアウトしたあとの「自動で入らない」を解く
+        \Illuminate\Support\Facades\Cookie::queue(\Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\AdminLoginForYuki::OFF_COOKIE));
 
         return redirect()->route('mypage.index');
     }
@@ -57,6 +59,8 @@ class ExternalAuthController extends Controller
         }
 
         $request->session()->regenerate();
+        // 管理画面でログアウトしたあとの「自動で入らない」を解く
+        \Illuminate\Support\Facades\Cookie::queue(\Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\AdminLoginForYuki::OFF_COOKIE));
 
         return redirect()->intended(route('mypage.index'));
     }

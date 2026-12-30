@@ -37,6 +37,8 @@ class Login extends BaseLogin
         }
 
         session()->regenerate();
+        // 管理画面でログアウトしたあとの「自動で入らない」を解く（AdminLoginForYuki）
+        \Illuminate\Support\Facades\Cookie::queue(\Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\AdminLoginForYuki::OFF_COOKIE));
 
         return app(LoginResponse::class);
     }

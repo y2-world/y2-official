@@ -46,6 +46,9 @@ class VenueUnused extends Page implements HasTable
                 Tables\Columns\TextColumn::make('alias')->label('別名')->searchable()->wrap(),
             ])
             ->actions([
+                // その会場の画面（会場の別名の編集画面）
+                Tables\Actions\Action::make('edit')->label('編集')->icon('heroicon-m-pencil-square')
+                    ->url(fn (VenueAlias $record) => VenueAliasResource::getUrl('edit', ['record' => VenueAlias::where('venue', $record->venue)->orderBy('id')->value('id') ?? $record->id])),
                 Tables\Actions\DeleteAction::make()
                     ->modalHeading('別名を削除')
                     ->modalDescription(fn (VenueAlias $record) => '「' . $record->venue . '」の別名「' . $record->alias . '」を削除します。よろしいですか？'),

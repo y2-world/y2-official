@@ -242,8 +242,16 @@ class VenuePrefectureResource extends Resource
             ->defaultSort(fn ($query, $livewire) => ($livewire->activeTab ?? null) === 'unused'
                 ? $query->orderByRaw('(select max(l.id) from venue_unify_logs l where jsonb_exists(l.names::jsonb, venue_prefectures.venue)) desc nulls last')->orderBy('id', 'desc')
                 : $query->orderBy('id', 'desc'))
-            // ほかの一覧と同じページ分け
-            ->paginated([25, 50, 100, 'all']);
+            // ページ分け。「すべて」は行ごとにサイトで表示のリンクを調べるので時間切れになる（約1300行）ため出さない
+            ->paginated([25, 50, 100]);
+    }
+
+    // 未使用のタブの「編集」：変更後の会場名の行の id（その行の「編集」のポップアップをこの画面で開く）。変更の記録が無い・変更後の会場名の行が無いときは null
+    public static function unifiedEditId(string $venue): ?int
+    {
+        $target = \App\Models\VenueUnifyLog::targets()[$venue] ?? null;
+
+        return $target === null ? null : VenuePrefecture::where('venue', $target)->value('id');
     }
 
     private static function isUnused(VenuePrefecture $record): bool

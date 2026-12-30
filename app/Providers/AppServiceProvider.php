@@ -29,6 +29,13 @@ class AppServiceProvider extends ServiceProvider
         // ブラウザの通知（Web Push）を送るきっかけ（コメント・投稿・セトリの登録）
         \App\Support\NoticePushes::register();
 
+        // 管理画面でログアウトしたら、マイページに Yuki でログインしていても管理画面に自動で入らないようにする（AdminLoginForYuki）
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Logout::class, function ($event) {
+            if ($event->guard === 'web') {
+                \Illuminate\Support\Facades\Cookie::queue(\Illuminate\Support\Facades\Cookie::forever(\App\Http\Middleware\AdminLoginForYuki::OFF_COOKIE, '1'));
+            }
+        });
+
         if (config('app.env') !== 'production') {
             error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED);
         }
