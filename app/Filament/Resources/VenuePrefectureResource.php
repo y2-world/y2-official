@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\DB;
 // 会場の都道府県（Statistics の Map で、行った会場の都道府県を染める）。公式の管理者だけ
 class VenuePrefectureResource extends Resource
 {
+    protected static ?string $slug = 'venues';
+
     protected static ?string $model = VenuePrefecture::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-map';

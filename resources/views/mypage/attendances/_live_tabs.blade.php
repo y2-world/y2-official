@@ -4,11 +4,12 @@
      タブの下は 27px。中身の最初の要素にもともと上の余白がある画面は、その分を中身の側で差し引いて、見えるものがタブの 27px 下に来るようにする。
      $liveMobileDefault（任意）：スマホで最初に開くタブ（URL で ?tab= を決めていないとき。Database のライブのページの Summary）。
      中身は data-live-tab-panel="キー" の要素（最初のタブ以外は hidden）。形は曲のページのタブ（Live Performances / My Live Attendances）と同じで、
-     文字は中の曲名（stats の表）に合わせて小さめ（0.8rem） --}}
+     文字は中の曲名（stats の表）に合わせて小さめ（0.8rem）。
+     $liveTabsStatic（任意）：押せない見出しとして出す（タブが1つだけのとき。Database の会場のページでアーティストが1組だけのとき） --}}
 <div class="song-performance-tabs live-tabs" @if (!empty($liveMobileDefault)) data-mobile-default="{{ $liveMobileDefault }}" @endif style="display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: {{ $liveTabsMarginTop ?? '0' }}; margin-bottom: 27px;">
     @foreach ($liveTabs as $key => $label)
         <button type="button" class="live-tab-btn" data-live-tab="{{ $key }}"
-            style="padding: 6px 16px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; cursor: pointer; {{ $loop->first ? 'border: none; background: #667eea; color: white;' : 'border: 1px solid #667eea; background: white; color: #667eea;' }}">
+            style="padding: 6px 16px; border-radius: 20px; font-size: 0.8rem; font-weight: 500; {{ !empty($liveTabsStatic) ? 'cursor: default; pointer-events: none;' : 'cursor: pointer;' }} {{ $loop->first ? 'border: none; background: #667eea; color: white;' : 'border: 1px solid #667eea; background: white; color: #667eea;' }}">
             {{ $label }}@if ($key === 'comment' && isset($liveCommentCount)) (<span class="live-tab-count">{{ $liveCommentCount }}</span>)@endif
         </button>
     @endforeach

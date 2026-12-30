@@ -92,12 +92,12 @@ class DbConcertController extends Controller
     {
         $artist = Artist::findOrFail($artistId);
         $keyword = trim((string) request()->input('keyword'));
-        // 会場の一覧も、会場ごとの公演も、ツアーと単発ライブだけ（venuePageEntries）
-        $entries = DbConcert::venuePageEntries((int) $artistId);
+        // 会場ごとの公演はイベントも出す。会場ランキングはツアーと単発ライブだけ（venuePageEntries）
+        $entries = DbConcert::venuePageEntries((int) $artistId, null, $keyword !== '');
 
         if ($keyword !== '') {
             // 前の名前・書き方の違い・ほかのアーティストの会場名で開いたときは、このアーティストの会場名のページへ
-            $current = DbConcert::venuePageName($artist->id, $keyword);
+            $current = DbConcert::venuePageName($artist->id, $keyword, true);
             if ($current !== null && $current !== $keyword) {
                 return redirect()->route('database.venues', [$artist->id, 'keyword' => $current]);
             }
@@ -120,10 +120,11 @@ class DbConcertController extends Controller
     public function allVenues()
     {
         $keyword = trim((string) request()->input('keyword'));
-        $entries = DbConcert::venuePageEntries(null);
+        // 会場ごとの公演はイベントも出す。会場ランキングはツアーと単発ライブだけ
+        $entries = DbConcert::venuePageEntries(null, null, $keyword !== '');
 
         if ($keyword !== '') {
-            $current = DbConcert::venuePageName(null, $keyword);
+            $current = DbConcert::venuePageName(null, $keyword, true);
             if ($current !== null && $current !== $keyword) {
                 return redirect()->route('database.all_venues', ['keyword' => $current]);
             }
@@ -334,7 +335,7 @@ class DbConcertController extends Controller
         // 会場のページから来たとき（from=venue）は、同じ会場の前後の公演（同じツアーのほかの日も）へ
         $previousUrl = $nextUrl = null;
         if ($from === 'venue' && ($venue = (string) $request->query('venue')) !== '') {
-            $venueShows = self::venueShows($venue, DbConcert::venuePageEntries((int) $tours->artist_id));
+            $venueShows = self::venueShows($venue, DbConcert::venuePageEntries((int) $tours->artist_id, null, true));
             $index = $venueShows->search(fn ($show) => $show['concert']->id === $tours->id && $show['key'] === (string) $request->query('show'));
             if ($index === false) {
                 $index = $venueShows->search(fn ($show) => $show['concert']->id === $tours->id);

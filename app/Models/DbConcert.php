@@ -124,10 +124,11 @@ class DbConcert extends Model
     // 会場のページ・会場検索・stats の Top Venues で数える公演。ツアーと単発ライブ（type 0・1）だけで、イベント・フェスは入れない。
     // 改称する前の名前・書き方の違いは VenueAlias で同じ会場にまとめる（group）。会場名（venue）は、そのアーティストの公演で最後に使われた名前
     // （ほかのアーティストだけが使った名前は出さない。出演者などの注記が混ざった名前は、ほかにあれば使わない）。name はスケジュールに書いてある会場名
-    public static function venuePageEntries(?int $artistId, ?\Closure $scope = null): \Illuminate\Support\Collection
+    // $withEvents：イベント（type 2）も入れる（すべてのアーティストの会場ごとの公演のページだけ。会場ランキングには入れない）
+    public static function venuePageEntries(?int $artistId, ?\Closure $scope = null, bool $withEvents = false): \Illuminate\Support\Collection
     {
-        $entries = static::scheduleVenueEntries($artistId, function ($query) use ($scope) {
-            $query->whereIn('type', [0, 1]);
+        $entries = static::scheduleVenueEntries($artistId, function ($query) use ($scope, $withEvents) {
+            $query->whereIn('type', $withEvents ? [0, 1, 2] : [0, 1]);
             if ($scope) {
                 $scope($query);
             }
@@ -142,21 +143,21 @@ class DbConcert extends Model
     }
 
     // そのアーティストの会場のページの会場名（venuePageEntries の venue）。スケジュールの会場名・前の名前・ほかのアーティストの会場名から。無ければ null
-    public static function venuePageName(?int $artistId, string $venue): ?string
+    public static function venuePageName(?int $artistId, string $venue, bool $withEvents = false): ?string
     {
         static $maps = [];
-        $mapKey = $artistId ?? 'all';
-        $maps[$mapKey] ??= static::venuePageEntries($artistId)->mapWithKeys(fn ($e) => [$e['group'] => $e['venue']])->all();
+        $mapKey = ($artistId ?? 'all') . ($withEvents ? '|events' : '');
+        $maps[$mapKey] ??= static::venuePageEntries($artistId, null, $withEvents)->mapWithKeys(fn ($e) => [$e['group'] => $e['venue']])->all();
 
         return $maps[$mapKey][VenueAlias::resolve($venue)] ?? null;
     }
 
-    // 会場のページに公演が1つでも出る会場名（ツアーと単発ライブの会場だけ）。会場名にリンクを付けるかどうかに使う。1回のページ表示の間は覚えておく
+    // 会場のページに公演が1つでも出る会場名（イベントの会場も）。会場名にリンクを付けるかどうかに使う。1回のページ表示の間は覚えておく
     public static function linkableVenue(int $artistId, ?string $venue): ?string
     {
         $keyword = static::venueKeyword($venue);
 
-        return $keyword !== '' ? static::venuePageName($artistId, $keyword) : null;
+        return $keyword !== '' ? static::venuePageName($artistId, $keyword, true) : null;
     }
 
     // 会場のページ（?keyword=）で使う会場名。うしろのかっこ書き（「(公演中止)」など）と「※…」の注記を外す。

@@ -17,7 +17,7 @@
                         @if ($performances->isEmpty())
                             この会場の公演はありません
                         @else
-                            <span id="venue-subtitle">{{ $artist ? $artist->name : 'All Artists' }} — すべての公演・全{{ count($performances) }}件</span>
+                            <span id="venue-subtitle">{{ $artist ? $artist->name : ($performances->pluck('concert.artist_id')->unique()->count() === 1 ? $performances->first()['concert']->artist?->name : 'All Artists') }} — すべての公演・全{{ count($performances) }}件</span>
                         @endif
                     </p>
                 </div>
@@ -39,13 +39,17 @@
             {{-- 全アーティストのときはアーティストごとに分ける（公演の多い順） --}}
             @php($groups = $artist ? collect([$performances]) : $performances->groupBy(fn ($performance) => $performance['concert']->artist_id)
                 ->sort(fn ($a, $b) => [$b->count(), $b->max('date')] <=> [$a->count(), $a->max('date')]))
-            {{-- 全アーティストのときは、タブで切り替える（最初は All＝全アーティストの公演。アーティストのタブは公演の多い順） --}}
-            @if (!$artist)
-                @include('mypage.attendances._live_tabs', ['liveTabs' => ['artist-all' => 'All'] + $groups->mapWithKeys(fn ($group, $artistId) => ['artist-' . $artistId => $group->first()['concert']->artist?->name])->all()])
-                @php($groups = collect(['all' => $performances])->union($groups))
+            {{-- 全アーティストのときは、タブで切り替える（最初は All＝全アーティストの公演。アーティストのタブは公演の多い順）。アーティストが1つだけならそのアーティストのタブだけ --}}
+            @php($tabbed = !$artist)
+            @php($single = $groups->count() === 1)
+            @if ($tabbed)
+                @include('mypage.attendances._live_tabs', ['liveTabs' => ($single ? [] : ['artist-all' => 'All']) + $groups->mapWithKeys(fn ($group, $artistId) => ['artist-' . $artistId => $group->first()['concert']->artist?->name])->all(), 'liveTabsStatic' => $single])
+                @if (!$single)
+                    @php($groups = collect(['all' => $performances])->union($groups))
+                @endif
             @endif
             @foreach ($groups as $artistId => $group)
-                <div @if (!$artist) data-live-tab-panel="artist-{{ $artistId }}" data-subtitle="{{ ($artistId === 'all' ? 'All Artists' : $group->first()['concert']->artist?->name) . ' — すべての公演・全' . $group->count() . '件' }}" @if (!$loop->first) hidden @endif @endif>
+                <div @if ($tabbed) data-live-tab-panel="artist-{{ $artistId }}" data-subtitle="{{ ($artistId === 'all' ? 'All Artists' : $group->first()['concert']->artist?->name) . ' — すべての公演・全' . $group->count() . '件' }}" @if (!$loop->first) hidden @endif @endif>
                 <table class="table table-striped fixed-cols">
                     <thead>
                         <tr>

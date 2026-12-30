@@ -204,7 +204,7 @@ class VenueUnifier
         $concertIds = collect($names)->flatMap(fn ($name) => $index[$name] ?? [])
             ->merge(DbConcert::whereIn('venue', $names)->pluck('id'))->unique();
         $links = [];
-        if (DbConcert::whereIn('id', $concertIds)->whereIn('type', ['0', '1'])->exists()) {
+        if (DbConcert::whereIn('id', $concertIds)->whereIn('type', ['0', '1', '2'])->exists()) {
             $links['Database'] = route('database.all_venues', ['keyword' => $names[0]]);
         }
         // Database のページがあればそれだけ（選ぶ画面を出さない）。無ければ Yuki's Setlists の会場のページ
