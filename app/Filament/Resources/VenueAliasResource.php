@@ -29,7 +29,7 @@ class VenueAliasResource extends Resource
     public static function getNavigationBadge(): ?string
     {
         $count = \App\Filament\Widgets\DataNotices::venuePairCount(\App\Filament\Widgets\DataNotices::member())
-            + count(\App\Support\VenueUnifier::unusedAliasIds());
+            + \App\Support\VenueUnifier::unusedCount();
 
         return $count ? (string) $count : null;
     }

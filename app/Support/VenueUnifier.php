@@ -50,6 +50,63 @@ class VenueUnifier
         });
     }
 
+    // どの公演にも使われていない会場名の組：[組の最初の行の id, …]（未使用のタブで、別名から会場名を選び直す）。
+    // 別名が1つだけの組は選ぶまでもないので、ここで自動で直す（使われていない会場名を外し、残った別名をそのまま会場名にする＝組は無くなる）。
+    // 別名が2つ以上の組だけを返す
+    public static function unusedMainIds(): array
+    {
+        static::fixSingleUnusedMains();
+
+        $version = implode('|', [
+            SlSetlist::max('updated_at'), SlSetlist::count(),
+            ExternalUserAttendance::max('updated_at'), ExternalUserAttendance::count(),
+            DbConcert::max('updated_at'), DbConcert::count(),
+            VenueAlias::max('updated_at'), VenueAlias::count(),
+        ]);
+
+        return \Illuminate\Support\Facades\Cache::remember('venue_unused_mains:v1:' . sha1($version), 86400, function () {
+            $mains = VenueAlias::selectRaw('venue, min(id) as id')->groupBy('venue')->pluck('id', 'venue');
+            $counts = static::counts($mains->keys()->all());
+
+            return $mains->filter(fn ($id, $venue) => array_sum($counts[$venue] ?? []) === 0)->values()->all();
+        });
+    }
+
+    // 会場名が使われていない組のうち、別名が1つだけの組を直す（会場名を外す。残った1つの名前は組にしなくてよい）。データが変わったときだけ調べる
+    private static function fixSingleUnusedMains(): void
+    {
+        $version = implode('|', [
+            SlSetlist::max('updated_at'), SlSetlist::count(),
+            ExternalUserAttendance::max('updated_at'), ExternalUserAttendance::count(),
+            DbConcert::max('updated_at'), DbConcert::count(),
+            VenueAlias::max('updated_at'), VenueAlias::count(),
+        ]);
+        $key = 'venue_single_unused_mains_checked:v1:' . sha1($version);
+        if (\Illuminate\Support\Facades\Cache::has($key)) {
+            return;
+        }
+        $groups = VenueAlias::get(['venue', 'alias'])->groupBy('venue')->filter(fn ($rows) => $rows->count() === 1);
+        $counts = $groups->isEmpty() ? [] : static::counts($groups->keys()->all());
+        $fixed = false;
+        foreach ($groups as $venue => $rows) {
+            if (array_sum($counts[$venue] ?? []) === 0) {
+                VenueAlias::where('venue', $venue)->delete();
+                $fixed = true;
+            }
+        }
+        if ($fixed) {
+            VenueAlias::flushCache();
+        } else {
+            \Illuminate\Support\Facades\Cache::put($key, true, 86400);
+        }
+    }
+
+    // 未使用のタブの件数（未使用の別名と、未使用の会場名の組）
+    public static function unusedCount(): int
+    {
+        return count(static::unusedAliasIds()) + count(static::unusedMainIds());
+    }
+
     // 名前ごとの内訳：[名前 => ['Database' => ['アーティスト名' => ['2024.06.22　ツアー名', …], …], 'Yuki's Setlists' => …, '参加記録' => …], …]
     public static function details(array $names): array
     {

@@ -45,6 +45,29 @@ class VenueAlias extends Model
         static::flushCache();
     }
 
+    // 会場名を書き換えて未使用になった名前（$names）を別名の組から外す。外した名前が組の会場名だったときは、残った別名を書き換え先（$target）の会場へ移す
+    // （書き換え先がほかの会場の別名なら、その会場へ）。公演に残っている名前は外さない
+    public static function detachUnused(array $names, string $target): void
+    {
+        $target = trim($target);
+        $names = collect($names)->map(fn ($n) => trim((string) $n))->filter(fn ($n) => $n !== '' && $n !== $target)
+            ->reject(fn ($n) => \App\Models\VenuePrefecture::where('venue', $n)->used()->exists())->unique()->values()->all();
+        if (!$names) {
+            return;
+        }
+        \Illuminate\Support\Facades\DB::transaction(function () use ($names, $target) {
+            $remaining = static::whereIn('venue', $names)->pluck('alias')
+                ->reject(fn ($a) => in_array($a, $names, true) || $a === $target)->unique()->values()->all();
+            static::whereIn('venue', $names)->delete();
+            static::whereIn('alias', $names)->delete();
+            if ($remaining) {
+                $main = static::where('alias', $target)->value('venue') ?? $target;
+                static::saveGroup($main, [...static::where('venue', $main)->pluck('alias')->all(), ...$remaining]);
+            }
+        });
+        static::flushCache();
+    }
+
     // 別名として使えない名前（ほかの会場の別名・会場名と同じ）を返す。$oldVenue の会場のものは除く
     public static function conflicts(string $venue, array $aliases, ?string $oldVenue = null): array
     {

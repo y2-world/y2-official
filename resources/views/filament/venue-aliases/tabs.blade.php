@@ -4,6 +4,6 @@
 <x-filament::tabs>
     <x-filament::tabs.item tag="a" :href="\App\Filament\Resources\VenueAliasResource::getUrl('index', $q)" :active="$active === 'aliases'">別名</x-filament::tabs.item>
     <x-filament::tabs.item tag="a" :href="\App\Filament\Resources\VenueAliasResource::getUrl('notices', $q)" :active="$active === 'notices'" :badge="$noticeCount ?: null">類似会場名</x-filament::tabs.item>
-    <x-filament::tabs.item tag="a" :href="\App\Filament\Resources\VenueAliasResource::getUrl('unused', $q)" :active="$active === 'unused'" :badge="count(\App\Support\VenueUnifier::unusedAliasIds()) ?: null">未使用</x-filament::tabs.item>
+    <x-filament::tabs.item tag="a" :href="\App\Filament\Resources\VenueAliasResource::getUrl('unused', $q)" :active="$active === 'unused'" :badge="\App\Support\VenueUnifier::unusedCount() ?: null">未使用</x-filament::tabs.item>
     <x-filament::tabs.item tag="a" :href="\App\Filament\Resources\VenueAliasResource::getUrl('unified', $q)" :active="$active === 'unified'">統合済み</x-filament::tabs.item>
 </x-filament::tabs>

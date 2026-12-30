@@ -190,6 +190,8 @@ class VenueNotice extends Page implements HasForms, HasTable
         $spellings = array_values(array_unique([...$names, ...array_column($rows, 'venue')]));
         $changed = \App\Support\VenueUnifier::rewrite($spellings, $target);
         \App\Models\VenueUnifyLog::record($target, array_values(array_diff($spellings, [$target])), $changed);
+        // 未使用になった表記は別名の組から外す
+        VenueAlias::detachUnused($spellings, $target);
         Notification::make()->title("「{$target}」に変更しました（{$changed}件 更新しました）")->success()->send();
         // 変更した表記を変更後の表記に置き換える
         $this->pageNames = collect($this->pageNames)->map(fn ($n) => in_array($n, $spellings, true) ? $target : $n)->unique()->values()->all();

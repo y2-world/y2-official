@@ -269,10 +269,11 @@ class VenuePrefectureResource extends Resource
         return array_map(fn ($name) => ['id' => $ids[$name] ?? $record->id, 'venue' => $name], $names);
     }
 
-    // 行のサイトで表示のリンク（同じ会場で共通）。未使用のタブの旧名称・別の書き方の行には出さない
+    // 行のサイトで表示のリンク（同じ会場で共通）。未使用のタブの行には出さない
     public static function siteLinksFor(VenuePrefecture $record, $livewire): array
     {
-        if (($livewire->activeTab ?? null) === 'unused' && VenueAlias::resolve($record->venue) !== $record->venue) {
+        // 未使用のタブの行は、どの公演にも使われていない名前なので出さない（別名の組の会場名で、別名だけが使われているときも）
+        if (($livewire->activeTab ?? null) === 'unused') {
             return [];
         }
 
@@ -322,6 +323,8 @@ class VenuePrefectureResource extends Resource
             if ($new !== '' && $new !== $old) {
                 $changed = VenueUnifier::rename($old, $new);
                 \App\Models\VenueUnifyLog::record($new, [$old], $changed);
+                // 未使用になった前の会場名は別名の組から外す
+                VenueAlias::detachUnused([$old], $new);
                 Notification::make()->title("「{$new}」に変更しました（{$changed}件 更新しました）")->success()->send();
                 // 新しい名前がもう一覧にあれば、その行にまとめる
                 if ($existing = VenuePrefecture::where('venue', $new)->first()) {
