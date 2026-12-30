@@ -15,7 +15,9 @@
     scrollbar-width: none;
     margin-left: -15px !important;
     margin-right: -15px !important;
-    padding: 4px 8vw 16px;
+    /* 横スクロールの枠ははみ出しを切り取るので、カードがホバーで 8px 上がっても上の辺が切れないよう上を 12px あける（そのぶん上の余白を減らし、位置は同じ） */
+    padding: 12px 8vw 16px;
+    margin-top: -8px;
     gap: 12px;
     -webkit-overflow-scrolling: touch;
 }
@@ -46,7 +48,7 @@
 .card-slider-dots button.is-active { color: #667eea; border-color: #667eea; background: #fff; }
 /* パソコンの幅：カードは 380px。端のカードも真ん中に止まるよう、左右の余白は (幅 - カード) / 2 */
 @media (min-width: 768px) {
-    .card-slider { padding: 4px calc(50% - 190px) 16px; }
+    .card-slider { padding: 12px calc(50% - 190px) 16px; }
     .card-slider > [class*="col-"] { flex: 0 0 380px; max-width: 380px; }
 }
 </style>
