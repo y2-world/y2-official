@@ -317,40 +317,59 @@ class LiveSeries
             $patterns = $patterns->map(fn ($list) => $list->reject(fn ($pattern) => self::otherStage($pattern, $onlyArtist))->values());
         }
         $artistOf = DbConcert::whereIn('id', $rows->pluck('ids')->flatten())->pluck('artist_id', 'id');
-        $count = ['songs' => [], 'opening' => [], 'closing' => [], 'encore' => [], 'doubleEncore' => []];
+        // 曲のランキングとパネルは、Database の Stats と同じく2つの数え方を用意する（「公演数統計に切替」で画面上で切り替える）。
+        // tours：回（シリーズのページの1行）の数／shows：公演の数（パターンの公演。PatternShows）。福山雅治のシリーズは DOUBLE ENCORE を除いた版も
+        $patternShows = PatternShows::of($patterns->flatten(1));
+        $hikigatari = $artistOf->contains(fn ($artistId) => (int) $artistId === EncoreBlocks::HIKIGATARI_ARTIST_ID);
+        $lists = ['songs', 'songsNoDoubleEncore', 'encore', 'encoreNoDoubleEncore', 'doubleEncore', 'opening', 'closing'];
+        $units = ['tours' => array_fill_keys($lists, []), 'shows' => array_fill_keys($lists, [])];
         $played = $longest = $positions = [];
         $withSetlists = 0;
-        // 平均曲数（Database の Stats の Avg Songs/Show と同じく、パターンごとの曲数。メドレーは1曲）
-        $songTotal = $patternTotal = 0;
+        // 平均曲数（Database の Stats の Avg Songs/Show と同じく、パターンごとの曲数。メドレーは1曲。公演数のときはパターンの公演の数だけ数える）
+        $songTotal = ['tours' => 0, 'shows' => 0];
+        $patternTotal = ['tours' => 0, 'shows' => 0];
+        $showTotal = 0;
         foreach ($rows as $index => $row) {
-            $sets = array_fill_keys(array_keys($count), []);
+            $rowSongs = [];
+            $rowShows = [];
             foreach ($row['ids'] as $id) {
                 $isSong = fn ($item) => $isOwnSong($item, (int) ($artistOf[$id] ?? 0));
                 foreach ($patterns[$id] ?? [] as $pattern) {
+                    $shows = $patternShows[$pattern->id] ?? [];
                     $rawMain = array_values((array) $pattern->setlist);
+                    $rawEncore = array_values((array) $pattern->encore);
                     $main = array_values(array_filter($rawMain, $isSong));
-                    $encore = array_values(array_filter((array) $pattern->encore, $isSong));
-                    foreach (array_merge($main, $encore) as $item) {
-                        $sets['songs'][$songKey($item)] = true;
+                    $encore = array_values(array_filter($rawEncore, $isSong));
+                    $isHikigatariShow = (int) ($artistOf[$id] ?? 0) === EncoreBlocks::HIKIGATARI_ARTIST_ID;
+                    $encoreNoDouble = $isHikigatariShow ? array_values(array_filter(EncoreBlocks::withoutDoubleEncore($rawEncore), $isSong)) : $encore;
+                    $closing = array_values(array_filter($main, fn ($item) => empty($item['medley'])));
+                    $songsIn = [
+                        'songs' => array_merge($main, $encore),
+                        'songsNoDoubleEncore' => array_merge($main, $encoreNoDouble),
+                        'encore' => $encore,
+                        'encoreNoDoubleEncore' => $encoreNoDouble,
+                        // DOUBLE ENCORE は福山雅治のライブだけ（Database の Stats と同じ）
+                        'doubleEncore' => $isHikigatariShow ? array_values(array_filter(EncoreBlocks::doubleEncore($rawEncore), $isSong)) : [],
+                        // Opening は本編の1曲目が数える曲のときだけ、Closing はメドレーを除いた本編の最後の曲（Database の Stats と同じ）
+                        'opening' => $rawMain && $isSong($rawMain[0]) ? [$rawMain[0]] : [],
+                        'closing' => $closing ? [end($closing)] : [],
+                    ];
+                    foreach ($songsIn as $list => $items) {
+                        foreach ($items as $item) {
+                            $key = $songKey($item);
+                            $units['tours'][$list][$key][$index] = true;
+                            foreach ($shows as $show) {
+                                $units['shows'][$list][$key][$show] = true;
+                            }
+                        }
+                    }
+                    foreach ($songsIn['songs'] as $item) {
+                        $rowSongs[$songKey($item)] = true;
                         // Performed Only Once の並び（その回のセットリストで最初に出てくる位置）
                         $positions[$index][$songKey($item)] ??= count($positions[$index] ?? []);
                     }
-                    // Opening は本編の1曲目が数える曲のときだけ、Closing はメドレーを除いた本編の最後の曲（Database の Stats と同じ）
-                    if ($rawMain && $isSong($rawMain[0])) {
-                        $sets['opening'][$songKey($rawMain[0])] = true;
-                    }
-                    $closing = array_values(array_filter($main, fn ($item) => empty($item['medley'])));
-                    if ($closing) {
-                        $sets['closing'][$songKey(end($closing))] = true;
-                    }
-                    foreach ($encore as $item) {
-                        $sets['encore'][$songKey($item)] = true;
-                    }
-                    // DOUBLE ENCORE は福山雅治のライブだけ（Database の Stats と同じ）
-                    if ((int) ($artistOf[$id] ?? 0) === EncoreBlocks::HIKIGATARI_ARTIST_ID) {
-                        foreach (array_filter(EncoreBlocks::doubleEncore((array) $pattern->encore), $isSong) as $item) {
-                            $sets['doubleEncore'][$songKey($item)] = true;
-                        }
+                    foreach ($shows as $show) {
+                        $rowShows[$show] = true;
                     }
                     // Longest Setlists は Database の Stats と同じく、パターンごとの曲数（メドレーは1曲、日替わりの候補は1か所で1曲。Database にない曲も数える）
                     $actual = countActualSongs((array) $pattern->setlist) + countActualSongs((array) $pattern->encore);
@@ -358,42 +377,79 @@ class LiveSeries
                         $longest[] = ['title' => $row['title'], 'url' => route('live.show', ['id' => $pattern->tour_id, 'view' => 'standard', 'pattern' => 'setlist-pattern-' . $pattern->id]), 'count' => $actual,
                             'subtitle' => \App\Support\PatternTitle::textHtml($pattern)];
                     }
-                    $songTotal += $actual;
-                    $patternTotal++;
+                    $songTotal['tours'] += $actual;
+                    $patternTotal['tours']++;
+                    $songTotal['shows'] += $actual * count($shows);
+                    $patternTotal['shows'] += count($shows);
                 }
             }
-            if (!$sets['songs']) {
+            if (!$rowSongs) {
                 continue;
             }
-            foreach ($sets as $list => $songs) {
-                foreach (array_keys($songs) as $songId) {
-                    $count[$list][$songId] = ($count[$list][$songId] ?? 0) + 1;
-                }
-            }
-            foreach (array_keys($sets['songs']) as $songId) {
+            foreach (array_keys($rowSongs) as $songId) {
                 $played[$songId][] = $index;
             }
             $withSetlists++;
+            // 公演数統計の Total Shows：セットリストのある回の公演の数（公演日が無い回は1公演）
+            $showTotal += max(1, count($rowShows));
         }
         if ($withSetlists < 2) {
             return null;
         }
-        // $byId: 同じ回数なら曲の id の順（Database の Stats の Opening・Closing・Encore と同じ）
-        $ranking = function (array $counts, int $limit = 10, bool $byId = false) use ($titles) {
-            $byId ? uksort($counts, fn ($a, $b) => $counts[$b] !== $counts[$a] ? $counts[$b] - $counts[$a] : $a - $b) : arsort($counts);
+        // 並べ方：同じ回数なら曲の id の順（Database の Stats の Opening・Closing・Encore・DOUBLE ENCORE と同じ）。Most Performed は回数の順だけ
+        $byId = ['songs' => false, 'songsNoDoubleEncore' => false, 'encore' => true, 'encoreNoDoubleEncore' => true, 'doubleEncore' => true, 'opening' => true, 'closing' => true];
+        $limits = ['songs' => PHP_INT_MAX, 'songsNoDoubleEncore' => PHP_INT_MAX, 'encore' => 10, 'encoreNoDoubleEncore' => 10, 'doubleEncore' => 25, 'opening' => 10, 'closing' => 10];
+        $sorted = [];
+        $ranks = [];
+        foreach ($units as $mode => $byList) {
+            foreach ($byList as $list => $songs) {
+                $counts = array_map('count', $songs);
+                $byId[$list] ? uksort($counts, fn ($a, $b) => $counts[$b] !== $counts[$a] ? $counts[$b] - $counts[$a] : $a - $b) : arsort($counts);
+                $sorted[$mode][$list] = $counts;
+                // 順位（同じ回数は同じ順位。Database の Stats の statsRanks と同じ）。もう一方の数え方での順位を出すのに使う
+                $rank = 0;
+                $prev = null;
+                $i = 0;
+                foreach ($counts as $songId => $times) {
+                    if ($times !== $prev) {
+                        $rank = $i + 1;
+                        $prev = $times;
+                    }
+                    $ranks[$mode][$list][$songId] = $rank;
+                    $i++;
+                }
+            }
+        }
+        // シリーズの決まり：1位が3回以上のときだけ出す・1回だけの曲は並べない・同じ回数の曲は、最後の順位にかかっていれば全部出す
+        $ranking = function (string $mode, string $list) use ($sorted, $ranks, $limits, $titles) {
+            $counts = $sorted[$mode][$list];
             if ((reset($counts) ?: 0) < 3) {
                 return [];
             }
-            $list = [];
-            // 1回だけの曲は並べない
+            $other = $mode === 'tours' ? 'shows' : 'tours';
+            $rows = [];
             foreach (array_filter($counts, fn ($times) => $times >= 2) as $songId => $times) {
-                $list[] = ['song_id' => $songId, 'title' => $titles[$songId], 'count' => $times];
+                $rows[] = ['song_id' => $songId, 'title' => $titles[$songId], 'count' => $times,
+                    'rank' => $ranks[$mode][$list][$songId], 'other_rank' => $ranks[$other][$list][$songId] ?? null];
             }
-            // 同じ回数の曲は、10位にかかっていれば全部出す
-            $cut = $list[$limit - 1]['count'] ?? 0;
+            $limit = $limits[$list];
+            $cut = $rows[$limit - 1]['count'] ?? 0;
 
-            return array_values(array_filter($list, fn ($song, $i) => $i < $limit || $song['count'] === $cut, ARRAY_FILTER_USE_BOTH));
+            return array_values(array_filter($rows, fn ($song, $i) => $i < $limit || $song['count'] === $cut, ARRAY_FILTER_USE_BOTH));
         };
+        $modes = [];
+        foreach (['tours', 'shows'] as $mode) {
+            foreach ($lists as $list) {
+                $modes[$mode][$list] = ($hikigatari || !in_array($list, ['songsNoDoubleEncore', 'encoreNoDoubleEncore', 'doubleEncore'])) ? $ranking($mode, $list) : [];
+            }
+            // Most Performed の見出しの曲数（Database の Stats と同じく、演奏された曲の数）
+            $modes[$mode]['songCount'] = count($sorted[$mode]['songs']);
+            $modes[$mode]['songCountNoDoubleEncore'] = count($sorted[$mode]['songsNoDoubleEncore']);
+            $modes[$mode]['overall'] = [
+                'total' => $mode === 'shows' ? $showTotal : $withSetlists,
+                'avg' => $patternTotal[$mode] ? round($songTotal[$mode] / $patternTotal[$mode], 1) : 0,
+            ];
+        }
         // 年数は Database の Stats と同じく小数1桁（日付の差）
         $years = fn ($from, $to) => round((strtotime((string) $to) - strtotime((string) $from)) / 86400 / 365.25, 1);
         $latest = max(array_map(fn ($index) => (string) $rows[$index]['date1'], array_unique(array_merge(...array_values($played)))));
@@ -426,6 +482,12 @@ class LiveSeries
         usort($returns, fn ($a, $b) => $b['years'] <=> $a['years']);
         $returns = array_slice($returns, 0, 50);
         usort($dormant, fn ($a, $b) => $b['years'] <=> $a['years']);
+        // シングルのみ（Database の Stats と同じく、シングルの表題曲だけ。シリーズに出たアーティストのシングル）
+        $singles = [];
+        foreach ($rows->pluck('artist_ids')->flatten()->unique() as $artistId) {
+            $singles += (new ArtistTopics((int) $artistId))->singleSongs();
+        }
+        $dormantSingles = array_slice(array_values(array_filter($dormant, fn ($row) => isset($singles[$row['song_id']]))), 0, 50);
         $dormant = array_slice($dormant, 0, 50);
         // Late Live Debuts：このシリーズで初めて演奏された回が、発売から1年以上たっていた曲（発売日はシリーズに出たアーティストのシングル・アルバムから）
         $released = [];
@@ -490,13 +552,10 @@ class LiveSeries
             : ($venues->count() * 2 >= $rows->count() ? $venues->countBy()->sortDesc()->take(10)->all() : []);
 
         return [
+            // 曲のランキングとパネル（Total Shows・Avg Songs）は数え方ごと（tours／shows）。Most Performed は Database の Stats と同じく全曲（最初の10曲のあとは Show More）
+            'modes' => $modes,
+            'hikigatari' => $hikigatari && $modes['tours']['doubleEncore'] !== [],
             'shows' => $withSetlists,
-            // Most Performed は Database の Stats と同じく全曲（最初の10曲のあとは Show More）
-            'songs' => $ranking($count['songs'], PHP_INT_MAX),
-            'opening' => $ranking($count['opening'], 10, true),
-            'closing' => $ranking($count['closing'], 10, true),
-            'encore' => $ranking($count['encore'], 10, true),
-            'doubleEncore' => $ranking($count['doubleEncore'], 25, true),
             'longest' => array_slice($longest, 0, 5),
             'venues' => $venueCounts,
             'venuesByShows' => $scheduleVenues->isNotEmpty(),
@@ -504,10 +563,10 @@ class LiveSeries
             'tourShows' => ($showCounts[0]['count'] ?? 0) >= 2 ? array_slice($showCounts, 0, 25) : [],
             'returns' => $returns,
             'dormant' => $dormant,
+            'dormantSingles' => $dormantSingles,
             'onlyOnce' => $onlyOnce,
             'lateDebuts' => array_slice($lateDebuts, 0, 25),
             'songCount' => count($played),
-            'avgSongs' => $patternTotal ? round($songTotal / $patternTotal, 1) : 0,
         ];
     }
 }

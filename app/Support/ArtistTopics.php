@@ -304,6 +304,12 @@ class ArtistTopics
     }
 
     // シングルの表題曲（両A面は「A / B」の曲数ぶん先頭から、EPは全曲）。スタンプ帳のシングルの絞り込みと同じ考え方
+    // シングルの表題曲（Long Time No Play の「シングルのみ」。シリーズの Stats からも使う）
+    public function singleSongs(): array
+    {
+        return $this->singleSongIds();
+    }
+
     private function singleSongIds(): array
     {
         $ids = [];
@@ -468,16 +474,27 @@ class ArtistTopics
     public function tourNotYetHeard(int $tourId, array $heard): array
     {
         $heard = $this->splitHeard($heard);
-        $songIds = [];
+        $songIds = $normalIds = [];
         foreach ($this->setlistsByTour[$tourId] ?? [] as $pattern) {
             foreach (array_merge($pattern->setlist ?? [], $pattern->encore ?? []) as $item) {
                 if ($this->isSong($item)) {
                     $songIds[$this->itemSongId($item)] = true;
                 }
             }
+            // DOUBLE ENCORE（弾き語り）以外で演奏した曲（福山雅治だけ）
+            if (!$this->userArtist && $this->artistId === EncoreBlocks::HIKIGATARI_ARTIST_ID) {
+                foreach (array_merge($pattern->setlist ?? [], EncoreBlocks::withoutDoubleEncore($pattern->encore ?? [])) as $item) {
+                    if ($this->isSong($item)) {
+                        $normalIds[$this->itemSongId($item)] = true;
+                    }
+                }
+            }
         }
+        $hikigatari = !$this->userArtist && $this->artistId === EncoreBlocks::HIKIGATARI_ARTIST_ID;
 
-        return array_values(array_filter($this->notYetHeard($heard), fn ($row) => isset($songIds[$row['song_id']])));
+        // here_double_encore：このライブでは DOUBLE ENCORE（弾き語り）でだけ演奏した曲（福山雅治だけ。ライブのページの Yet to Hear のギターの印）
+        return array_values(array_map(fn ($row) => $row + ['here_double_encore' => $hikigatari && !isset($normalIds[$row['song_id']])],
+            array_filter($this->notYetHeard($heard), fn ($row) => isset($songIds[$row['song_id']]))));
     }
 
     // Database の曲のページの Analyze（その曲について、アーティストの stats と同じ決まりで。回数はどれも演奏したライブ（ツアー）の数）。

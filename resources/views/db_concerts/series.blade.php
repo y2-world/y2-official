@@ -40,7 +40,7 @@
                     <tr>
                         <td>{{ $loop->iteration }}</td>
                         <td class="td_date">{{ $row['date1'] ? date('Y.m.d', strtotime($row['date1'])) : '' }}@if ($row['date2']) - {{ date('Y.m.d', strtotime($row['date2'])) }}@endif</td>
-                        <td class="td_title"><a href="{{ $row['url'] }}">{{ $row['title'] }}</a></td>
+                        <td class="td_title"><a href="{{ $row['url'] . (str_contains($row['url'], '?') ? '&' : '?') . 'from=series' }}">{{ $row['title'] }}</a></td>
                         <td class="pc_venue">@if ($row['venue_url'])<a href="{{ $row['venue_url'] }}">{{ $row['venue'] }}</a>@else{{ $row['venue'] }}@endif</td>
                     </tr>
                 @endforeach

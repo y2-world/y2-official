@@ -346,6 +346,18 @@ class DbConcertController extends Controller
             }
         }
 
+        // シリーズのページから来たとき（from=series）は、シリーズの前後の回へ（回のリンクと同じ先。フェスで2組以上出ていればイベントのページ）
+        if ($from === 'series') {
+            $seriesRows = \App\Support\LiveSeries::dbRows($tours)->values();
+            $index = $seriesRows->search(fn ($row) => in_array((int) $tours->id, $row['ids'], true));
+            if ($index !== false) {
+                $withFrom = fn ($row) => $row ? $row['url'] . (str_contains($row['url'], '?') ? '&' : '?') . 'from=series' : null;
+                $previous = $next = null;
+                $previousUrl = $withFrom($seriesRows[$index - 1] ?? null);
+                $nextUrl = $withFrom($seriesRows[$index + 1] ?? null);
+            }
+        }
+
         // Summaryを見ながらPrevious/Nextで移動している間は、Summaryの無いライブを通っても
         // その先のライブでSummaryに戻れるよう、Summaryで見ている状態（?tab=summary）を引き継ぐ。
         // Summaryの無いライブ自体は通常の表示で開く（Summaryで開くと中身が無いため）

@@ -211,24 +211,69 @@ document.addEventListener('change', function (e) {
 
 {{-- Yet to Hear（ライブのページだけ）：このライブで演奏された曲のうち、まだ生で聴いていない曲と、最後に演奏したツアー --}}
 @if (!empty($liveStats['yetToHear']))
-<div class="stats-section visible">
-    <h2 class="section-title"><i class="fas fa-seedling"></i> Yet to Hear
-    <span class="section-title-desc">このライブで演奏された曲のうち、まだ生で聴いていない曲</span></h2>
+@php
+    // 「DOUBLE ENCOREを除く」：このライブで DOUBLE ENCORE（弾き語り）でだけ演奏した曲を外した一覧（福山雅治のライブで、そういう曲があるときだけチェックを出す）
+    $yetLists = ['all' => array_values($liveStats['yetToHear']), 'nodouble' => array_values(array_filter($liveStats['yetToHear'], fn ($row) => empty($row['here_double_encore'])))];
+    $yetHasDouble = count($yetLists['nodouble']) < count($yetLists['all']);
+@endphp
+<div class="stats-section visible" data-yet-count-all="{{ count($yetLists['all']) }}" data-yet-count-nodouble="{{ count($yetLists['nodouble']) }}">
+    <div class="section-title-wrapper" style="flex-direction: column; align-items: center; gap: 10px;">
+        <h2 class="section-title" style="text-align: center;"><i class="fas fa-seedling"></i> Yet to Hear
+        <span class="section-title-desc">このライブで演奏された曲のうち、まだ生で聴いていない曲</span></h2>
+        @if ($yetHasDouble)
+        <div class="unique-tour-toggle" style="margin-left: 0;">
+            <label class="unique-tour-label">
+                <input type="checkbox" class="unique-tour-checkbox js-yet-no-double" autocomplete="off">
+                <span class="unique-tour-text">DOUBLE ENCOREを除く</span>
+            </label>
+        </div>
+        @endif
+    </div>
     <div class="stats-table-container">
         <table class="stats-table yet-to-hear-table">
             <thead><tr><th>Song Title</th><th>Last Performed</th></tr></thead>
-            <tbody>
-                @foreach ($liveStats['yetToHear'] as $index => $row)
+            @foreach ($yetHasDouble ? $yetLists : ['all' => $yetLists['all']] as $kind => $rows)
+            <tbody data-yet-kind="{{ $kind }}" @if ($kind !== 'all') style="display: none;" data-kind-hidden="1" @endif>
+                {{-- DOUBLE ENCORE を除くと1曲も残らないとき --}}
+                @if (!$rows)
+                <tr class="table-empty-row"><td colspan="2">データがありません。</td></tr>
+                @endif
+                @foreach ($rows as $index => $row)
                 <tr @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>
-                    <td class="song-title">{!! $topicSongLink($row) !!}</td>
+                    {{-- このライブで DOUBLE ENCORE（弾き語り）でだけ演奏した曲は、曲名の後にギター（曲のページの Analyze と同じ印） --}}
+                    <td class="song-title">{!! $topicSongLink($row) !!}@if (!empty($row['here_double_encore'])) <i class="fa-solid fa-guitar" title="弾き語り（DOUBLE ENCORE）" style="color: #764ba2;"></i>@endif</td>
                     <td style="font-size: 0.85em;">{!! $topicShowLink($row['last']['date'], $row['last']['title'], $liveStatsTourUrl($row['last']['id'])) !!}</td>
                 </tr>
                 @endforeach
             </tbody>
+            @endforeach
         </table>
-        @include('stats._show_more', ['count' => count($liveStats['yetToHear']), 'limit' => $liveStatsShown])
+        @include('stats._show_more', ['count' => count($yetLists['all']), 'limit' => $liveStatsShown])
     </div>
 </div>
+@if ($yetHasDouble)
+@once
+<script>
+// Yet to Hear の「DOUBLE ENCOREを除く」：一覧を切り替える。Show More を開いていなければ4曲目からは隠したまま、見えている一覧が少なければ Show More を隠す
+document.querySelectorAll('.js-yet-no-double').forEach(function (box) {
+    box.addEventListener('change', function () {
+        var section = box.closest('.stats-section');
+        var shown = box.checked ? 'nodouble' : 'all';
+        var button = section.querySelector('.show-more-btn');
+        var expanded = !!(button && button.classList.contains('expanded'));
+        section.querySelectorAll('tbody[data-yet-kind]').forEach(function (tbody) {
+            var on = tbody.dataset.yetKind === shown;
+            tbody.style.display = on ? '' : 'none';
+            on ? tbody.removeAttribute('data-kind-hidden') : tbody.setAttribute('data-kind-hidden', '1');
+            tbody.querySelectorAll('tr[data-more]').forEach(function (tr) { tr.style.display = on && expanded ? '' : 'none'; });
+        });
+        var more = section.querySelector('.show-more-container');
+        if (more) more.style.display = Number(section.dataset[shown === 'nodouble' ? 'yetCountNodouble' : 'yetCountAll']) > {{ $liveStatsShown }} ? '' : 'none';
+    });
+});
+</script>
+@endonce
+@endif
 @endif
 
 
