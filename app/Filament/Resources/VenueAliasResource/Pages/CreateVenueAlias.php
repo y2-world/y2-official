@@ -19,8 +19,9 @@ class CreateVenueAlias extends CreateRecord
         return VenueAlias::where('venue', trim($data['venue']))->orderBy('id')->first();
     }
 
+    // 作ったら一覧に戻らず、その会場の画面を開く（別名タブに無いときだけ一覧）
     protected function getRedirectUrl(): string
     {
-        return VenueAliasResource::getUrl('index');
+        return $this->record?->exists ? VenueAliasResource::getUrl('edit', ['record' => $this->record->id]) : VenueAliasResource::getUrl('index');
     }
 }

@@ -38,6 +38,9 @@ class VenueNotice extends Page implements HasForms, HasTable
     // 「＋」で追加した会場名（選択肢に足す）
     public array $addedNames = [];
 
+    // この画面で並べる表記。表記を変更したら変更後の表記に置き換える（組が類似会場名から消えても、この画面で続けられるように）
+    public array $pageNames = [];
+
     public function mount(string $pair): void
     {
         $this->pair = $pair;
@@ -48,6 +51,7 @@ class VenueNotice extends Page implements HasForms, HasTable
 
             return;
         }
+        $this->pageNames = collect($this->pairsData())->flatMap(fn ($p) => [$p['a'], $p['b']])->unique()->values()->all();
         $this->form->fill();
     }
 
@@ -59,7 +63,7 @@ class VenueNotice extends Page implements HasForms, HasTable
 
     private function names(): array
     {
-        return collect($this->pairsData())->flatMap(fn ($p) => [$p['a'], $p['b']])->unique()->values()->all();
+        return $this->pageNames;
     }
 
     // 表の行の番号（1, 2, …）と名前
@@ -176,6 +180,8 @@ class VenueNotice extends Page implements HasForms, HasTable
         $changed = \App\Support\VenueUnifier::rewrite($spellings, $target);
         \App\Models\VenueUnifyLog::record($target, array_values(array_diff($spellings, [$target])), $changed);
         Notification::make()->title("「{$target}」に変更しました（{$changed}件 更新しました）")->success()->send();
+        // 変更した表記を変更後の表記に置き換える
+        $this->pageNames = collect($this->pageNames)->map(fn ($n) => in_array($n, $spellings, true) ? $target : $n)->unique()->values()->all();
         $this->afterChange();
     }
 
@@ -210,7 +216,7 @@ class VenueNotice extends Page implements HasForms, HasTable
         }
         VenueAlias::saveGroup($target, $names);
         Notification::make()->title('「' . implode('」「', $names) . "」を「{$target}」の別名として保存しました")->success()->send();
-        // 「変更」と同じ：組が類似会場名から消えたら一覧へ、残っていればこの画面のまま
+        // 組が類似会場名から消えたら一覧へ、残っていればこの画面のまま
         $this->afterChange();
     }
 
@@ -240,13 +246,24 @@ class VenueNotice extends Page implements HasForms, HasTable
         $this->redirect(VenueAliasResource::getUrl('notices'));
     }
 
-    // 組が通知から消えたら一覧へ。残っていれば画面はそのまま
+    // この画面の表記どうしの組が類似会場名のタブから外れたら一覧へ。残っていれば画面はそのまま
+    // （表記を変更すると組の番号が変わるので、今の表記の組の番号にして URL も合わせる）
     private function afterChange(): void
     {
-        if (!$this->pairsData()) {
+        $ids = collect(DataNotices::entriesFor(DataNotices::member()))
+            ->where('type', 'venuepair')
+            ->filter(fn ($e) => in_array($e['a'], $this->pageNames, true) && in_array($e['b'], $this->pageNames, true))
+            ->map(fn ($e) => \App\Support\VenueMismatch::pairId($e['a'], $e['b']))
+            ->unique()->values();
+        if ($ids->isEmpty()) {
             $this->redirect(VenueAliasResource::getUrl('notices'));
 
             return;
+        }
+        $pair = $ids->implode('.');
+        if ($pair !== $this->pair) {
+            $this->pair = $pair;
+            $this->js('history.replaceState(null, "", ' . json_encode(VenueAliasResource::getUrl('notice', ['pair' => $pair])) . ')');
         }
         $this->deselectAllTableRecords();
     }
