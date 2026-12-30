@@ -110,8 +110,8 @@ class VenuePrefectureResource extends Resource
                     ->collapsible(),
             ])
             ->defaultGroup('prefecture')
-            // 「すべて」「未使用」のタブは都道府県で分けないので、グループ化の欄も出さない
-            ->groupingSettingsHidden(fn ($livewire) => in_array($livewire->activeTab ?? null, ['all', 'unused'], true))
+            // グループ化の欄（都道府県・昇順／降順）は出さない。都道府県で分けるタブはいつも昇順
+            ->groupingSettingsHidden()
             // 「サイトで表示」（2つ以上のとき選ぶ画面）と「編集」のポップアップ。ボタンは表の欄の中（site・edit）に出すので、ここのボタンは隠す
             ->actions([
                 Tables\Actions\Action::make('viewPage')
