@@ -89,7 +89,18 @@ class VenueNotice extends Page implements HasForms, HasTable
             Forms\Components\Select::make('venue')
                 ->label('会場名')
                 ->options(fn () => collect([...$this->names(), ...$this->addedNames])->unique()->mapWithKeys(fn ($n) => [$n => $n])->all())
+                // 入力すると、組の表記に加えて、すでにある会場名（会場の一覧の会場名）からも候補を出す
                 ->searchable()->native(false)
+                ->searchPrompt('入力して既存の会場名を検索')
+                ->getSearchResultsUsing(function (string $search) {
+                    $search = trim($search);
+                    $own = collect([...$this->names(), ...$this->addedNames])->filter(fn ($n) => mb_stripos($n, $search) !== false);
+                    $existing = \App\Models\VenuePrefecture::mains()->where('venue', 'ilike', '%' . addcslashes($search, '%_\\') . '%')
+                        ->orderBy('venue')->limit(50)->pluck('venue');
+
+                    return $own->merge($existing)->unique()->mapWithKeys(fn ($n) => [$n => $n])->all();
+                })
+                ->getOptionLabelUsing(fn ($value) => $value)
                 // ボタンの「〜に変更」を欄に合わせる
                 ->live()
                 ->required()
