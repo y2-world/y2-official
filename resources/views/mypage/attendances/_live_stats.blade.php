@@ -300,7 +300,8 @@ document.addEventListener('change', function (e) {
                 <tr @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>
                     {{-- このライブで DOUBLE ENCORE（弾き語り）でだけ演奏した曲は、曲名の後にギター（$topicSongLink の中で付ける） --}}
                     <td class="song-title">{!! $topicSongLink($row) !!}</td>
-                    <td style="font-size: 0.85em;">{!! $topicShowLink($row['last']['date'], $row['last']['title'], $liveStatsTourUrl($row['last']['id'])) !!}</td>
+                    {{-- 最後に演奏したツアーで DOUBLE ENCORE（弾き語り）だけだった曲はツアー名の後にギター、通常でも演奏していればギターとマイク（曲の一覧と同じ印） --}}
+                    <td style="font-size: 0.85em;">{!! $topicShowLink($row['last']['date'], $row['last']['title'], $liveStatsTourUrl($row['last']['id'])) !!}@if (!empty($row['last_double_encore']) || !empty($row['last_both'])) @include('songs._hikigatari_icons', ['normal' => !empty($row['last_both'])])@endif</td>
                 </tr>
                 @endforeach
             </tbody>

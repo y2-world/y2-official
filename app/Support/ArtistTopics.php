@@ -1071,14 +1071,19 @@ class ArtistTopics
                 $heardIds[$songId] = true;
             }
         }
-        // DOUBLE ENCORE 以外で演奏したツアー（[曲ID => [ツアーID => true]]。福山雅治だけ）
-        $normalTours = [];
+        // DOUBLE ENCORE 以外で演奏したツアー・DOUBLE ENCORE で演奏したツアー（[曲ID => [ツアーID => true]]。福山雅治だけ）
+        $normalTours = $doubleTours = [];
         if (!$this->userArtist && $this->artistId === EncoreBlocks::HIKIGATARI_ARTIST_ID) {
             foreach ($this->setlistsByTour as $tourId => $setlists) {
                 foreach ($setlists as $setlist) {
                     foreach (array_merge($setlist->setlist ?? [], EncoreBlocks::withoutDoubleEncore($setlist->encore ?? [])) as $item) {
                         if ($this->isSong($item)) {
                             $normalTours[$this->itemSongId($item)][$tourId] = true;
+                        }
+                    }
+                    foreach (EncoreBlocks::doubleEncore($setlist->encore ?? []) as $item) {
+                        if ($this->isSong($item)) {
+                            $doubleTours[$this->itemSongId($item)][$tourId] = true;
                         }
                     }
                 }
@@ -1104,7 +1109,9 @@ class ArtistTopics
             }
             $last = end($ids);
             $rows[] = ['song_id' => $songId, 'title' => $this->songs[$songId], 'count' => count($ids), 'last' => $this->tourInfo($last),
-                'last_double_encore' => !$excludeDoubleEncore && $normalTours && !isset($normalTours[$songId][$last])];
+                'last_double_encore' => !$excludeDoubleEncore && $normalTours && !isset($normalTours[$songId][$last]),
+                // 最後のツアーで通常でも DOUBLE ENCORE でも演奏した（ライブのページの Yet to Hear のツアー名の後のギターとマイク）
+                'last_both' => !$excludeDoubleEncore && isset($normalTours[$songId][$last], $doubleTours[$songId][$last])];
         }
         usort($rows, fn ($a, $b) => [$b['count'], $b['last']['date']] <=> [$a['count'], $a['last']['date']]);
 
