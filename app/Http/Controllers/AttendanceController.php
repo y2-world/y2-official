@@ -1277,6 +1277,8 @@ class AttendanceController extends Controller
                 $liveStats = $topics->attendanceSummary($show, $heard);
                 // DOUBLE ENCORE（弾き語り）でだけ演奏した曲（福山雅治だけ）。Analyze・Timeline の曲名の後のギター
                 $liveStats['hikigatari'] = $isOfficial && $attendance->dbSetlist ? $topics->doubleEncoreOnly([$attendance->dbSetlist]) : [];
+                // 通常でも DOUBLE ENCORE でも演奏した曲は、ギターとマイク（曲の一覧と同じ）
+                $liveStats['hikigatariBoth'] = $isOfficial && $attendance->dbSetlist ? $topics->doubleEncoreAndNormal([$attendance->dbSetlist]) : [];
                 $liveStats['returnsNoDouble'] = $isOfficial ? $topics->returnsWithoutDoubleEncore($show, $liveStats['hikigatari']) : null;
                 $context = ['topics' => $topics, 'heard' => $heard, 'show' => $show];
             }
@@ -1289,6 +1291,7 @@ class AttendanceController extends Controller
                 if ($yukiShow && !$yukiUserArtist) {
                     $liveStats = $yukiTopics->attendanceSummary($yukiShow + ['tour_id' => $attendance->dbSetlist->tour_id], $yukiHeard);
                     $liveStats['hikigatari'] = $attendance->dbSetlist ? $yukiTopics->doubleEncoreOnly([$attendance->dbSetlist]) : [];
+                    $liveStats['hikigatariBoth'] = $attendance->dbSetlist ? $yukiTopics->doubleEncoreAndNormal([$attendance->dbSetlist]) : [];
                     $liveStats['returnsNoDouble'] = $yukiTopics->returnsWithoutDoubleEncore($yukiShow + ['tour_id' => $attendance->dbSetlist->tour_id], $liveStats['hikigatari']);
                     $liveStatsSongUrl = fn ($id) => route('songs.show', ['id' => $id, 'tab' => 'mine']);
                 }

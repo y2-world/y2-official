@@ -513,6 +513,7 @@ class ArtistTopics
 
         return ['returns' => $summary['returns'], 'debuts' => $summary['debuts'], 'lateDebuts' => $lateDebuts, 'onlyHere' => $onlyHere,
             'notPlayedSince' => $notPlayedSince, 'releaseYears' => $summary['releaseYears'], 'hikigatari' => $hikigatari = $this->doubleEncoreOnly($patterns),
+            'hikigatariBoth' => $this->doubleEncoreAndNormal($patterns),
             'returnsNoDouble' => $this->returnsWithoutDoubleEncore($show, $hikigatari)];
     }
 
@@ -520,8 +521,25 @@ class ArtistTopics
     // $patterns：そのライブのパターン（setlist・encore を持つもの）。Analyze・Timeline の曲名の後のギターの印
     public function doubleEncoreOnly(array $patterns): array
     {
+        [$double, $normal] = $this->doubleAndNormalSongs($patterns);
+
+        return array_diff_key($double, $normal);
+    }
+
+    // このライブで DOUBLE ENCORE（弾き語り）でも通常（本編・1つ目のアンコール）でも演奏した曲（福山雅治だけ）。[曲 id => true]。
+    // Analyze・Timeline の曲名の後のギターとマイク（曲の一覧の弾き語りの列と同じ印）
+    public function doubleEncoreAndNormal(array $patterns): array
+    {
+        [$double, $normal] = $this->doubleAndNormalSongs($patterns);
+
+        return array_intersect_key($double, $normal);
+    }
+
+    // [DOUBLE ENCORE で演奏した曲, 通常で演奏した曲]（福山雅治だけ。ほかは両方空）
+    private function doubleAndNormalSongs(array $patterns): array
+    {
         if ($this->userArtist || $this->artistId !== EncoreBlocks::HIKIGATARI_ARTIST_ID) {
-            return [];
+            return [[], []];
         }
         $double = $normal = [];
         foreach ($patterns as $pattern) {
@@ -537,14 +555,14 @@ class ArtistTopics
             }
         }
 
-        return array_diff_key($double, $normal);
+        return [$double, $normal];
     }
 
     // ライブのページの Analyze の Yet to Hear：このライブで演奏された曲のうち、まだ生で聴いていない曲（notYetHeard を、このライブの曲に絞ったもの。並びも同じ）
     public function tourNotYetHeard(int $tourId, array $heard): array
     {
         $heard = $this->splitHeard($heard);
-        $songIds = $normalIds = [];
+        $songIds = $normalIds = $doubleIds = [];
         foreach ($this->setlistsByTour[$tourId] ?? [] as $pattern) {
             foreach (array_merge($pattern->setlist ?? [], $pattern->encore ?? []) as $item) {
                 if ($this->isSong($item)) {
@@ -558,12 +576,19 @@ class ArtistTopics
                         $normalIds[$this->itemSongId($item)] = true;
                     }
                 }
+                foreach (EncoreBlocks::doubleEncore($pattern->encore ?? []) as $item) {
+                    if ($this->isSong($item)) {
+                        $doubleIds[$this->itemSongId($item)] = true;
+                    }
+                }
             }
         }
         $hikigatari = !$this->userArtist && $this->artistId === EncoreBlocks::HIKIGATARI_ARTIST_ID;
 
         // here_double_encore：このライブでは DOUBLE ENCORE（弾き語り）でだけ演奏した曲（福山雅治だけ。ライブのページの Yet to Hear のギターの印）
-        return array_values(array_map(fn ($row) => $row + ['here_double_encore' => $hikigatari && !isset($normalIds[$row['song_id']])],
+        // here_both：通常でも DOUBLE ENCORE でも演奏した曲（ギターとマイク。曲の一覧と同じ印）
+        return array_values(array_map(fn ($row) => $row + ['here_double_encore' => $hikigatari && !isset($normalIds[$row['song_id']]),
+            'here_both' => $hikigatari && isset($normalIds[$row['song_id']], $doubleIds[$row['song_id']])],
             array_filter($this->notYetHeard($heard), fn ($row) => isset($songIds[$row['song_id']]))));
     }
 

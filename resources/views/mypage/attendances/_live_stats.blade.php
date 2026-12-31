@@ -20,15 +20,18 @@
     // 公演・ツアーを「2015 - タイトル」の形で（タイトルだけをリンクに）
     $topicShowLink = fn ($date, $title, $url) => e(substr($date, 0, 4)) . ' - ' . ($url ? '<a href="' . e($url) . '" class="stats-link">' . e($title) . '</a>' : e($title));
     // 曲名はその公演の表記。別表記のときは、曲のページもその表記で絞り込んで開く（stats のトピックスと同じ）
-    // このライブで DOUBLE ENCORE（弾き語り）でだけ演奏した曲は、曲名の後にギター（福山雅治だけ。曲のページの Analyze と同じ印）
+    // このライブで DOUBLE ENCORE（弾き語り）でだけ演奏した曲は、曲名の後にギター（福山雅治だけ。曲のページの Analyze と同じ印）。
+    // 通常でも DOUBLE ENCORE でも演奏した曲は、ギターとマイク（曲の一覧の弾き語りの列と同じ）
     $liveHikigatari = $liveStats['hikigatari'] ?? [];
-    $topicSongLink = function ($row) use ($liveStatsSongUrl, $liveHikigatari) {
+    $liveHikigatariBoth = $liveStats['hikigatariBoth'] ?? [];
+    $topicSongLink = function ($row) use ($liveStatsSongUrl, $liveHikigatari, $liveHikigatariBoth) {
         $href = $liveStatsSongUrl($row['song_id']);
         if (!empty($row['version'])) {
             $href .= (str_contains($href, '?') ? '&' : '?') . http_build_query(['title' => $row['version']]);
         }
-        $guitar = !empty($row['here_double_encore']) || isset($liveHikigatari[$row['song_id']])
-            ? ' <i class="fa-solid fa-guitar" title="弾き語り（DOUBLE ENCORE）" style="color: #764ba2;"></i>' : '';
+        $both = !empty($row['here_both']) || isset($liveHikigatariBoth[$row['song_id']]);
+        $guitar = $both || !empty($row['here_double_encore']) || isset($liveHikigatari[$row['song_id']])
+            ? ' ' . view('songs._hikigatari_icons', ['normal' => $both])->render() : '';
         return '<a href="' . e($href) . '" class="stats-link">' . e($row['title']) . '</a>' . $guitar;
     };
     // 曲名だけの一覧（Live Debuts）

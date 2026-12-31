@@ -452,7 +452,9 @@ class SlSetlistController extends Controller
                 'artist' => $artist,
                 // DOUBLE ENCORE（弾き語り）でだけ演奏した曲（福山雅治の単独ライブだけ）。Analyze・Timeline の曲名の後のギター
                 'stats' => $topics->attendanceSummary($show, $heard) + ['hikigatari' => $hikigatari = $userArtist || $setlist->fes ? [] : $topics->doubleEncoreOnly([static::dbSongPattern($setlist)]),
-                    'returnsNoDouble' => $userArtist || $setlist->fes ? null : $topics->returnsWithoutDoubleEncore($show, $hikigatari)],
+                    'returnsNoDouble' => $userArtist || $setlist->fes ? null : $topics->returnsWithoutDoubleEncore($show, $hikigatari),
+                    // 通常でも DOUBLE ENCORE でも演奏した曲は、ギターとマイク（曲の一覧と同じ）
+                    'hikigatariBoth' => $userArtist || $setlist->fes ? [] : $topics->doubleEncoreAndNormal([static::dbSongPattern($setlist)])],
                 // マイページで作ったアーティストと結び付いた曲は、マイページの曲・ライブのページへ（アーティストの stats と同じ）
                 'songUrl' => $userArtist ? fn ($id) => route('mypage.user_songs.show', ['id' => $id, 'tab' => 'mine']) : fn ($id) => route('songs.show', ['id' => $id, 'tab' => 'mine']),
                 'tourUrl' => $userArtist ? fn ($id) => route('mypage.user_concerts.show', $id) : fn ($id) => route('live.show', $id),

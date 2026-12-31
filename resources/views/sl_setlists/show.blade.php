@@ -540,7 +540,7 @@
                         @include('sl_setlists._artist_tabs', ['artistTabs' => $timelineArtists])
                         @foreach ($timelineArtists as $artistStats)
                             <div data-artist-panel="{{ $artistStats['artist']->id }}" @if ($timelineArtists->count() > 1 && !$loop->first) hidden @endif>
-                                @include('mypage.attendances._live_timeline', ['releaseYears' => $artistStats['stats']['releaseYears'], 'hikigatariSongIds' => $artistStats['stats']['hikigatari'] ?? [], 'liveStatsSongUrl' => $artistStats['songUrl']])
+                                @include('mypage.attendances._live_timeline', ['releaseYears' => $artistStats['stats']['releaseYears'], 'hikigatariSongIds' => $artistStats['stats']['hikigatari'] ?? [], 'hikigatariBothSongIds' => $artistStats['stats']['hikigatariBoth'] ?? [], 'liveStatsSongUrl' => $artistStats['songUrl']])
                             </div>
                         @endforeach
                     </div>
