@@ -85,10 +85,11 @@
                     }
                 </style>
                 {{-- 表記・DOUBLE ENCORE の絞り込みは一覧のタブだけ（Analyze では隠す） --}}
-                {{-- 最初のタブは Yuki's Live Attendances（URL の ?tab= なし）。Analyze の #・Previous/Next は Yuki's Live Attendances と同じ --}}
+                {{-- 最初のタブは Yuki's Live Attendances（URL の ?tab= なし）。Analyze の #・Previous/Next は Yuki's Live Attendances と同じ。
+                     タブ名は、Yuki 本人のアカウントでログインしているときは「Live Attendances」（Yuki's を付けない。Database の曲のページと同じ）、ほかの人・ログインしていないときは「Yuki's Live Attendances」（中身は Yuki の記録なので） --}}
                 @include('songs._tabs', ['openTab' => $initialTab, 'songTabs' => array_values(array_filter([
                     $hasLivePerformancesTab ? ['key' => 'performances', 'target' => 'live-performances-panel', 'label' => 'Live Performances', 'query' => 'performances', 'number' => 'song-number-performances', 'nav' => 'song-nav-performances'] : null,
-                    ['key' => 'mine', 'target' => 'second-tab-panel', 'label' => "Yuki's Live Attendances", 'query' => null, 'number' => 'song-number-mine', 'nav' => 'song-nav-mine', 'keepTab' => true, 'doubleEncore' => $setlists->isNotEmpty()],
+                    ['key' => 'mine', 'target' => 'second-tab-panel', 'label' => auth('external')->user()?->is_yuki ? 'Live Attendances' : "Yuki's Live Attendances", 'query' => null, 'number' => 'song-number-mine', 'nav' => 'song-nav-mine', 'keepTab' => true, 'doubleEncore' => $setlists->isNotEmpty()],
                     $hasAnalyzeTab ? ['key' => 'analyze', 'target' => 'song-analyze-panel', 'label' => 'Analyze', 'query' => 'analyze', 'number' => 'song-number-mine', 'nav' => 'song-nav-mine', 'keepTab' => true, 'filters' => false] : null,
                 ]))])
 
