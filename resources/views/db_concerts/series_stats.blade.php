@@ -45,7 +45,9 @@
     <div class="container">
         <div class="row justify-content-center">
             <div class="col-xl-10">
-                <div class="element js-fadein">
+                {{-- アーティストのタブを押したら、この中だけを入れ替える（ページは読み込み直さない） --}}
+                <div class="element js-fadein" id="seriesStatsBody">
+                    <script type="application/json" id="seriesCountModesData">@json($modes)</script>
                     {{-- 見出しのシリーズ名から、シリーズのページへ --}}
                     <h1 class="stats-title"><a href="{{ route('database.series', $seriesId) }}" class="header-link">{{ $name }} <i class="fa-solid fa-chevron-right header-link-arrow" aria-hidden="true"></i></a></h1>
                     <p class="stats-subtitle">シリーズセットリスト統計</p>
@@ -378,7 +380,10 @@
 @include('stats._tabs_script')
 <script>
 // 「公演数統計に切替」「DOUBLE ENCOREを除く」（福山雅治のシリーズのみ）で、ページを読み込み直さずにパネルと表を描き直す（Database の Stats と同じ動き）
-const seriesCountModes = @json($modes);
+// 数え方ごとのデータは表と一緒に入れ替わるので、そのつど読む（アーティストのタブ）
+function seriesCountModes() {
+    return JSON.parse(document.getElementById('seriesCountModesData').textContent);
+}
 
 // もう一方の数え方での順位（stats/_other_rank と同じ形）。上がった ↑・下がった ↓・同じなら矢印なし、もう一方で演奏されていなければ（-）
 function seriesOtherRankHtml(song) {
@@ -425,7 +430,7 @@ function seriesRenderRanking(tableId, data) {
 
 function seriesUpdateCountMode() {
     const mode = document.getElementById('countByShows')?.checked ? 'shows' : 'tours';
-    const stats = seriesCountModes[mode];
+    const stats = seriesCountModes()[mode];
     const noDoubleEncoreSongs = document.getElementById('excludeDoubleEncoreSongs')?.checked;
     const noDoubleEncoreEncore = document.getElementById('excludeDoubleEncoreEncore')?.checked;
     seriesRenderRanking('seriesSongTable', noDoubleEncoreSongs ? stats.songsNoDoubleEncore : stats.songs);
@@ -446,8 +451,55 @@ function seriesUpdateCountMode() {
     if (mode === 'shows') url.searchParams.set('count', 'shows'); else url.searchParams.delete('count');
     history.replaceState(history.state, '', url.toString());
 }
-document.getElementById('countByShows')?.addEventListener('change', seriesUpdateCountMode);
-document.getElementById('excludeDoubleEncoreSongs')?.addEventListener('change', seriesUpdateCountMode);
-document.getElementById('excludeDoubleEncoreEncore')?.addEventListener('change', seriesUpdateCountMode);
+// チェックは入れ替わっても効くように、ページ全体で受ける
+document.addEventListener('change', function (event) {
+    if (['countByShows', 'excludeDoubleEncoreSongs', 'excludeDoubleEncoreEncore'].includes(event.target.id)) seriesUpdateCountMode();
+});
+
+// フェスのシリーズのアーティストのタブ：ページを読み込み直さずに、そのアーティストの Stats に入れ替える。
+// 開いているタブ（?stats_tab=）と公演数統計（?count=shows）はそのまま。うまく取れなければ普通に開く
+async function seriesLoadArtist(href, push) {
+    const body = document.getElementById('seriesStatsBody');
+    const current = new URL(window.location.href);
+    const next = new URL(href, window.location.origin);
+    ['stats_tab', 'count'].forEach(function (key) {
+        const value = current.searchParams.get(key);
+        if (value) next.searchParams.set(key, value); else next.searchParams.delete(key);
+    });
+    body.style.opacity = '0.5';
+    try {
+        const response = await fetch(next.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        const fresh = response.ok && response.url.split('?')[0] === next.toString().split('?')[0]
+            ? new DOMParser().parseFromString(await response.text(), 'text/html').getElementById('seriesStatsBody') : null;
+        if (!fresh) { window.location.href = next.toString(); return; }
+        body.innerHTML = fresh.innerHTML;
+        // 中のスクリプト（休眠曲の切り替えなど）を動かし直す
+        body.querySelectorAll('script:not([type="application/json"])').forEach(function (old) {
+            const script = document.createElement('script');
+            script.textContent = old.textContent;
+            old.replaceWith(script);
+        });
+        body.querySelectorAll('button.stats-tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () { showStatsTab(btn.dataset.statsTab); });
+        });
+        if (push) history.pushState(null, '', next.toString());
+        const tab = next.searchParams.get('stats_tab');
+        if (tab && body.querySelector('button.stats-tab-btn[data-stats-tab="' + tab + '"]')) showStatsTab(tab);
+    } catch (error) {
+        window.location.href = next.toString();
+    } finally {
+        body.style.opacity = '';
+    }
+}
+document.addEventListener('click', function (event) {
+    const link = event.target.closest('.series-artist-tabs a');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    if (!link.classList.contains('is-active')) seriesLoadArtist(link.href, true);
+});
+// 戻る・進むでも、そのアーティストに入れ替える
+window.addEventListener('popstate', function () {
+    if (document.querySelector('.series-artist-tabs')) seriesLoadArtist(window.location.href, false);
+});
 </script>
 @endsection

@@ -241,6 +241,16 @@ class LiveSeries
     // シリーズの Stats のページのプルダウン（ほかのシリーズへ）で使う
     public static function allSeries(): Collection
     {
+        // 全シリーズを作るのは時間がかかる（Stats のページを開くたびに2秒ほど）ので、ライブ・セットリスト・曲・アーティストが変わるまでキャッシュ
+        $version = \Illuminate\Support\Facades\DB::selectOne("select concat_ws('|', "
+            . implode(', ', array_map(fn ($table) => "(select coalesce(max(updated_at)::text, '') || '/' || count(*) from {$table})", ['db_concerts', 'db_setlists', 'db_songs', 'artists']))
+            . ') as v')->v;
+
+        return collect(\Illuminate\Support\Facades\Cache::remember('live_series:all:v1:' . sha1($version), 86400, fn () => static::buildAllSeries()->all()));
+    }
+
+    private static function buildAllSeries(): Collection
+    {
         $artists = \App\Models\Artist::pluck('name', 'id');
 
         return static::dbKeys()->groupBy(fn ($key) => $key, true)
