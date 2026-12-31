@@ -466,7 +466,6 @@ async function seriesLoadArtist(href, push) {
         const value = current.searchParams.get(key);
         if (value) next.searchParams.set(key, value); else next.searchParams.delete(key);
     });
-    body.style.opacity = '0.5';
     try {
         const response = await fetch(next.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         const fresh = response.ok && response.url.split('?')[0] === next.toString().split('?')[0]
@@ -487,8 +486,6 @@ async function seriesLoadArtist(href, push) {
         if (tab && body.querySelector('button.stats-tab-btn[data-stats-tab="' + tab + '"]')) showStatsTab(tab);
     } catch (error) {
         window.location.href = next.toString();
-    } finally {
-        body.style.opacity = '';
     }
 }
 document.addEventListener('click', function (event) {
