@@ -1275,6 +1275,9 @@ class AttendanceController extends Controller
             if ($show) {
                 $topics = new \App\Support\ArtistTopics((int) $statsArtist->id, !$isOfficial);
                 $liveStats = $topics->attendanceSummary($show, $heard);
+                // DOUBLE ENCORE（弾き語り）でだけ演奏した曲（福山雅治だけ）。Analyze・Timeline の曲名の後のギター
+                $liveStats['hikigatari'] = $isOfficial && $attendance->dbSetlist ? $topics->doubleEncoreOnly([$attendance->dbSetlist]) : [];
+                $liveStats['returnsNoDouble'] = $isOfficial ? $topics->returnsWithoutDoubleEncore($show, $liveStats['hikigatari']) : null;
                 $context = ['topics' => $topics, 'heard' => $heard, 'show' => $show];
             }
             // Yuki 本人のアカウントは、マイページの参加記録ではなく Yuki's Setlists の参加記録で見る（Yuki's Setlists のセットリストのページと同じ。
@@ -1285,6 +1288,8 @@ class AttendanceController extends Controller
                 $yukiShow = collect($yukiHeard)->firstWhere('date', $attendance->attended_date->format('Y-m-d'));
                 if ($yukiShow && !$yukiUserArtist) {
                     $liveStats = $yukiTopics->attendanceSummary($yukiShow + ['tour_id' => $attendance->dbSetlist->tour_id], $yukiHeard);
+                    $liveStats['hikigatari'] = $attendance->dbSetlist ? $yukiTopics->doubleEncoreOnly([$attendance->dbSetlist]) : [];
+                    $liveStats['returnsNoDouble'] = $yukiTopics->returnsWithoutDoubleEncore($yukiShow + ['tour_id' => $attendance->dbSetlist->tour_id], $liveStats['hikigatari']);
                     $liveStatsSongUrl = fn ($id) => route('songs.show', ['id' => $id, 'tab' => 'mine']);
                 }
             }

@@ -81,6 +81,51 @@ class ArtistTopics
         }
     }
 
+    // DOUBLE ENCORE（弾き語り）を数えない、曲ごとの演奏したツアー（福山雅治の Long-Awaited Returns の「DOUBLE ENCOREを除く」。使うときに作る）
+    private ?array $toursBySongNoDouble = null;
+
+    // Long-Awaited Returns の「DOUBLE ENCOREを除く」（福山雅治だけ。ほかは null で、チェックを出さない）：この公演で DOUBLE ENCORE でだけ演奏した曲（$doubleOnly。doubleEncoreOnly の結果）を外し、
+    // 前のツアーも DOUBLE ENCORE で演奏した回を数えずに決める。それ以外の決まりは attendanceSummary の returns と同じ
+    public function returnsWithoutDoubleEncore(array $show, array $doubleOnly): ?array
+    {
+        if ($this->userArtist || $this->artistId !== EncoreBlocks::HIKIGATARI_ARTIST_ID || !$this->setlistsComplete() || empty($this->setlistsByTour[$show['tour_id'] ?? 0])) {
+            return null;
+        }
+        if ($this->toursBySongNoDouble === null) {
+            $this->toursBySongNoDouble = [];
+            foreach ($this->setlistsByTour as $tourId => $patterns) {
+                foreach ($patterns as $pattern) {
+                    foreach (array_merge($pattern->setlist ?? [], EncoreBlocks::withoutDoubleEncore($pattern->encore ?? [])) as $item) {
+                        if ($this->isSong($item)) {
+                            $this->toursBySongNoDouble[$this->itemSongId($item)][$tourId] = true;
+                        }
+                    }
+                }
+            }
+        }
+        $show = $this->splitShow($show);
+        $returns = [];
+        foreach (array_unique($show['song_ids']) as $songId) {
+            if (!isset($this->songs[$songId]) || isset($doubleOnly[$songId])) {
+                continue;
+            }
+            $prev = null;
+            foreach (array_keys($this->toursBySongNoDouble[$songId] ?? []) as $tourId) {
+                $tour = $this->tours[$tourId];
+                if ($tourId !== ($show['tour_id'] ?? null) && substr($tour->date2 ?? $tour->date1, 0, 10) < $show['date']
+                    && ($prev === null || strcmp($this->tours[$prev]->date1, $tour->date1) <= 0)) {
+                    $prev = $tourId;
+                }
+            }
+            if ($prev !== null && ($years = self::years(substr($this->tours[$prev]->date2 ?? $this->tours[$prev]->date1, 0, 10), $show['date'])) >= 1) {
+                $returns[] = ['song_id' => $songId] + $this->heardTitle($show, $songId) + ['years' => $years, 'previous' => $this->tourInfo($prev), 'date' => $show['date'], 'show' => $show['title'] ?? '', 'show_url' => $show['url'] ?? null];
+            }
+        }
+        usort($returns, fn ($a, $b) => $b['years'] <=> $a['years']);
+
+        return $returns;
+    }
+
     private function artistColumn(): string
     {
         return $this->userArtist ? 'user_artist_id' : 'artist_id';
@@ -467,7 +512,32 @@ class ArtistTopics
         }
 
         return ['returns' => $summary['returns'], 'debuts' => $summary['debuts'], 'lateDebuts' => $lateDebuts, 'onlyHere' => $onlyHere,
-            'notPlayedSince' => $notPlayedSince, 'releaseYears' => $summary['releaseYears']];
+            'notPlayedSince' => $notPlayedSince, 'releaseYears' => $summary['releaseYears'], 'hikigatari' => $hikigatari = $this->doubleEncoreOnly($patterns),
+            'returnsNoDouble' => $this->returnsWithoutDoubleEncore($show, $hikigatari)];
+    }
+
+    // このライブで DOUBLE ENCORE（弾き語り）でだけ演奏した曲（福山雅治だけ。ほかは空）。[曲 id => true]。
+    // $patterns：そのライブのパターン（setlist・encore を持つもの）。Analyze・Timeline の曲名の後のギターの印
+    public function doubleEncoreOnly(array $patterns): array
+    {
+        if ($this->userArtist || $this->artistId !== EncoreBlocks::HIKIGATARI_ARTIST_ID) {
+            return [];
+        }
+        $double = $normal = [];
+        foreach ($patterns as $pattern) {
+            foreach (EncoreBlocks::doubleEncore($pattern->encore ?? []) as $item) {
+                if ($this->isSong($item)) {
+                    $double[$this->itemSongId($item)] = true;
+                }
+            }
+            foreach (array_merge($pattern->setlist ?? [], EncoreBlocks::withoutDoubleEncore($pattern->encore ?? [])) as $item) {
+                if ($this->isSong($item)) {
+                    $normal[$this->itemSongId($item)] = true;
+                }
+            }
+        }
+
+        return array_diff_key($double, $normal);
     }
 
     // ライブのページの Analyze の Yet to Hear：このライブで演奏された曲のうち、まだ生で聴いていない曲（notYetHeard を、このライブの曲に絞ったもの。並びも同じ）

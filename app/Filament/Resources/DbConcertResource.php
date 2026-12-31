@@ -178,12 +178,25 @@ class DbConcertResource extends Resource
                             ->rows(10)
                             ->columnSpanFull(),
 
+                        // テキストはほとんど使わないので、チェックを入れたときだけ入力欄を出す（もう入っているライブは出したまま）
+                        Forms\Components\Checkbox::make('_show_text')
+                            ->label('テキスト')
+                            ->afterStateHydrated(fn (Forms\Components\Checkbox $component, Forms\Get $get) => $component->state(filled($get('text'))))
+                            ->dehydrated(false)
+                            ->live()
+                            ->hidden(fn (Forms\Get $get) => filled($get('text')))
+                            ->columnSpanFull(),
+
                         Textarea::make('text')
                             ->label('テキスト')
                             ->rows(10)
+                            ->visible(fn (Forms\Get $get) => $get('_show_text') || filled($get('text')))
                             ->columnSpanFull(),
                     ])
-                    ->collapsible(),
+                    ->collapsible()
+                    // 編集画面で、スケジュールもテキストも空なら閉じて開く（作成画面はスケジュールを入れることが多いので開いておく）
+                    ->collapsed(fn ($livewire, Forms\Get $get) => $livewire instanceof \App\Filament\Resources\DbConcertResource\Pages\EditDbConcert
+                        && blank($get('schedule')) && blank($get('text'))),
             ]);
     }
 

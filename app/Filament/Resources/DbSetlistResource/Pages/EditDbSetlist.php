@@ -10,6 +10,7 @@ use Filament\Resources\Pages\EditRecord;
 class EditDbSetlist extends EditRecord
 {
     use HasDraftAutosave;
+    use \App\Filament\Concerns\MovesSetlistSongs;
 
     protected static string $resource = DbSetlistResource::class;
 
@@ -93,6 +94,13 @@ class EditDbSetlist extends EditRecord
         \App\Support\PatternOrder::reorder($tourId, $row);
         if ($this->previousTourId !== $tourId || $this->previousRow !== $row) {
             \App\Support\PatternOrder::reorder($this->previousTourId, $this->previousRow);
+        }
+
+        // 保存した曲で、一括入力の欄を書き直す（ライブ情報の画面の中のセットリストは、保存しても画面を読み込み直さないため）
+        $record = $this->record->fresh();
+        $bulk = \App\Filament\Resources\DbSetlistResource::splitEncoreForFormData(['setlist' => array_values((array) ($record->setlist ?? [])), 'encore' => (array) ($record->encore ?? [])]);
+        foreach (['_bulk_input', '_bulk_setlist_uuids', '_bulk_encore_items', '_bulk_encore_uuids'] as $key) {
+            $this->data[$key] = $bulk[$key];
         }
     }
 }

@@ -376,6 +376,16 @@ class SlSetlistController extends Controller
         return $best[1] ?? null;
     }
 
+    // セットリストの曲を Database の曲の id にしたもの（setlist・encore。アンコールの区切りはそのまま）。Database の曲につながっていない曲は外す
+    private static function dbSongPattern(SlSetlist $setlist): object
+    {
+        $items = array_merge((array) ($setlist->setlist ?? []), (array) ($setlist->encore ?? []));
+        $dbIds = SlSong::whereIn('id', array_filter(array_column($items, 'song'), 'is_numeric'))->pluck('db_song_id', 'id');
+        $map = fn (array $list) => array_map(fn ($item) => ['song' => ($id = $dbIds[(int) ($item['song'] ?? 0)] ?? null) ? (string) $id : null] + $item, $list);
+
+        return (object) ['setlist' => $map((array) ($setlist->setlist ?? [])), 'encore' => $map((array) ($setlist->encore ?? []))];
+    }
+
     public function liveStats(SlSetlist $setlist): array
     {
         if ($setlist->date === null || substr((string) $setlist->date, 0, 10) > now()->toDateString()) {
@@ -440,7 +450,9 @@ class SlSetlistController extends Controller
                 : static::concertOn(Artist::songArtistIds($artist->id), $date)?->id;
             $result[] = [
                 'artist' => $artist,
-                'stats' => $topics->attendanceSummary($show, $heard),
+                // DOUBLE ENCORE（弾き語り）でだけ演奏した曲（福山雅治の単独ライブだけ）。Analyze・Timeline の曲名の後のギター
+                'stats' => $topics->attendanceSummary($show, $heard) + ['hikigatari' => $hikigatari = $userArtist || $setlist->fes ? [] : $topics->doubleEncoreOnly([static::dbSongPattern($setlist)]),
+                    'returnsNoDouble' => $userArtist || $setlist->fes ? null : $topics->returnsWithoutDoubleEncore($show, $hikigatari)],
                 // マイページで作ったアーティストと結び付いた曲は、マイページの曲・ライブのページへ（アーティストの stats と同じ）
                 'songUrl' => $userArtist ? fn ($id) => route('mypage.user_songs.show', ['id' => $id, 'tab' => 'mine']) : fn ($id) => route('songs.show', ['id' => $id, 'tab' => 'mine']),
                 'tourUrl' => $userArtist ? fn ($id) => route('mypage.user_concerts.show', $id) : fn ($id) => route('live.show', $id),

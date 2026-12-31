@@ -664,7 +664,10 @@ class DbSetlistResource extends Resource
         $added = [];
         $toItems = function (array $items) use ($artistId, &$added) {
             $out = [];
+            // アンコールの区切り（DOUBLE ENCORE など。encore_block_start）も写す。区切りの曲を飛ばしたときは次の曲に付ける
+            $blockStart = false;
             foreach ($items as $sl) {
+                $blockStart = $blockStart || !empty($sl['encore_block_start']);
                 $slSong = is_numeric($sl['song'] ?? null) ? \App\Models\SlSong::find((int) $sl['song']) : null;
                 if (!$slSong) {
                     continue;
@@ -679,6 +682,10 @@ class DbSetlistResource extends Resource
                 $item['featuring'] = $sl['featuring'] ?? null;
                 $item['featuring_type'] = !empty($sl['featuring']) ? ($sl['featuring_type'] ?? 'guest') : 'guest';
                 $item['alternative_title'] = ($sl['alternative_title'] ?? null) ?: ($item['alternative_title'] ?? null);
+                if ($blockStart) {
+                    $item['encore_block_start'] = true;
+                    $blockStart = false;
+                }
                 if (!is_numeric($item['song'])) {
                     $added[] = $item['_uuid'];
                 }
@@ -711,6 +718,36 @@ class DbSetlistResource extends Resource
     }
 
     // 曲を入れずに保存できる（何も入っていない行は保存のときに外す）。別表記・共演者などを入れた行は曲名が要る
+    // 日替わり情報（Summary の日替わりの番号）の欄：数字だけ（2桁まで）。全角の数字は半角にして保存する。
+    // ライブ情報の画面の日替わり情報の表（daily-notes-table）も同じ決まり（DAILY_NOTE_PATTERN）
+    public const DAILY_NOTE_PATTERN = '/^[0-9]{1,2}$/';
+
+    public static function normalizeDailyNote(?string $value): string
+    {
+        return trim(mb_convert_kana((string) $value, 'n'));
+    }
+
+    public static function dailyNoteInput(Forms\Components\TextInput $input): Forms\Components\TextInput
+    {
+        return $input
+            ->maxLength(2)
+            ->extraInputAttributes([
+                'inputmode' => 'numeric',
+                'maxlength' => 2,
+                // 数字以外の文字は入れさせない（日本語入力の変換中は止められないので、保存のときにも確かめる）
+                'x-on:beforeinput' => "if (\$event.data && !\$event.isComposing && /[^0-9０-９]/.test(\$event.data)) \$event.preventDefault()",
+                // 日本語入力で入った文字は、欄を離れたときに消す
+                'x-on:blur' => "if (/[^0-9０-９]/.test(\$el.value)) { \$el.value = \$el.value.replace(/[^0-9０-９]/g, ''); \$el.dispatchEvent(new Event('input')) }",
+            ])
+            ->rule(fn () => function (string $attribute, $value, \Closure $fail) {
+                $value = static::normalizeDailyNote($value);
+                if ($value !== '' && !preg_match(static::DAILY_NOTE_PATTERN, $value)) {
+                    $fail('日替わり情報は数字（2桁まで）で入力してください。');
+                }
+            })
+            ->dehydrateStateUsing(fn ($state) => ($v = static::normalizeDailyNote($state)) === '' ? null : $v);
+    }
+
     public static function songRequired($livewire, $get): bool
     {
         foreach (['alternative_title', 'featuring', 'medley_title', 'daily_note'] as $key) {
@@ -775,7 +812,7 @@ class DbSetlistResource extends Resource
                             Forms\Components\Toggle::make('is_daily')->label('日替わり')->default(false)->live(),
                             Forms\Components\TextInput::make('medley_title')->label('メドレーのタイトル')->visible(fn(Forms\Get $get) => (bool) $get('medley'))->maxLength(255)->columnSpanFull(),
                             // 別表記は日替わり情報の隣、共演者・アーティストは表示形式の隣
-                            Forms\Components\TextInput::make('daily_note')->label('日替わり情報')->maxLength(255),
+                            static::dailyNoteInput(Forms\Components\TextInput::make('daily_note')->label('日替わり情報')),
                             Forms\Components\TextInput::make('alternative_title')->label('別表記')->datalist(fn (Forms\Get $get) => \App\Support\SongVersions::forSong($get('song')))->maxLength(255),
                             Forms\Components\Select::make('featuring_type')->label('表示形式')->options([
                                 'guest' => 'なし', 'artist' => 'スラッシュ', 'credit' => 'アーティスト表記あり',
@@ -783,7 +820,9 @@ class DbSetlistResource extends Resource
                             Forms\Components\TextInput::make('featuring')->label('共演者・アーティスト')->maxLength(255),
                         ]),
                     ])->collapsible()->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))->columnSpanFull(),
-                ])->defaultItems(0)->live()->reorderable()
+                ])
+                    // アンコールを足したら、空の曲の行を1つ出しておく（曲が0曲だと Filament は一覧を作らず、ほかのまとまりから曲をドラッグで移せないため）
+                    ->defaultItems(1)->live()->reorderable()
                     ->itemLabel(function (array $state, $component, Forms\Get $get): ?string {
                         $items = (array) $get('data.setlist', true);
                         foreach ((array) $get('data._encore_groups', true) as $group) $items = array_merge($items, (array) ($group['songs'] ?? []));
@@ -1068,12 +1107,11 @@ class DbSetlistResource extends Resource
 
                                         // 別表記は日替わり情報の隣、共演者・アーティストは表示形式の隣
                                         Forms\Components\Grid::make(2)->schema([
-                                            Forms\Components\TextInput::make('daily_note')
+                                            static::dailyNoteInput(Forms\Components\TextInput::make('daily_note'))
                                                 // 曲の一覧は打つたびにサーバーへ送る（live）ので、文字の欄だけは送らない（打っている途中で描き直されて入力が消えるため）
                                                 ->live(condition: false)
                                                 ->label('日替わり情報')
-                                                ->placeholder('例: 1')
-                                                ->maxLength(255),
+                                                ->placeholder('例: 1'),
                                             Forms\Components\TextInput::make('alternative_title')
                                                 // 曲の一覧は打つたびにサーバーへ送る（live）ので、文字の欄だけは送らない（打っている途中で描き直されて入力が消えるため）
                                                 ->live(condition: false)

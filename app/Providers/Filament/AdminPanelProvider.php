@@ -82,6 +82,11 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::BODY_END,
                 fn (): string => view('filament.hooks.draft-autosave-clear')->render(),
             )
+            // セットリストの入力で、本編とアンコールの間で曲をドラッグで移す（MovesSetlistSongs）
+            ->renderHook(
+                PanelsRenderHook::BODY_END,
+                fn (): string => view('filament.hooks.setlist-song-drag')->render(),
+            )
             // 日付の欄を、押すとカレンダーが出て数字でも打てるようにする（DbConcertResource の dateInput）
             ->renderHook(
                 PanelsRenderHook::BODY_END,

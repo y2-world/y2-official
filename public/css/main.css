@@ -1396,8 +1396,9 @@ th {
 /* 公演数の列（Venues）。会場名の列（2列目）は長いので折り返す */
 .table.fixed-cols .col-count { width: 5.5em; }
 .table.fixed-cols td.td-wrap { white-space: normal; }
-/* アイコンの列（福山雅治の弾き語りのギター・マイク）。セルの左右の余白の分も含めて、アイコン2つが入る幅にする */
-.table.fixed-cols .col-icon { width: calc(2.6em + 30px); }
+/* アイコンの列（福山雅治の弾き語りのギター・マイク）。セルの左右の余白の分も含めて、アイコン2つが入る幅にする。
+   em は見出し（11px）の文字で計算されてセル（13px）のアイコンより細くなるので px で決める（ギター約16px＋間5px＋マイク13px＋余白30px） */
+.table.fixed-cols .col-icon { width: 65px; }
 .table.fixed-cols th.col-icon { text-align: center; }
 /* 会場・アーティストの列を出さない幅（991px以下）では、番号の列を少し細くする（開催日は1行のまま） */
 @media (max-width: 991px) {
@@ -1408,7 +1409,7 @@ th {
 @media (max-width: 576px) {
     .table.fixed-cols .col-date { width: 9em; }
     .table.fixed-cols .col-date-range { width: 14.5em; }
-    .table.fixed-cols .col-icon { width: 2.8em; }
+    .table.fixed-cols .col-icon { width: 36px; } /* セル 10px：ギター約13px＋間5px＋マイク10px＋余白8px */
     .table.fixed-cols th.col-icon,
     .table.fixed-cols td.col-icon { padding-left: 0.25rem; padding-right: 0.25rem; }
 }

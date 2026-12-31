@@ -337,7 +337,7 @@
 
                     {{-- アンコール（ENCORE / DOUBLE ENCORE … のブロックごとに見出しを挟む。番号は本編からの続き） --}}
                     @if (!empty($setlists->encore))
-                        @foreach (array_slice(\App\Support\EncoreBlocks::sections([], (array) $setlists->encore), 1) as $encoreSection)
+                        @foreach (array_slice(\App\Support\EncoreBlocks::sections([], (array) $setlists->encore, $setlists->artist_id), 1) as $encoreSection)
                             <br>
                             <div style="margin: 0;">
                                 <span style="color: #999; font-weight: 400; font-size: 0.9rem; letter-spacing: 2px;">{{ $encoreSection['label'] }}</span>
@@ -540,7 +540,7 @@
                         @include('sl_setlists._artist_tabs', ['artistTabs' => $timelineArtists])
                         @foreach ($timelineArtists as $artistStats)
                             <div data-artist-panel="{{ $artistStats['artist']->id }}" @if ($timelineArtists->count() > 1 && !$loop->first) hidden @endif>
-                                @include('mypage.attendances._live_timeline', ['releaseYears' => $artistStats['stats']['releaseYears'], 'liveStatsSongUrl' => $artistStats['songUrl']])
+                                @include('mypage.attendances._live_timeline', ['releaseYears' => $artistStats['stats']['releaseYears'], 'hikigatariSongIds' => $artistStats['stats']['hikigatari'] ?? [], 'liveStatsSongUrl' => $artistStats['songUrl']])
                             </div>
                         @endforeach
                     </div>

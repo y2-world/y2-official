@@ -37,8 +37,10 @@ class PushNotifier
         foreach ($subscriptions as $sub) {
             $webPush->queueNotification(Subscription::create(['endpoint' => $sub->endpoint, 'keys' => ['p256dh' => $sub->p256dh, 'auth' => $sub->auth]]), $payload);
         }
+        $userOf = $subscriptions->mapWithKeys(fn ($sub) => [PushSubscription::hashOf($sub->endpoint) => $sub->external_user_id]);
         $sent = 0;
         foreach ($webPush->flush() as $report) {
+            static::log($report, $userOf, $title, $noticeKey);
             if ($report->isSuccess()) {
                 $sent++;
             } elseif ($report->isSubscriptionExpired()) {
@@ -49,5 +51,28 @@ class PushNotifier
         }
 
         return $sent;
+    }
+
+    // 送った結果を送り先ごとに残す（届かなかった通知の原因を調べるため）。残せなくても送るのは止めない
+    private static function log($report, $userOf, string $title, ?string $noticeKey): void
+    {
+        try {
+            $hash = PushSubscription::hashOf($report->getEndpoint());
+            \App\Models\PushLog::create([
+                'external_user_id' => $userOf[$hash] ?? null,
+                'endpoint_host' => mb_substr((string) parse_url($report->getEndpoint(), PHP_URL_HOST), 0, 100),
+                'endpoint_hash' => $hash,
+                'notice_key' => $noticeKey ? mb_substr($noticeKey, 0, 200) : null,
+                'title' => mb_substr($title, 0, 200),
+                'success' => $report->isSuccess(),
+                'status' => $report->getResponse()?->getStatusCode(),
+                'reason' => $report->isSuccess() ? null : mb_substr($report->getReason() . ' ' . (string) $report->getResponseContent(), 0, 2000),
+            ]);
+            if (random_int(1, 50) === 1) {
+                \App\Models\PushLog::where('created_at', '<', now()->subDays(90))->delete();
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Web Push の結果を残せなかった: ' . $e->getMessage());
+        }
     }
 }

@@ -4,13 +4,16 @@
 @php
     $liveStatsSongUrl ??= fn ($id) => url('/database/songs/' . $id);
     // 曲名はその公演の表記。別表記のときは、曲のページもその表記で絞り込んで開く（stats のトピックスと同じ）
-    $timelineSongLink = function ($row) use ($liveStatsSongUrl) {
+    // このライブで DOUBLE ENCORE（弾き語り）でだけ演奏した曲は、曲名の後にギター（$hikigatariSongIds。福山雅治だけ。Analyze と同じ印）
+    $hikigatariSongIds ??= [];
+    $timelineSongLink = function ($row) use ($liveStatsSongUrl, $hikigatariSongIds) {
         $href = $liveStatsSongUrl($row['song_id']);
         if (!empty($row['version'])) {
             $href .= (str_contains($href, '?') ? '&' : '?') . http_build_query(['title' => $row['version']]);
         }
         // シングルの表題曲は太字
-        return '<a href="' . e($href) . '" class="stats-link"' . (!empty($row['single']) ? ' style="font-weight: 700;"' : '') . '>' . e($row['title']) . '</a>';
+        return '<a href="' . e($href) . '" class="stats-link"' . (!empty($row['single']) ? ' style="font-weight: 700;"' : '') . '>' . e($row['title']) . '</a>'
+            . (isset($hikigatariSongIds[$row['song_id']]) ? ' <i class="fa-solid fa-guitar" title="弾き語り（DOUBLE ENCORE）" style="color: #764ba2;"></i>' : '');
     };
 @endphp
 @if (!empty($releaseYears))

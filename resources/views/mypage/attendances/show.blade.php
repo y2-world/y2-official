@@ -182,7 +182,7 @@
                     @endif
                     @if ($hasTimeline)
                         <div data-live-tab-panel="timeline" hidden>
-                            @include('mypage.attendances._live_timeline', ['releaseYears' => $liveStats['releaseYears']] + array_filter(['liveStatsSongUrl' => $liveStatsSongUrl ?? null]))
+                            @include('mypage.attendances._live_timeline', ['releaseYears' => $liveStats['releaseYears'], 'hikigatariSongIds' => $liveStats['hikigatari'] ?? []] + array_filter(['liveStatsSongUrl' => $liveStatsSongUrl ?? null]))
                         </div>
                     @endif
                 @endif

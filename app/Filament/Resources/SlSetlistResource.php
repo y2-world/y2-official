@@ -1544,7 +1544,9 @@ class SlSetlistResource extends Resource
 
     public static function mergeEncoreFromForm(array $data): array
     {
-        $data['encore'] = \App\Support\EncoreFormGroups::toItems((array) ($data['_encore_groups'] ?? []));
+        // 曲の入っていない行（アンコールを足したときの空の行など）は保存しない。曲が無くなったまとまりは EncoreFormGroups::toItems が飛ばす
+        $groups = array_map(fn ($group) => ['songs' => DbSetlistResource::withoutEmptySongs((array) (((array) $group)['songs'] ?? []))] + (array) $group, (array) ($data['_encore_groups'] ?? []));
+        $data['encore'] = \App\Support\EncoreFormGroups::toItems($groups);
         unset(
             $data['_encore_groups'],
             $data['_bulk_encore_items'],
@@ -1570,7 +1572,8 @@ class SlSetlistResource extends Resource
                     ->schema([
                         Forms\Components\Hidden::make('_uuid')->default(fn() => (string) \Illuminate\Support\Str::uuid()),
                         Forms\Components\Select::make('song')
-                            ->label('曲名')->required()
+                            // 空の行（アンコールを足したときの行など）は、ほかの欄が空なら必須にしない。保存のときに外す（Database のパターンと同じ）
+                            ->label('曲名')->required(fn ($livewire, Forms\Get $get) => DbSetlistResource::songRequired($livewire, $get))
                             ->options(fn() => static::songOptionsWithUnlinkedDbSongs())
                             ->searchable()->native(false)->live()
                             ->afterStateUpdated(function ($state, $set) {
@@ -1601,7 +1604,8 @@ class SlSetlistResource extends Resource
                             ]),
                         ])->collapsible()->collapsed(fn (Forms\Get $get) => !\App\Filament\Resources\DbSetlistResource::hasSongDetails($get))->columnSpanFull(),
                     ])
-                    ->defaultItems(0)->live()->reorderable()
+                    // アンコールを足したら、空の曲の行を1つ出しておく（曲が0曲だと Filament は一覧を作らず、ほかのまとまりから曲をドラッグで移せないため）
+                    ->defaultItems(1)->live()->reorderable()
                     ->itemLabel(function (array $state, $component, Forms\Get $get): ?string {
                         $allItems = (array) $get('data.setlist', true);
                         foreach ((array) $get('data._encore_groups', true) as $group) {
@@ -2128,9 +2132,10 @@ class SlSetlistResource extends Resource
                             ->live()
                             ->afterStateUpdated(fn (Forms\Get $get, Forms\Set $set, string $operation) => $operation === 'create' ? static::autoPickSchedule($get, $set) : null)
                             // ふだんはタイトルから自動で決まるので出さない。タイトルを選んでも決まらなかったとき（同じ名前のツアーが複数で公演日でも決まらない、
-                            // ツアー名と違うタイトルなど）だけ出す。フェスは出さない
+                            // ツアー名と違うタイトルなど）だけ出す。フェスは出さない。
+                            // 入力した端末で変わる表記の違い（〜と～、全角と半角など）は同じタイトルとみなす
                             ->hidden(fn (Forms\Get $get) => (bool) $get('fes') || blank($get('title'))
-                                || (filled($get('db_concert_id')) && DbConcert::whereKey($get('db_concert_id'))->value('title') === $get('title')))
+                                || (filled($get('db_concert_id')) && \App\Support\DeviceNotation::fold((string) DbConcert::whereKey($get('db_concert_id'))->value('title')) === \App\Support\DeviceNotation::fold((string) $get('title'))))
                             ->dehydratedWhenHidden()
                             ->columnSpanFull(),
 
@@ -2142,6 +2147,8 @@ class SlSetlistResource extends Resource
                 // 単独ライブの場合のセットリスト
                 Forms\Components\Section::make('セットリスト（単独ライブ）')
                     ->extraAttributes(['class' => 'setlist-input-frame'])
+                    // ライブ情報が Database にあり、このセットリストがまだ無いときの「セットリストを反映」（同じ曲順があれば DB反映済み）。保存してある中身を移す
+                    ->headerActions([static::dbReflectActions(Forms\Components\Actions\Action::class)['setlist']])
                     ->schema([
                         Forms\Components\Tabs::make('single_setlist_input_mode')
                             ->contained(false)
@@ -2165,7 +2172,8 @@ class SlSetlistResource extends Resource
                                 // 出す。候補に無ければ今まで通りcreateOptionFormから新規作成する。
                                 Forms\Components\Select::make('song')
                                     ->label('曲名')
-                                    ->required()
+                                    // 1曲目の行は最初から出ているので、ほかの欄（別表記・共演者など）が空なら必須にしない。空の行は保存のときに外す（Database のパターンと同じ）
+                                    ->required(fn ($livewire, Forms\Get $get) => DbSetlistResource::songRequired($livewire, $get))
                                     ->options(fn() => static::songOptionsWithUnlinkedDbSongs())
                                     ->searchable()
                                     ->native(false)
@@ -2247,7 +2255,8 @@ class SlSetlistResource extends Resource
                                     ->columnSpanFull(),
                             ])
                             ->columns(1)
-                            ->defaultItems(0)
+                            // 1曲目の行は最初から出しておく（Database のパターンと同じ）
+                            ->defaultItems(1)
                             ->reorderable()
                             ->itemLabel(function (array $state, $component): ?string {
                                 $items = $component->getState();
@@ -2634,137 +2643,8 @@ class SlSetlistResource extends Resource
                     ->extraAttributes(['class' => 'db-reflected'])
                     ->disabled()
                     ->visible(fn (SlSetlist $record) => (bool) $record->fes && static::fesAllAdded($record)),
-                Tables\Actions\Action::make('copyToDatabase')
-                    ->label('DBに反映')
-                    ->icon('heroicon-o-document-duplicate')
-                    ->color('gray')
-                    ->visible(fn (SlSetlist $record) => !$record->fes && !$record->db_concert_id && (!empty($record->setlist) || !empty($record->encore)))
-                    ->modalHeading('データベースに反映')
-                    ->modalDescription('このセットリストのツアー・ライブをデータベースに登録し、曲を入力済みのセットリストパターンの作成画面を開きます。曲は作成画面で保存したときに登録します。')
-                    ->modalSubmitActionLabel('反映する')
-                    ->form(fn (SlSetlist $record) => [
-                        Forms\Components\Select::make('artist_id')
-                            ->label('アーティスト')
-                            ->options(fn () => \App\Models\Artist::where('visible', 1)->orderBy('id')->pluck('name', 'id')->all())
-                            ->required()
-                            ->native(false)
-                            ->searchable(),
-
-                        Forms\Components\TextInput::make('title')
-                            ->label('タイトル')
-                            ->required()
-                            ->maxLength(255),
-
-                        Forms\Components\Radio::make('type')
-                            ->label('タイプ')
-                            ->options([
-                                0 => 'ツアー',
-                                1 => '単発ライブ',
-                                2 => 'イベント',
-                            ])
-                            ->default(0)
-                            ->required(),
-
-                        \App\Filament\Forms\TypedDate::make('date1', '開始日')
-                            ->required(),
-
-                        // 終了日は開始日より後の日だけ（1日だけのときは空）
-                        \App\Filament\Forms\TypedDate::make('date2', '終了日')
-                            ->rules([\App\Filament\Forms\TypedDate::afterStart()]),
-
-                        Forms\Components\TextInput::make('venue')
-                            ->label('会場')
-                            ->maxLength(255),
-
-                        Forms\Components\Textarea::make('schedule')
-                            ->label('スケジュール')
-                            ->rows(6),
-                    ])
-                    ->fillForm(fn (SlSetlist $record) => [
-                        'artist_id' => $record->artist_id,
-                        'title' => $record->title,
-                        'type' => 0,
-                        'date1' => $record->date,
-                        'venue' => $record->venue,
-                    ])
-                    // ここで登録するのはツアー・ライブだけ。曲とパターンは、「パターンを追加」と同じく作成画面で保存したときに登録する
-                    // （データベースの曲に合わない曲は、保存のときにダイアログで確かめる。CreateDbSetlist）
-                    ->action(function (array $data, SlSetlist $record, Tables\Actions\Action $action) {
-                        // 同じアーティストに同じ名前のツアー・ライブがもうあれば、作らずに知らせる（ダイアログは開いたまま。タイトルを直せる）
-                        $normalized = static::normalizeTourTitle($data['title']);
-                        $duplicate = DbConcert::where('artist_id', $data['artist_id'])->get(['id', 'title'])
-                            ->first(fn (DbConcert $c) => static::normalizeTourTitle($c->title) === $normalized);
-                        if ($duplicate) {
-                            Notification::make()
-                                ->danger()
-                                ->title('同じ名前のツアー・ライブがすでにあります')
-                                ->body("「{$duplicate->title}」はもうデータベースに登録されています。タイトルを確かめてください。")
-                                ->send();
-                            $action->halt();
-                        }
-
-                        $tour = DbConcert::create([
-                            'artist_id' => $data['artist_id'],
-                            'title' => $data['title'],
-                            'type' => $data['type'],
-                            'date1' => $data['date1'],
-                            'date2' => $data['date2'] ?? null,
-                            'venue' => $data['venue'] ?? null,
-                            'schedule' => $data['schedule'] ?? null,
-                        ]);
-
-                        // 同じツアー（artist_id + title）の他の公演日も含めて
-                        // 「コピー済み」にする。同じツアーへ複数回行った場合でも
-                        // ツアー自体は1回コピーすれば十分なため。
-                        // タイトルの完全一致ではなく正規化した上での比較にするのは、
-                        // スマートクォート("")と直引用符("")のような表記ゆれがあると
-                        // 完全一致では同一ツアーの別公演を見つけられず、片方だけ
-                        // コピー済みになったままボタンが消えない事故が起きるため。
-                        $normalizedTitle = static::normalizeTourTitle($record->title);
-                        SlSetlist::where('artist_id', $record->artist_id)
-                            ->get(['id', 'title'])
-                            ->filter(fn (SlSetlist $s) => static::normalizeTourTitle($s->title) === $normalizedTitle)
-                            ->each(fn (SlSetlist $s) => $s->update(['db_concert_id' => $tour->id]));
-                        // 自分（タイトルを直してコピーしたときなど、上で見つからなかったとき）も、登録したツアーにつなぐ
-                        $record->update(['db_concert_id' => $tour->id]);
-
-                        Notification::make()
-                            ->success()
-                            ->title('ツアー・ライブを登録しました')
-                            ->body("「{$tour->title}」を登録しました。セットリストを保存すると曲を登録します。")
-                            ->send();
-
-                        // 1つ目のセットリストなので、保存したらライブ情報の編集画面へ（2つ目からの「セットリストを追加」は、保存したらセットリストの編集画面）
-                        return redirect(DbSetlistResource::getUrl('create', ['tour_id' => $tour->id, 'from_sl_setlist' => $record->id, 'return_to_tour' => 1]));
-                    }),
-                Tables\Actions\Action::make('addSetlistPattern')
-                    // 同じ曲順のパターンがもうあれば「DB反映済み」（押せない。フェスの出演者の行と同じ）
-                    ->label(fn (SlSetlist $record) => static::duplicatePattern($record) ? 'DB反映済み' : 'セットリストを追加')
-                    ->icon(fn (SlSetlist $record) => static::duplicatePattern($record) ? 'heroicon-o-check-circle' : 'heroicon-o-plus-circle')
-                    ->disabled(fn (SlSetlist $record) => static::duplicatePattern($record) !== null)
-                    ->extraAttributes(fn (SlSetlist $record) => static::duplicatePattern($record) ? ['class' => 'db-reflected'] : [])
-                    ->color('gray')
-                    ->visible(fn (SlSetlist $record) => !$record->fes && $record->db_concert_id && (!empty($record->setlist) || !empty($record->encore)))
-                    // 押しただけでは登録しない。曲を入れた状態でパターンの作成画面を開き、直してから保存したときにまとめて登録する
-                    // （データベースの曲に合わない曲は、保存のときにダイアログで確かめる。CreateDbSetlist）。
-                    // 同じ曲順のパターンがもうあれば、先にダイアログで知らせる
-                    ->requiresConfirmation(fn (SlSetlist $record) => static::duplicatePattern($record) !== null)
-                    ->modalHidden(fn (SlSetlist $record) => static::duplicatePattern($record) === null)
-                    ->modalHeading('セットリストが重複しています')
-                    // パターンが1つだけのツアーは、どのパターンか言わなくても分かるので名前を出さない
-                    ->modalDescription(fn (SlSetlist $record) => (DbSetlist::where('tour_id', $record->db_concert_id)->count() > 1
-                        ? '「' . static::patternLabel(static::duplicatePattern($record)) . '」と' : '') . 'セットリストが重複しています。それでも追加しますか？')
-                    ->modalSubmitActionLabel('それでも追加する')
-                    // 確認のダイアログは狭く、ボタンが3つ並ぶと「それでも追加する」が2行になるので広げる
-                    ->modalWidth(\Filament\Support\Enums\MaxWidth::Large)
-                    // 重複しているパターンに公演日を足したいときは、そのパターンの編集画面へ
-                    ->extraModalFooterActions(fn (SlSetlist $record) => ($pattern = static::duplicatePattern($record)) ? [
-                        Tables\Actions\Action::make('editDuplicatePattern')
-                            ->label('編集画面に移動')
-                            ->color('gray')
-                            ->url(DbSetlistResource::getUrl('edit', ['record' => $pattern])),
-                    ] : [])
-                    ->action(fn (SlSetlist $record) => redirect(DbSetlistResource::getUrl('create', ['tour_id' => $record->db_concert_id, 'from_sl_setlist' => $record->id]))),
+                // 「DBに反映」「セットリストを追加」（編集画面の上にも同じものを出す。EditSlSetlist）
+                ...array_values(static::dbReflectActions(Tables\Actions\Action::class)),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make(),
             ])
@@ -2774,6 +2654,157 @@ class SlSetlistResource extends Resource
                 ]),
             ])
             ->defaultSort('date', 'desc');
+    }
+
+    // Yuki's Setlists の「DBに反映」（live：ライブ情報がまだ無いとき）と「セットリストを反映」（setlist：ライブ情報はあり、このセットリストがまだ無いとき。同じ曲順があれば DB反映済み）。
+    // 一覧の行（Tables\Actions\Action）、編集画面の上（live。Filament\Actions\Action）、編集画面のセットリストの枠（setlist。Forms\Components\Actions\Action）で同じものを使う
+    public static function dbReflectActions(string $class): array
+    {
+        return [
+                    'live' => $class::make('copyToDatabase')
+                        ->label('DBに反映')
+                        ->icon('heroicon-o-document-duplicate')
+                        ->color('gray')
+                        ->visible(fn (SlSetlist $record) => !$record->fes && !$record->db_concert_id && (!empty($record->setlist) || !empty($record->encore)))
+                        ->modalHeading('データベースに反映')
+                        ->modalDescription('このセットリストのツアー・ライブをデータベースに登録し、曲を入力済みのライブ情報の画面を開きます。曲はその画面で保存したときに登録します。')
+                        ->modalSubmitActionLabel('反映する')
+                        ->form(fn (SlSetlist $record) => [
+                            Forms\Components\Select::make('artist_id')
+                                ->label('アーティスト')
+                                ->options(fn () => \App\Models\Artist::where('visible', 1)->orderBy('id')->pluck('name', 'id')->all())
+                                ->required()
+                                ->native(false)
+                                ->searchable(),
+
+                            Forms\Components\TextInput::make('title')
+                                ->label('タイトル')
+                                ->required()
+                                ->maxLength(255),
+
+                            Forms\Components\Radio::make('type')
+                                ->label('タイプ')
+                                ->options([
+                                    0 => 'ツアー',
+                                    1 => '単発ライブ',
+                                    2 => 'イベント',
+                                ])
+                                ->default(0)
+                                ->required(),
+
+                            \App\Filament\Forms\TypedDate::make('date1', '開始日')
+                                ->required(),
+
+                            // 終了日は開始日より後の日だけ（1日だけのときは空）
+                            \App\Filament\Forms\TypedDate::make('date2', '終了日')
+                                ->rules([\App\Filament\Forms\TypedDate::afterStart()]),
+
+                            Forms\Components\TextInput::make('venue')
+                                ->label('会場')
+                                ->maxLength(255),
+
+                            Forms\Components\Textarea::make('schedule')
+                                ->label('スケジュール')
+                                ->rows(6),
+                        ])
+                        ->fillForm(fn (SlSetlist $record) => [
+                            'artist_id' => $record->artist_id,
+                            'title' => $record->title,
+                            'type' => 0,
+                            'date1' => $record->date,
+                            'venue' => $record->venue,
+                        ])
+                        // ここで登録するのはツアー・ライブだけ。曲とパターンは、「パターンを追加」と同じく作成画面で保存したときに登録する
+                        // （データベースの曲に合わない曲は、保存のときにダイアログで確かめる。CreateDbSetlist）
+                        ->action(function (array $data, SlSetlist $record, $action) {
+                            // 同じアーティストに同じ名前のツアー・ライブがもうあれば、作らずに知らせる（ダイアログは開いたまま。タイトルを直せる）
+                            $normalized = static::normalizeTourTitle($data['title']);
+                            $duplicate = DbConcert::where('artist_id', $data['artist_id'])->get(['id', 'title'])
+                                ->first(fn (DbConcert $c) => static::normalizeTourTitle($c->title) === $normalized);
+                            if ($duplicate) {
+                                Notification::make()
+                                    ->danger()
+                                    ->title('同じ名前のツアー・ライブがすでにあります')
+                                    ->body("「{$duplicate->title}」はもうデータベースに登録されています。タイトルを確かめてください。")
+                                    ->send();
+                                $action->halt();
+                            }
+
+                            $tour = DbConcert::create([
+                                'artist_id' => $data['artist_id'],
+                                'title' => $data['title'],
+                                'type' => $data['type'],
+                                'date1' => $data['date1'],
+                                'date2' => $data['date2'] ?? null,
+                                'venue' => $data['venue'] ?? null,
+                                'schedule' => $data['schedule'] ?? null,
+                            ]);
+
+                            // 同じツアー（artist_id + title）の他の公演日も含めて
+                            // 「コピー済み」にする。同じツアーへ複数回行った場合でも
+                            // ツアー自体は1回コピーすれば十分なため。
+                            // タイトルの完全一致ではなく正規化した上での比較にするのは、
+                            // スマートクォート("")と直引用符("")のような表記ゆれがあると
+                            // 完全一致では同一ツアーの別公演を見つけられず、片方だけ
+                            // コピー済みになったままボタンが消えない事故が起きるため。
+                            $normalizedTitle = static::normalizeTourTitle($record->title);
+                            SlSetlist::where('artist_id', $record->artist_id)
+                                ->get(['id', 'title'])
+                                ->filter(fn (SlSetlist $s) => static::normalizeTourTitle($s->title) === $normalizedTitle)
+                                ->each(fn (SlSetlist $s) => $s->update(['db_concert_id' => $tour->id]));
+                            // 自分（タイトルを直してコピーしたときなど、上で見つからなかったとき）も、登録したツアーにつなぐ
+                            $record->update(['db_concert_id' => $tour->id]);
+
+                            Notification::make()
+                                ->success()
+                                ->title('ツアー・ライブを登録しました')
+                                ->body("「{$tour->title}」を登録しました。セットリストを保存すると曲を登録します。")
+                                ->send();
+
+                            // 1つ目のセットリストは、ライブ情報の編集画面の中のセットリストの入力で入れる（曲を入れた状態で開く。EmbeddedSetlistCreator が from_sl_setlist を読む）。
+                            // 「変更を保存」で一緒に保存し、そのままライブ情報の編集画面（「セットリストを追加」「複製」のある画面）になる
+                            return redirect(\App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $tour->id, 'from_sl_setlist' => $record->id]));
+                        }),
+                    'setlist' => $class::make('addSetlistPattern')
+                        // 同じ曲順のパターンがもうあれば「DB反映済み」（押せない。フェスの出演者の行と同じ）。
+                        // 「DBに反映」はライブ情報がまだ無いときだけ。ライブ情報があれば、パターンが0でもほかにあっても「セットリストを反映」
+                        ->label(fn (SlSetlist $record) => static::duplicatePattern($record) ? 'DB反映済み' : 'セットリストを反映')
+                        ->icon(fn (SlSetlist $record) => static::duplicatePattern($record) ? 'heroicon-o-check-circle' : 'heroicon-o-plus-circle')
+                        ->disabled(fn (SlSetlist $record) => static::duplicatePattern($record) !== null)
+                        ->extraAttributes(fn (SlSetlist $record) => static::duplicatePattern($record) ? ['class' => 'db-reflected'] : [])
+                        ->color('gray')
+                        // 作成画面（まだ保存していない）では出さない
+                        ->visible(fn (?SlSetlist $record) => $record && !$record->fes && $record->db_concert_id && (!empty($record->setlist) || !empty($record->encore)))
+                        // 押しただけでは登録しない。曲を入れた状態でパターンの作成画面を開き、直してから保存したときにまとめて登録する
+                        // （データベースの曲に合わない曲は、保存のときにダイアログで確かめる。CreateDbSetlist）。
+                        // 同じ曲順のパターンがもうあれば、先にダイアログで知らせる
+                        ->requiresConfirmation(fn (SlSetlist $record) => static::duplicatePattern($record) !== null)
+                        ->modalHidden(fn (SlSetlist $record) => static::duplicatePattern($record) === null)
+                        ->modalHeading('セットリストが重複しています')
+                        // パターンが1つだけのツアーは、どのパターンか言わなくても分かるので名前を出さない
+                        ->modalDescription(fn (SlSetlist $record) => (DbSetlist::where('tour_id', $record->db_concert_id)->count() > 1
+                            ? '「' . static::patternLabel(static::duplicatePattern($record)) . '」と' : '') . 'セットリストが重複しています。それでも追加しますか？')
+                        ->modalSubmitActionLabel('それでも追加する')
+                        // 確認のダイアログは狭く、ボタンが3つ並ぶと「それでも追加する」が2行になるので広げる
+                        ->modalWidth(\Filament\Support\Enums\MaxWidth::Large)
+                        // 重複しているパターンに公演日を足したいときは、そのパターンの編集画面へ
+                        ->extraModalFooterActions(fn (SlSetlist $record) => ($pattern = static::duplicatePattern($record)) ? [
+                            $class::make('editDuplicatePattern')
+                                ->label('編集画面に移動')
+                                ->color('gray')
+                                ->url(DbSetlistResource::getUrl('edit', ['record' => $pattern])),
+                        ] : [])
+                        // 1つ目のセットリストは、ライブ情報の画面の中のセットリストの入力で入れる（曲を入れた状態で開く。EmbeddedSetlistCreator が from_sl_setlist を読む）
+                        ->action(fn (SlSetlist $record) => redirect(static::tourHasNoPatterns($record)
+                            ? \App\Filament\Resources\DbConcertResource::getUrl('edit', ['record' => $record->db_concert_id, 'from_sl_setlist' => $record->id])
+                            : DbSetlistResource::getUrl('create', ['tour_id' => $record->db_concert_id, 'from_sl_setlist' => $record->id]))),
+        ];
+    }
+
+    // 紐付いた Database のライブ情報に、セットリスト（パターン）がまだ無い
+    public static function tourHasNoPatterns(SlSetlist $record): bool
+    {
+        return $record->db_concert_id && !DbSetlist::where('tour_id', $record->db_concert_id)->exists();
     }
 
     public static function getRelations(): array

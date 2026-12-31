@@ -11,6 +11,7 @@ use Illuminate\Support\HtmlString;
 class CreateDbSetlist extends CreateRecord
 {
     use HasDraftAutosave;
+    use \App\Filament\Concerns\MovesSetlistSongs;
 
     protected static string $resource = DbSetlistResource::class;
 
@@ -37,7 +38,7 @@ class CreateDbSetlist extends CreateRecord
             if ($block && $tour) {
                 $this->fromSlSetlistId = $slSetlist->id;
                 $this->fesNext = array_values(array_filter(explode(',', (string) request()->query('fes_next'))));
-                $this->form->fill(array_merge($this->form->getRawState(), DbSetlistResource::formDataFromSlSetlist($block['setlist'], $tour->artist_id)));
+                $this->form->fill(array_merge($this->form->getRawState(), DbSetlistResource::formDataFromSlSetlist($block['setlist'], $tour->artist_id), $this->scheduleDatesFor($slSetlist, $tour)));
             }
 
             return;
@@ -45,8 +46,19 @@ class CreateDbSetlist extends CreateRecord
         $tour = $slSetlist?->dbConcert;
         if ($slSetlist && $tour) {
             $this->fromSlSetlistId = $slSetlist->id;
-            $this->form->fill(array_merge($this->form->getRawState(), DbSetlistResource::formDataFromSlSetlist($slSetlist, $tour->artist_id)));
+            $this->form->fill(array_merge($this->form->getRawState(), DbSetlistResource::formDataFromSlSetlist($slSetlist, $tour->artist_id), $this->scheduleDatesFor($slSetlist, $tour)));
         }
+    }
+
+    // 公演日は、Yuki's Setlists の参加日に合うスケジュールの日を選んでおく（ほかのパターンで選んだ日は除く）。
+    // 合う日が無い・1部と2部のように2つ以上あるときは選ばない
+    private function scheduleDatesFor(\App\Models\SlSetlist $slSetlist, \App\Models\DbConcert $tour): array
+    {
+        $date = substr((string) $slSetlist->date, 0, 10);
+        $keys = array_values(array_filter(array_keys(DbSetlistResource::scheduleOptions($tour->id, [], null)),
+            fn ($key) => $key === $date || str_starts_with((string) $key, $date . ' ')));
+
+        return count($keys) === 1 ? ['schedule_dates' => $keys] : [];
     }
 
     protected function getCreateFormAction(): Action

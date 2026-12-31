@@ -27,10 +27,10 @@
     }
 @endphp
 
-{{-- アンコールの見出しは、公式データ（DbSetlist）ならツアーのアーティストで決める（福山雅治は ENCORE / DOUBLE ENCORE）。
+{{-- アンコールの見出しは、公式データ（DbSetlist）ならツアーのアーティスト、Yuki's Setlists（SlSetlist）ならそのアーティストで決める（福山雅治は ENCORE / DOUBLE ENCORE）。
      曲の番号は、アンコールも本編から続けて数える --}}
 @php $number = 0; @endphp
-@foreach (\App\Support\EncoreBlocks::sections($setlist, $encore, $setlistModel instanceof \App\Models\DbSetlist ? $setlistModel->tour?->artist_id : null) as $section)
+@foreach (\App\Support\EncoreBlocks::sections($setlist, $encore, $setlistModel instanceof \App\Models\DbSetlist ? $setlistModel->tour?->artist_id : ($setlistModel instanceof \App\Models\SlSetlist ? $setlistModel->artist_id : null)) as $section)
     @continue(empty($section['items']))
     @if ($section['label'])
         <div class="setlist-card-section-label">{{ $section['label'] }}</div>

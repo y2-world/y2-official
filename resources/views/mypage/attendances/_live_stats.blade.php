@@ -20,12 +20,16 @@
     // 公演・ツアーを「2015 - タイトル」の形で（タイトルだけをリンクに）
     $topicShowLink = fn ($date, $title, $url) => e(substr($date, 0, 4)) . ' - ' . ($url ? '<a href="' . e($url) . '" class="stats-link">' . e($title) . '</a>' : e($title));
     // 曲名はその公演の表記。別表記のときは、曲のページもその表記で絞り込んで開く（stats のトピックスと同じ）
-    $topicSongLink = function ($row) use ($liveStatsSongUrl) {
+    // このライブで DOUBLE ENCORE（弾き語り）でだけ演奏した曲は、曲名の後にギター（福山雅治だけ。曲のページの Analyze と同じ印）
+    $liveHikigatari = $liveStats['hikigatari'] ?? [];
+    $topicSongLink = function ($row) use ($liveStatsSongUrl, $liveHikigatari) {
         $href = $liveStatsSongUrl($row['song_id']);
         if (!empty($row['version'])) {
             $href .= (str_contains($href, '?') ? '&' : '?') . http_build_query(['title' => $row['version']]);
         }
-        return '<a href="' . e($href) . '" class="stats-link">' . e($row['title']) . '</a>';
+        $guitar = !empty($row['here_double_encore']) || isset($liveHikigatari[$row['song_id']])
+            ? ' <i class="fa-solid fa-guitar" title="弾き語り（DOUBLE ENCORE）" style="color: #764ba2;"></i>' : '';
+        return '<a href="' . e($href) . '" class="stats-link">' . e($row['title']) . '</a>' . $guitar;
     };
     // 曲名だけの一覧（Live Debuts）
     $debutsSection = ['rows' => $liveStats['debuts'], 'icon' => 'fa-star', 'title' => 'Live Debuts', 'desc' => 'このツアーで初めて演奏された曲'];
@@ -165,18 +169,43 @@ document.addEventListener('change', function (e) {
 @include('mypage.attendances._live_stats_since', ['rows' => $liveStats['notListenedSince'] ?? [], 'icon' => 'fa-hourglass-half', 'title' => 'Not Listened Since',
     'desc' => 'この公演のあと聴いていない曲 (3年以上)', 'topicSongLink' => $topicSongLink])
 
-@php $returnsGroups = $groupByPrevious($liveStats['returns'], fn ($row) => $row['previous']['id']); @endphp
-@if (count($returnsGroups))
+@php
+    $returnsGroups = $groupByPrevious($liveStats['returns'], fn ($row) => $row['previous']['id']);
+    // 「DOUBLE ENCOREを除く」（福山雅治だけ）：この公演で DOUBLE ENCORE でだけ演奏した曲を外し、前のツアーも DOUBLE ENCORE の回を数えずに決めた一覧。
+    // 除かない一覧と違うときだけチェックを出す（最初は除かない）。福山雅治以外は returnsNoDouble が null なので出さない
+    $returnsKinds = ['all' => $returnsGroups];
+    if (isset($liveStats['returnsNoDouble'])) {
+        $returnsKey = fn ($rows) => array_map(fn ($row) => $row['song_id'] . '|' . $row['previous']['id'], $rows);
+        if ($returnsKey($liveStats['returnsNoDouble']) !== $returnsKey($liveStats['returns'])) {
+            $returnsKinds['nodouble'] = $groupByPrevious($liveStats['returnsNoDouble'], fn ($row) => $row['previous']['id']);
+        }
+    }
+@endphp
+@if (count($returnsGroups) || count($returnsKinds['nodouble'] ?? []))
 <div class="stats-section visible">
-    <h2 class="section-title"><i class="fas fa-rotate-left"></i> Long-Awaited Returns
-    <span class="section-title-desc">この公演で演奏された曲が、前のツアーから何年ぶりの演奏だったか</span></h2>
-    <div class="stats-table-container">
+    <div class="section-title-wrapper" style="flex-direction: column; align-items: center; gap: 10px;">
+        <h2 class="section-title" style="text-align: center;"><i class="fas fa-rotate-left"></i> Long-Awaited Returns
+        <span class="section-title-desc">この公演で演奏された曲が、前のツアーから何年ぶりの演奏だったか</span></h2>
+        @if (isset($returnsKinds['nodouble']))
+        <div class="unique-tour-toggle" style="margin-left: 0;">
+            <label class="unique-tour-label">
+                <input type="checkbox" class="unique-tour-checkbox js-returns-no-double" autocomplete="off">
+                <span class="unique-tour-text">DOUBLE ENCOREを除く</span>
+            </label>
+        </div>
+        @endif
+    </div>
+    @foreach ($returnsKinds as $kind => $groups)
+    <div class="stats-table-container" data-returns-kind="{{ $kind }}" @if ($kind !== 'all') style="display: none;" data-kind-hidden="1" @endif>
+        @if (!count($groups))
+        <table class="stats-table"><tbody><tr class="table-empty-row"><td>データがありません。</td></tr></tbody></table>
+        @else
         <table class="stats-table topic-pc">
             <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Title</th><th class="count-col">Years</th></tr></thead>
             <tbody>
-                @foreach ($returnsGroups as $index => $group)
+                @foreach ($groups as $index => $group)
                 <tr @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>
-                    <td class="rank-col">{!! $topicRank($returnsGroups, $index, 'years') !!}</td>
+                    <td class="rank-col">{!! $topicRank($groups, $index, 'years') !!}</td>
                     <td class="song-title" style="line-height: 1.8;">{!! $groupSongs($group) !!}</td>
                     {{-- 前回のツアーだけ（「→ この公演・ライブ」はこのページそのものなので出さない） --}}
                     <td style="font-size: 0.85em;">{{ substr($group['previous']['date'], 0, 4) }} / <a href="{{ $liveStatsTourUrl($group['previous']['id']) }}" class="stats-link">{{ $group['previous']['title'] }}</a></td>
@@ -187,15 +216,41 @@ document.addEventListener('change', function (e) {
         </table>
         <table class="stats-table stats-table-stacked topic-sp">
             @include('stats._stacked_head', ['hasRank' => true, 'badgeLabel' => 'Years', 'showArtist' => false])
-            @foreach ($returnsGroups as $index => $group)
-                @include('stats._stacked_row', ['rank' => $topicRank($returnsGroups, $index, 'years'), 'song' => $groupSongs($group), 'artist' => null, 'showArtist' => false,
+            @foreach ($groups as $index => $group)
+                @include('stats._stacked_row', ['rank' => $topicRank($groups, $index, 'years'), 'song' => $groupSongs($group), 'artist' => null, 'showArtist' => false,
                     'lines' => [['tour' => $topicShowLink($group['previous']['date'], $group['previous']['title'], $liveStatsTourUrl($group['previous']['id']))]], 'badge' => number_format($group['years'], 1) . '年', 'more' => $index >= $liveStatsShown])
             @endforeach
         </table>
-        @include('stats._show_more', ['count' => count($returnsGroups), 'limit' => $liveStatsShown])
+        @include('stats._show_more', ['count' => count($groups), 'limit' => $liveStatsShown])
+        @endif
     </div>
+    @endforeach
 </div>
 @endif
+@once
+<script>
+// Long-Awaited Returns の「DOUBLE ENCOREを除く」：一覧を切り替える。Show More で開いていれば、切り替えた一覧も開いたまま
+document.addEventListener('change', function (e) {
+    if (!e.target.classList.contains('js-returns-no-double')) return;
+    var shown = e.target.checked ? 'nodouble' : 'all';
+    var section = e.target.closest('.stats-section');
+    // 開いているかは覚えておく（Show More の無い一覧を通っても、次に Show More のある一覧で開いたまま）
+    var current = section.querySelector('[data-returns-kind]:not([data-kind-hidden]) .show-more-btn');
+    if (current) section.dataset.returnsExpanded = current.classList.contains('expanded') ? '1' : '';
+    var expanded = section.dataset.returnsExpanded === '1';
+    section.querySelectorAll('[data-returns-kind]').forEach(function (box) {
+        var on = box.dataset.returnsKind === shown;
+        box.style.display = on ? '' : 'none';
+        on ? box.removeAttribute('data-kind-hidden') : box.setAttribute('data-kind-hidden', '1');
+        box.querySelectorAll('[data-more]').forEach(function (el) { el.style.display = on && expanded ? '' : 'none'; });
+        box.querySelectorAll('.show-more-btn').forEach(function (button) {
+            button.classList.toggle('expanded', expanded);
+            button.innerHTML = expanded ? 'Show Less <i class="fas fa-chevron-up"></i>' : 'Show More <i class="fas fa-chevron-down"></i>';
+        });
+    });
+});
+</script>
+@endonce
 
 {{-- Not Played Since（Database のライブのページだけ。stats の Long Time No Play の位置） --}}
 @include('mypage.attendances._live_stats_since', ['rows' => $liveStats['notPlayedSince'] ?? [], 'icon' => 'fa-hourglass-half', 'title' => 'Not Played Since',
@@ -240,8 +295,8 @@ document.addEventListener('change', function (e) {
                 @endif
                 @foreach ($rows as $index => $row)
                 <tr @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>
-                    {{-- このライブで DOUBLE ENCORE（弾き語り）でだけ演奏した曲は、曲名の後にギター（曲のページの Analyze と同じ印） --}}
-                    <td class="song-title">{!! $topicSongLink($row) !!}@if (!empty($row['here_double_encore'])) <i class="fa-solid fa-guitar" title="弾き語り（DOUBLE ENCORE）" style="color: #764ba2;"></i>@endif</td>
+                    {{-- このライブで DOUBLE ENCORE（弾き語り）でだけ演奏した曲は、曲名の後にギター（$topicSongLink の中で付ける） --}}
+                    <td class="song-title">{!! $topicSongLink($row) !!}</td>
                     <td style="font-size: 0.85em;">{!! $topicShowLink($row['last']['date'], $row['last']['title'], $liveStatsTourUrl($row['last']['id'])) !!}</td>
                 </tr>
                 @endforeach

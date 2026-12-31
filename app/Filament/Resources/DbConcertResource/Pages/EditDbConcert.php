@@ -27,6 +27,12 @@ class EditDbConcert extends EditRecord
 
     private ?array $fesLoaded = null;
 
+    // 「日替わり情報」の表（パターンが2つ以上のとき）：[パターンの id => ['setlist' => [曲の位置 => 日替わり情報], 'encore' => [...]]]。「変更を保存」でまとめて保存する
+    public array $dailyNotes = [];
+
+    // 表を開いたときの各パターンの更新日時（ほかの画面で直されていたら、曲の位置がずれるので保存しない）
+    public array $dailyNoteStamps = [];
+
     protected function getHeaderActions(): array
     {
         return [
@@ -74,6 +80,9 @@ class EditDbConcert extends EditRecord
         if ($this->isFesMode()) {
             $this->fesLineup = $this->fesLoaded()['days'];
         }
+        if ($this->showsDailyNotes()) {
+            $this->loadDailyNotes();
+        }
     }
 
     // イベントの開始日・終了日は、全出演者の最初の日〜最後の日
@@ -101,7 +110,8 @@ class EditDbConcert extends EditRecord
             // セットリストは「詳細情報」（スケジュール・テキスト）の上に
             $components = $form->getComponents(true);
             $at = collect($components)->search(fn ($c) => $c instanceof Forms\Components\Section && $c->getHeading() === '詳細情報');
-            array_splice($components, $at === false ? count($components) : $at, 0, [$section]);
+            // 日替わり情報の表は、セットリストの下に
+            array_splice($components, $at === false ? count($components) : $at, 0, array_values(array_filter([$section, $this->dailyNotesSection()])));
 
             return $form->schema($components);
         }
@@ -264,12 +274,197 @@ class EditDbConcert extends EditRecord
                     // 1件目はこの画面の中で入れる。一覧（2件以上）では段・グループごとの「セットリストを追加」を使うので、パターンが1件のときだけ
                     ->visible($count === 1)
                     ->url(fn () => $this->addPatternUrl()),
+                // パターンが1件のときも複製できるように（一覧の「複製」と同じ：タイトルと公演日は空にして、複製したパターンの編集画面を開く）。
+                // 複製するのは保存してある内容なので、この画面で直した分は先に「変更を保存」してから
+                Forms\Components\Actions\Action::make('replicateSetlistPattern')
+                    ->label('複製')
+                    ->icon('heroicon-m-square-2-stack')
+                    ->color('gray')
+                    ->visible($count === 1)
+                    ->requiresConfirmation()
+                    ->modalHeading('セットリストを複製')
+                    ->modalDescription('保存してあるセットリストを複製します。この画面で変更した内容は複製されません。')
+                    ->modalSubmitActionLabel('複製')
+                    ->action(function () {
+                        $pattern = AdminData::query('setlist')->ofTour($this->record->getKey())->first();
+                        if (!$pattern) {
+                            return;
+                        }
+                        $replica = $pattern->replicate();
+                        $replica->order_no = (int) AdminData::query('setlist')->ofTour($this->record->getKey())->where('row', $pattern->row)->max('order_no') + 1;
+                        $replica->subtitle = null;
+                        $replica->schedule_dates = null;
+                        $replica->save();
+                        $this->redirect(DbSetlistResource::getUrl('edit', ['record' => $replica]));
+                    }),
             ])
             ->schema($component ? [$component->key('embedded-setlist-' . $this->record->getKey())] : []);
     }
 
+    // 「日替わり情報」の表を出すのは、フェスのイベント画面でなく、パターンが2つ以上のとき（1つのときは、画面の中のセットリストの入力に日替わり情報の欄がある）
+    private function showsDailyNotes(): bool
+    {
+        return !$this->isFesMode() && $this->patternCount() >= 2;
+    }
+
+    private function dailyNotePatterns()
+    {
+        return AdminData::query('setlist')->ofTour($this->record->getKey())->orderBy('row')->orderBy('order_no')->get();
+    }
+
+    private function loadDailyNotes(): void
+    {
+        $this->dailyNotes = [];
+        $this->dailyNoteStamps = [];
+        foreach ($this->dailyNotePatterns() as $pattern) {
+            foreach (['setlist', 'encore'] as $section) {
+                foreach (array_values((array) ($pattern->{$section} ?? [])) as $i => $item) {
+                    $this->dailyNotes[$pattern->id][$section][$i] = (string) ($item['daily_note'] ?? '');
+                }
+            }
+            $this->dailyNoteStamps[$pattern->id] = (string) $pattern->updated_at;
+        }
+    }
+
+    // 変わった日替わり情報だけ、パターンに書き込む。ほかの画面で直されたパターンは保存せずに知らせる
+    private function saveDailyNotes(): void
+    {
+        $skipped = [];
+        $invalid = [];
+        foreach ($this->dailyNotePatterns() as $pattern) {
+            if (!isset($this->dailyNotes[$pattern->id])) continue;
+            if ((string) $pattern->updated_at !== ($this->dailyNoteStamps[$pattern->id] ?? null)) {
+                $skipped[] = \App\Support\PatternTitle::text($pattern) ?: 'パターン ' . $pattern->order_no;
+                continue;
+            }
+            $changed = false;
+            foreach (['setlist', 'encore'] as $section) {
+                $items = array_values((array) ($pattern->{$section} ?? []));
+                foreach ($items as $i => $item) {
+                    $new = DbSetlistResource::normalizeDailyNote($this->dailyNotes[$pattern->id][$section][$i] ?? '');
+                    // 数字（2桁まで）でないものは保存しない（DbSetlistResource::dailyNoteInput と同じ決まり）
+                    if ($new !== '' && !preg_match(DbSetlistResource::DAILY_NOTE_PATTERN, $new)) {
+                        $invalid[] = (\App\Support\PatternTitle::text($pattern) ?: 'パターン ' . $pattern->order_no) . '「' . $new . '」';
+                        continue;
+                    }
+                    if ($new !== trim((string) ($item['daily_note'] ?? ''))) {
+                        $items[$i]['daily_note'] = $new === '' ? null : $new;
+                        $changed = true;
+                    }
+                }
+                $pattern->{$section} = $items;
+            }
+            if ($changed) {
+                $pattern->save();
+            }
+        }
+        if ($invalid) {
+            Notification::make()->danger()->title('数字でない日替わり情報は保存しませんでした')
+                ->body(implode('、', $invalid) . '。数字（2桁まで）で入力してください。')->persistent()->send();
+        }
+        if ($skipped) {
+            Notification::make()->warning()->title('日替わり情報を保存しなかったセットリストがあります')
+                ->body('この画面を開いたあとに、ほかの画面で直されていました：' . implode('、', $skipped) . '。開き直してから入れてください。')->persistent()->send();
+        }
+        $this->loadDailyNotes();
+    }
+
+    // 「日替わり情報」の枠：全パターンの曲を並べた表（区分・何曲目・曲名・日替わり情報）。保存はこの画面の「変更を保存」
+    private function dailyNotesSection(): ?Forms\Components\Section
+    {
+        if (!$this->showsDailyNotes()) {
+            return null;
+        }
+
+        return Forms\Components\Section::make('日替わり情報')
+            ->description('同じ値の曲を、Summary の同じ段にまとめます。「変更を保存」で保存します。')
+            ->collapsible()
+            ->collapsed()
+            ->schema([
+                // 中身は表を出すときに dailyNoteRows で作る（開いていないときに作らないように）
+                Forms\Components\View::make('filament.forms.daily-notes-table'),
+            ]);
+    }
+
+    // 表に出す中身：段（row）ごとに、パターン（各日）を横に並べる。本編・ENCORE・DOUBLE ENCORE…の区切りごとに高さをそろえるため、区切り（'setlist'、'encore0'、'encore1'…）ごとに分ける。
+    // [['row', 'parts' => [区切り…], 'patterns' => [['id', 'label', 'parts' => [区切り => [['section', 'index', 'part', 'no', 'title']]]]]]]
+    // 段の中の全パターンに入っている曲（同じ本編・アンコールの中）は出さない。ただし日替わり情報がもう入っている曲は、消せるように出す
+    public function dailyNoteRows(): array
+    {
+        $patterns = $this->dailyNotePatterns();
+        $ids = $patterns->flatMap(fn ($p) => array_merge((array) $p->setlist, (array) $p->encore))
+            ->map(fn ($item) => $item['song'] ?? null)->filter(fn ($id) => is_numeric($id))->unique()->values();
+        $titles = AdminData::query('song')->whereIn('id', $ids)->pluck('title', 'id');
+        $titleOf = fn (array $item) => trim((string) ($item['alternative_title'] ?? '')) ?: (is_numeric($item['song'] ?? null) ? (string) ($titles[(int) $item['song']] ?? '') : (string) ($item['song'] ?? ''));
+        $keyOf = fn (array $item) => is_numeric($item['song'] ?? null) ? 'id:' . (int) $item['song'] : 'title:' . trim((string) ($item['song'] ?? ''));
+
+        return $patterns->groupBy(fn ($p) => $p->row ?? 1)->map(function ($rowPatterns, $row) use ($titleOf, $keyOf) {
+            // 段の中の全パターンに入っている曲（本編・アンコールごと）
+            $common = [];
+            foreach (['setlist', 'encore'] as $section) {
+                $sets = $rowPatterns->map(fn ($p) => array_unique(array_map($keyOf, array_values((array) ($p->{$section} ?? [])))));
+                $common[$section] = array_flip(array_values(array_intersect(...array_merge($sets->all(), [$sets->first()]))));
+            }
+
+            // アンコールの呼び方は段の中でそろえる（アンコールが2回の日があれば、1回の日も「ENCORE 1-1」と番号付きに）
+            $rowBlockCount = $rowPatterns->map(function ($p) {
+                $blocks = \App\Support\EncoreBlocks::blockIndexes(array_values((array) ($p->encore ?? [])));
+
+                return $blocks ? max($blocks) + 1 : 0;
+            })->max();
+
+            $patterns = $rowPatterns->map(function ($pattern) use ($titleOf, $keyOf, $common, $rowBlockCount) {
+                $rows = [];
+                $add = function (string $key, string $section, int $i, array $item, string $part, int $no, string $slot) use (&$rows, $titleOf, $keyOf, $common) {
+                    if (isset($common[$section][$keyOf($item)]) && trim((string) ($item['daily_note'] ?? '')) === '') return;
+                    // 曲順の番号で横をそろえるので、区切りの中の位置（アンコールの何回目か・何曲目か）をキーにする
+                    $rows[$key][$slot] = ['section' => $section, 'index' => $i, 'part' => $part, 'no' => $no, 'title' => $titleOf($item)];
+                };
+                foreach (array_values((array) ($pattern->setlist ?? [])) as $i => $item) {
+                    $add('setlist', 'setlist', $i, $item, '本編', $i + 1, sprintf('%03d:%03d', 0, $i + 1));
+                }
+                $encore = array_values((array) ($pattern->encore ?? []));
+                $blocks = \App\Support\EncoreBlocks::blockIndexes($encore);
+                $blockCount = $rowBlockCount;
+                $no = 0;
+                foreach ($encore as $i => $item) {
+                    $no = ($i === 0 || $blocks[$i] !== $blocks[$i - 1]) ? 1 : $no + 1;
+                    // アンコールの呼び方はどのアーティストも同じ（ENCORE 1・ENCORE 2…。福山雅治の DOUBLE ENCORE の呼び方はここでは使わない）
+                    $add('encore' . $blocks[$i], 'encore', $i, $item, \App\Support\EncoreBlocks::label($blocks[$i], $blockCount, 0), $no, sprintf('%03d:%03d', $blocks[$i], $no));
+                }
+
+                // 見出しは1公演1行（日付と会場名を分けて出す）
+                // （会場が1つのライブは会場名なしで「12.26」「12.26 1部」。タイトルの行は会場名と同じ細い字で）
+                $lines = array_map(function ($line) {
+                    if (preg_match('/^(\d+\.\d+(?:\s+(?:\d+部|\((?:昼|夜)公演\)))?)$/u', $line)) return ['date' => $line, 'venue' => ''];
+                    if (preg_match('/^(\d+\.\d+)\s+(.+)$/u', $line, $m)) return ['date' => $m[1], 'venue' => $m[2]];
+
+                    return ['date' => '', 'venue' => $line];
+                }, \App\Support\PatternTitle::textLines($pattern));
+
+                return ['id' => $pattern->id, 'label' => \App\Support\PatternTitle::text($pattern) ?: 'パターン ' . $pattern->order_no,
+                    'lines' => $lines ?: [['date' => 'パターン ' . $pattern->order_no, 'venue' => '']], 'parts' => $rows];
+            })->values();
+            // 区切りの並び：本編、ENCORE（1つ目）、2つ目…。どのパターンにも出す曲が無い区切りは出さない
+            $parts = $patterns->flatMap(fn ($p) => array_keys($p['parts']))->unique()
+                ->sortBy(fn ($key) => $key === 'setlist' ? -1 : (int) substr($key, 6))->values()->all();
+
+            // 区切りごとの、どれかのパターンに出す位置の並び（この位置ごとに横の高さをそろえる）
+            $slots = [];
+            foreach ($parts as $part) {
+                $slots[$part] = $patterns->flatMap(fn ($p) => array_keys($p['parts'][$part] ?? []))->unique()->sort()->values()->all();
+            }
+
+            return ['row' => $row, 'parts' => $parts, 'slots' => $slots, 'patterns' => $patterns->all()];
+        })->values()->all();
+    }
+
     protected function afterSave(): void
     {
+        if ($this->showsDailyNotes()) {
+            $this->saveDailyNotes();
+        }
+
         // フェスの出演者1組分の画面（?single=1）から保存したら、イベントの編集画面（出演者の一覧）に戻る。
         // 中のセットリストがあるときは、その保存が済んでから移る（ここで移ると、保存の合図が届かない）
         $back = $this->singleMode ? static::getResource()::getUrl('edit', ['record' => $this->record]) : null;

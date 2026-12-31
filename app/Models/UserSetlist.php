@@ -8,6 +8,9 @@ class UserSetlist extends Model
 {
     use Concerns\HasSetlistTab;
 
+    // セットリストを保存・削除したら、そのツアー・ライブ情報の更新日時も新しくする（管理画面のライブ一覧は更新日時の新しい順のため）
+    protected $touches = ['tour'];
+
     protected $casts = [
         'setlist' => 'array',
         'encore' => 'array',

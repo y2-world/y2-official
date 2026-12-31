@@ -442,7 +442,7 @@
                     <div class="row justify-content-center">
                         {{-- Analyze・Timeline は1列なので、Yuki's Setlists・参加記録のページと同じ幅（PC は最大 770px で中央。live-detail-column） --}}
                         <div class="col-xl-9 live-detail-column">
-                            @include('mypage.attendances._live_timeline', ['releaseYears' => $liveStats['releaseYears'], 'liveStatsSongUrl' => fn ($id) => $songUrl($id)])
+                            @include('mypage.attendances._live_timeline', ['releaseYears' => $liveStats['releaseYears'], 'hikigatariSongIds' => $liveStats['hikigatari'] ?? [], 'liveStatsSongUrl' => fn ($id) => $songUrl($id)])
                         </div>
                     </div>
                 </div>
