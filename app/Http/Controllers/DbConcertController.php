@@ -228,14 +228,22 @@ class DbConcertController extends Controller
         $event = (int) $concert->type === 2 && $concert->fes;
         // フェスは、アーティストをタブで選んで、そのアーティストの出演分だけで数える（2回以上出たアーティストだけ。?artist= 、無ければ回の多いアーティスト）
         $artistTabs = [];
+        $artistPanels = [];
         $statsRows = $rows;
         if ($event) {
             $artists = \App\Support\LiveSeries::eventArtists($rows);
             $selected = isset($artists[(int) $request->query('artist')]) ? (int) $request->query('artist') : array_key_first($artists);
-            foreach ($artists as $artistId => $artistName) {
-                $artistTabs[] = ['name' => $artistName, 'url' => route('database.series.stats', [$concert->id, 'artist' => $artistId]), 'current' => $artistId === $selected];
-            }
+            $tabsFor = fn ($current) => collect($artists)->map(fn ($artistName, $artistId) => [
+                'id' => $artistId, 'name' => $artistName, 'url' => route('database.series.stats', [$concert->id, 'artist' => $artistId]), 'current' => $artistId === $current,
+            ])->values()->all();
+            $artistTabs = $tabsFor($selected);
             $statsRows = $selected ? \App\Support\LiveSeries::rowsForArtist($rows, $selected) : collect();
+            // ほかのアーティストの中身も最初から作っておき、タブを押したら読み込まずに切り替える（曲のページのタブと同じ）。Stats を出せないアーティストは普通に開く
+            foreach (array_keys($artists) as $artistId) {
+                if ($artistId !== $selected && ($artistStats = \App\Support\LiveSeries::dbStats(\App\Support\LiveSeries::rowsForArtist($rows, $artistId))) !== null) {
+                    $artistPanels[$artistId] = ['stats' => $artistStats, 'artistTabs' => $tabsFor($artistId)];
+                }
+            }
         }
         $stats = $statsRows->isEmpty() ? null : \App\Support\LiveSeries::dbStats($statsRows);
         // Stats を出せないシリーズ（プルダウンからほかのシリーズを選んだときなど）は、シリーズのページへ
@@ -255,6 +263,7 @@ class DbConcertController extends Controller
             'seriesId' => $concert->id,
             'tabSeries' => $tabSeries,
             'artistTabs' => $artistTabs,
+            'artistPanels' => $artistPanels,
             'stats' => $stats,
             'artist' => $event ? null : $concert->artist,
         ]);
