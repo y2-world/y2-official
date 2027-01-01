@@ -1143,7 +1143,9 @@ class StatsController extends Controller
             // よく行った会場：アーティストの Stats の Top Venues と同じ（単独ライブとフェスの出演。改称前の名前などは同じ会場）
             $artistSetlists = $setlists->filter(fn ($setlist) => $setlist->artist_id == $artist->id
                 || ($setlist->fes == 1 && in_array((int) $artist->id, $this->fesPerformerIds($setlist), true)));
-            $venues = \App\Models\VenueAlias::countByVenue($artistSetlists->map(fn ($setlist) => [$setlist->venue, $setlist->date]))->take(5)
+            // 上から5つ。5つ目と同じ回数の会場は全部（Recap の一番ライブに行ったアーティストと同じ）
+            $allVenues = \App\Models\VenueAlias::countByVenue($artistSetlists->map(fn ($setlist) => [$setlist->venue, $setlist->date]))->values();
+            $venues = $allVenues->filter(fn ($v, $i) => $i < 5 || $v->count === ($allVenues[4]->count ?? null))
                 ->map(fn ($v) => ['venue' => $v->venue, 'count' => $v->count])->values()->all();
 
             // 公演数・始まり・最後に行ったライブは Stats の Total Shows と同じ公演（組になっているアーティストのライブは入れない）

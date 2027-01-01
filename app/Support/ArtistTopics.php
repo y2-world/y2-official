@@ -1376,7 +1376,21 @@ class ArtistTopics
         // 回数の多い順。同じ回数なら、初めて聴いた日が古い順
         $ids = array_keys($counts);
         usort($ids, fn ($a, $b) => [$counts[$b], $first[$a]['date']] <=> [$counts[$a], $first[$b]['date']]);
-        $topSongs = array_map(fn ($id) => ['title' => $this->songs[$id], 'count' => $counts[$id], 'since' => $first[$id]['date']], array_slice($ids, 0, 5));
+        // 5位まで（同じ回数の曲は同じ順位。2回以上聴いた曲だけ。同じ回数をまとめるのは Recap の今年一番聴いた曲と同じ）
+        $topIds = [];
+        $ranks = 0;
+        $prevCount = null;
+        foreach ($ids as $id) {
+            if ($counts[$id] !== $prevCount) {
+                $ranks++;
+                $prevCount = $counts[$id];
+            }
+            if ($ranks > 5 || $counts[$id] < 2) {
+                break;
+            }
+            $topIds[] = $id;
+        }
+        $topSongs = array_map(fn ($id) => ['title' => $this->songs[$id], 'count' => $counts[$id], 'since' => $first[$id]['date']], $topIds);
         // 最後に初めて聴いた曲と、最近初めて聴いた曲（新しい順に Recent First Listens と同じ数。新曲を除く）
         $recentIds = array_keys($firstOld);
         usort($recentIds, fn ($a, $b) => strcmp($firstOld[$b]['date'], $firstOld[$a]['date']));

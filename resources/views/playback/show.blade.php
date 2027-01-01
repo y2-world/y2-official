@@ -61,10 +61,16 @@
             <p class="label in">ライブで一番聴いた曲</p>
             {{-- ランキング（Recap の「今年一番聴いた曲」と同じ） --}}
             <div class="rank-list">
-                @foreach ($p['topSongs'] as $i => $row)
+                {{-- 同じ回数の曲は1つの順位にまとめ、1曲ずつ改行（順位は飛ばさない。Recap と同じ） --}}
+                @foreach (collect($p['topSongs'])->groupBy('count')->values() as $i => $group)
                     <div class="rank-item in {{ $i ? 'd2' : 'd1' }}">
                         <span class="rank-no">{{ $i + 1 }}</span>
-                        <div><p class="rank-main">{{ $row['title'] }}</p><p class="sub">{{ $row['count'] }}回</p></div>
+                        <div>
+                            @foreach ($group as $row)
+                                <p class="rank-main">{{ $row['title'] }}</p>
+                            @endforeach
+                            <p class="sub">{{ $group[0]['count'] }}回</p>
+                        </div>
                     </div>
                 @endforeach
             </div>
@@ -153,10 +159,16 @@
             <p class="title in d1">{{ implode('・', array_column(array_filter($venues, fn ($v) => $v['count'] === $venueMax), 'venue')) }}</p>
             {{-- ランキング（Recap の「一番ライブに行ったアーティスト」と同じ） --}}
             <div class="rank-list">
-                @foreach ($venues as $i => $row)
+                {{-- 同じ回数の会場は1つの順位にまとめ、1つずつ改行（順位は飛ばさない。Recap と同じ） --}}
+                @foreach (collect($venues)->groupBy('count')->values() as $i => $group)
                     <div class="rank-item in d2">
                         <span class="rank-no">{{ $i + 1 }}</span>
-                        <div><p class="rank-main">{{ $row['venue'] }}</p><p class="sub">{{ $row['count'] }}回</p></div>
+                        <div>
+                            @foreach ($group as $row)
+                                <p class="rank-main">{{ $row['venue'] }}</p>
+                            @endforeach
+                            <p class="sub">{{ $group[0]['count'] }}回</p>
+                        </div>
                     </div>
                 @endforeach
             </div>
