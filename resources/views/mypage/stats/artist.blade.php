@@ -221,7 +221,7 @@
                     <div class="stats-section visible">
                         <h2 class="section-title">
                             <i class="fas fa-map-marker-alt"></i> Top Venues
-    <span class="section-title-desc">よく行った会場</span></h2>
+    <span class="section-title-desc">よく訪れた会場</span></h2>
                         <div class="stats-table-container">
                             <table class="stats-table">
                                 <thead>

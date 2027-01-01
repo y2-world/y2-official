@@ -166,7 +166,7 @@ class MyPageStatsController extends Controller
         $ownShows = $kind === 'official' ? $attendances->filter(fn ($a) => (int) optional($a->dbSetlist->tour)->artist_id === (int) $id) : $attendances;
 
         return view('playback.show', [
-            // よく行った会場（上位5つ。改称前の名前などは同じ会場）
+            // よく訪れた会場（上位5つ。改称前の名前などは同じ会場）
             // 組のアーティストのライブも $heard に入っているので、初めて聴いた曲はそこで先に聴いた曲を外せる（$otherHeard は要らない）
             'playback' => $topics->playback($heard, \App\Support\ArtistTopics::heardFromAttendances($ownShows, $kind !== 'official'))
                 // 上から5つ。5つ目と同じ回数の会場は全部

@@ -152,10 +152,10 @@
         @endif
 
         @if ($venues)
-        {{-- Top Venues：よく行った会場（上位5つ。同じ回数の会場が複数あれば見出しに全部） --}}
+        {{-- Top Venues：よく訪れた会場（上位5つ。同じ回数の会場が複数あれば見出しに全部） --}}
         @php $venueMax = $venues[0]['count']; @endphp
         <section class="slide bg-2">
-            <p class="label in">よく行った会場</p>
+            <p class="label in">よく訪れた会場</p>
             <p class="title in d1">{{ implode('・', array_column(array_filter($venues, fn ($v) => $v['count'] === $venueMax), 'venue')) }}</p>
             {{-- ランキング（Recap の「一番ライブに行ったアーティスト」と同じ） --}}
             <div class="rank-list">

@@ -1140,7 +1140,7 @@ class StatsController extends Controller
         $playback = \Illuminate\Support\Facades\Cache::remember('playback:yuki:' . $artist->id . ':' . md5($version . now()->toDateString()), 86400, function () use ($artist) {
             $setlists = SlSetlist::where('date', '<=', now()->toDateString())->get();
             ['heard' => $heard, 'topics' => $topics] = $this->yukiHeard($artist, $setlists);
-            // よく行った会場：アーティストの Stats の Top Venues と同じ（単独ライブとフェスの出演。改称前の名前などは同じ会場）
+            // よく訪れた会場：アーティストの Stats の Top Venues と同じ（単独ライブとフェスの出演。改称前の名前などは同じ会場）
             $artistSetlists = $setlists->filter(fn ($setlist) => $setlist->artist_id == $artist->id
                 || ($setlist->fes == 1 && in_array((int) $artist->id, $this->fesPerformerIds($setlist), true)));
             // 上から5つ。5つ目と同じ回数の会場は全部（Recap の一番ライブに行ったアーティストと同じ）
