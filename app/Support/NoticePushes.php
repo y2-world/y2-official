@@ -112,10 +112,10 @@ class NoticePushes
         return $sent;
     }
 
-    // 1年の Recap が届いたことを全員に（ベルの一覧に残す記録と、ブラウザの通知）。同じ年は1回だけ。送った数を返す
+    // 1年の Recap が届いたことを、参加記録がある人全員に（Yuki も。ベルの一覧に残す記録と、ブラウザの通知）。同じ年は1回だけ。送った数を返す
     public static function sendRecap(int $year, bool $dry = false): array
     {
-        $users = ExternalUser::orderBy('id')->get();
+        $users = ExternalUser::where(fn ($q) => $q->where('is_yuki', true)->orWhereHas('attendances'))->orderBy('id')->get();
         $targets = $users->reject(fn ($user) => \App\Models\MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'sent:recap:' . $year)->exists());
         if ($dry) {
             return ['users' => $targets->count(), 'sent' => 0];
