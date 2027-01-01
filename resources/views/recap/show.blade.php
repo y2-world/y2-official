@@ -47,7 +47,7 @@
             <p class="label in d2" style="margin-top: 34px;">訪れた会場</p>
             <p class="big in d2"><span data-count="{{ $r['venues'] }}">0</span><small>か所</small></p>
             @if ($r['topVenue'] && $r['topVenue']['count'] > 1)
-                <p class="sub in d3" style="margin-top: 14px;">一番通ったのは {{ $r['topVenue']['venue'] }}（{{ $r['topVenue']['count'] }}回）</p>
+                <p class="sub in d3" style="margin-top: 14px;">一番訪れたのは {{ $r['topVenue']['venue'] }}（{{ $r['topVenue']['count'] }}回）</p>
             @endif
         </section>
         @endif
@@ -139,13 +139,20 @@
         @if (count($r['topArtists']))
         {{-- 10. よく行ったアーティスト --}}
         <section class="slide bg-2">
-            <p class="label in">一番会いに行ったアーティスト</p>
-            <p class="title in d1" style="font-size: 2.1rem;">{{ $r['topArtists'][0]['name'] }}</p>
+            <p class="label in">一番ライブに行ったアーティスト</p>
+            {{-- 同じ公演数のアーティストは1つの順位にまとめ、1組ずつ改行（順位は飛ばさない。今年一番聴いた曲と同じ）。見出しは1位のアーティスト全部 --}}
+            @php $artistGroups = collect($r['topArtists'])->groupBy('shows')->values(); @endphp
+            <p class="title in d1" style="font-size: 2.1rem;">{{ $artistGroups[0]->pluck('name')->implode('・') }}</p>
             <div class="rank-list">
-                @foreach ($r['topArtists'] as $i => $row)
+                @foreach ($artistGroups as $i => $group)
                     <div class="rank-item in d2">
                         <span class="rank-no">{{ $i + 1 }}</span>
-                        <div><p class="rank-main">{{ $row['name'] }}</p><p class="sub">{{ $row['shows'] }}公演@if ($row['firsts']) ・ 初めて聴いた曲 {{ $row['firsts'] }}曲@endif</p></div>
+                        <div>
+                            @foreach ($group as $row)
+                                <p class="rank-main">{{ $row['name'] }}@if ($row['firsts'])<small class="rank-artist">初めて聴いた曲 {{ $row['firsts'] }}曲</small>@endif</p>
+                            @endforeach
+                            <p class="sub">{{ $group[0]['shows'] }}公演</p>
+                        </div>
                     </div>
                 @endforeach
             </div>
@@ -154,13 +161,24 @@
 
         @if (count($r['topSongs']))
         {{-- 11. よく聴いた曲 --}}
+        {{-- 今年の回数が多い順、同じなら通算の回数が多い順。どちらも同じ曲は1つの順位にまとめ、アーティストごとに分けて曲は1曲ずつ改行（順位は飛ばさない：1, 2, 3 …） --}}
         <section class="slide bg-8">
             <p class="label in">今年一番聴いた曲</p>
             <div class="rank-list">
-                @foreach ($r['topSongs'] as $i => $row)
-                    <div class="rank-item in {{ $i ? 'd2' : 'd1' }}">
+                {{-- 今年の回数と通算の回数が同じ曲を1つの順位にまとめる --}}
+                @foreach (collect($r['topSongs'])->groupBy(fn ($row) => $row['count'] . '-' . ($row['total'] ?? $row['count']))->values() as $i => $group)
+                    <div class="rank-item has-group-label in {{ $i ? 'd2' : 'd1' }}">
                         <span class="rank-no">{{ $i + 1 }}</span>
-                        <div><p class="rank-main">{{ $row['title'] }}</p><p class="sub">{{ $row['artist'] }} ・ {{ $row['count'] }}回</p></div>
+                        <div>
+                            {{-- 同じ順位の中はアーティストごとに分け、アーティスト名の下にその曲を並べる --}}
+                            @foreach ($group->groupBy('artist') as $artistName => $artistRows)
+                                <p class="rank-group-artist">{{ $artistName }}</p>
+                                @foreach ($artistRows as $row)
+                                    <p class="rank-main">{{ $row['title'] }}</p>
+                                @endforeach
+                            @endforeach
+                            <p class="sub" style="margin-top: 4px;">{{ $group[0]['count'] }}回・通算 {{ $group[0]['total'] ?? $group[0]['count'] }}回</p>
+                        </div>
                     </div>
                 @endforeach
             </div>

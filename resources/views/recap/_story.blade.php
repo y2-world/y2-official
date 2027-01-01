@@ -64,8 +64,14 @@
         .row-count { width: 2.4em; text-align: right; font-weight: 900; }
         .rank-list { margin-top: 22px; display: flex; flex-direction: column; gap: 16px; }
         .rank-item { display: flex; gap: 14px; align-items: baseline; }
-        .rank-no { font-size: 1.8rem; font-weight: 900; width: 1.2em; opacity: .9; }
+        .rank-no { flex-shrink: 0; font-size: 1.8rem; font-weight: 900; width: 1.2em; opacity: .9; }
         .rank-main { font-size: 1.15rem; font-weight: 900; line-height: 1.4; }
+        .rank-artist { margin-left: 6px; font-size: .7rem; font-weight: 400; opacity: .75; }
+        .rank-group-artist { font-size: .75rem; opacity: .75; }
+        .rank-group-artist:not(:first-child) { margin-top: 8px; }
+        /* 上に小さいアーティスト名がある行は、順位の数字を最初の曲名の高さにそろえる */
+        .rank-item.has-group-label { align-items: flex-start; }
+        .rank-item.has-group-label .rank-no { margin-top: 12px; line-height: 41px; }
         /* 一覧の1枚（スクロールできる） */
         /* スクロールバーは出すが、白くしない（通り道は透明、つまみは背景になじむ暗い半透明） */
         .list-wrap { margin-top: 16px; overflow-y: auto; flex: 1; padding-right: 4px; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: rgba(0,0,0,.25) transparent; }

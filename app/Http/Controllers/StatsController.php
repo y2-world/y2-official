@@ -35,6 +35,33 @@ class StatsController extends Controller
     // アーティストごとに曲をまとめたブロック形式（type: 'block', songs: [...]）が混在し得る。
     // ブロック形式の要素はそれ自体に song キーを持たず、ネストされた songs 配列の中に曲がある。
     // 集計処理はすべてこのヘルパーを通し、ブロックを展開した「曲エントリのフラットな配列」を得る。
+    // その公演に出演したアーティスト（単独ライブはそのアーティスト、フェスは出演したステージ・曲の歌った人）。Recap の「一番ライブに行ったアーティスト」で使う
+    public function showArtistIds($setlist): array
+    {
+        if ($setlist->fes == 1) {
+            return $this->fesPerformerIds($setlist);
+        }
+
+        return $setlist->artist_id ? [(int) $setlist->artist_id] : [];
+    }
+
+    // フェスに出演したアーティスト（ステージ・曲の歌った人）。公演数に数えるときに使う。
+    // ラベルのあるステージ（「櫻井和寿 × 小林武史」など、アーティスト名とは別の名前で出たステージ）は、そのアーティストの出演に数えない（聴いた曲は数える）
+    public function fesPerformerIds($setlist): array
+    {
+        $ids = [];
+        foreach (array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []) as $item) {
+            if (($item['type'] ?? 'song') === 'block' && filled($item['label'] ?? null)) {
+                continue;
+            }
+            foreach (\App\Support\Performers::ids($item) as $id) {
+                $ids[$id] = true;
+            }
+        }
+
+        return array_keys($ids);
+    }
+
     private function flattenFesSongs(array $fesItems): array
     {
         $flattened = [];
@@ -409,13 +436,8 @@ class StatsController extends Controller
 
             // フェスの場合、出演アーティストごとにカウント
             if ($setlist->fes == 1) {
-                $fesArtistIds = [];
-                foreach (array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []) as $songData) {
-                    foreach (\App\Support\Performers::ids($songData) as $performerId) {
-                        $fesArtistIds[$performerId] = true;
-                    }
-                }
-                foreach (array_keys($fesArtistIds) as $fesArtistId) {
+                // ラベルのあるステージは数えない（fesPerformerIds）
+                foreach ($this->fesPerformerIds($setlist) as $fesArtistId) {
                     if (!isset($artistShowCounts[$fesArtistId])) {
                         $artistShowCounts[$fesArtistId] = 0;
                     }
@@ -1120,7 +1142,7 @@ class StatsController extends Controller
             ['heard' => $heard, 'topics' => $topics] = $this->yukiHeard($artist, $setlists);
             // よく行った会場：アーティストの Stats の Top Venues と同じ（単独ライブとフェスの出演。改称前の名前などは同じ会場）
             $artistSetlists = $setlists->filter(fn ($setlist) => $setlist->artist_id == $artist->id
-                || ($setlist->fes == 1 && collect(array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []))->contains(fn ($songData) => \App\Support\Performers::has($songData, $artist->id))));
+                || ($setlist->fes == 1 && in_array((int) $artist->id, $this->fesPerformerIds($setlist), true)));
             $venues = \App\Models\VenueAlias::countByVenue($artistSetlists->map(fn ($setlist) => [$setlist->venue, $setlist->date]))->take(5)
                 ->map(fn ($v) => ['venue' => $v->venue, 'count' => $v->count])->values()->all();
 
@@ -1288,14 +1310,8 @@ class StatsController extends Controller
             if ($setlist->artist_id == $artistId) {
                 return true;
             }
-            if ($setlist->fes == 1) {
-                foreach (array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []) as $songData) {
-                    if (\App\Support\Performers::has($songData, $artistId)) {
-                        return true;
-                    }
-                }
-            }
-            return false;
+            // フェスは出演したとき（ラベルのあるステージは数えない。fesPerformerIds）
+            return $setlist->fes == 1 && in_array((int) $artistId, $this->fesPerformerIds($setlist), true);
         });
 
         // 総参加公演数

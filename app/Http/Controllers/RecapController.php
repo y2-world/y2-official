@@ -17,10 +17,13 @@ class RecapController extends Controller
         // 公演を登録・直したら作り直す（Yuki's Setlists のいちばん新しい更新日時を鍵に入れる）
         $version = (string) SlSetlist::max('updated_at');
         $recap = Cache::remember('recap:yuki:' . $year . ':' . md5($version . now()->toDateString()), 86400, function () use ($year) {
+            $stats = app(StatsController::class);
             $shows = SlSetlist::where('date', '<=', now()->toDateString())->get()
-                ->map(fn ($s) => ['date' => substr((string) $s->date, 0, 10), 'title' => $s->title, 'venue' => $s->venue, 'url' => route('setlists.show', $s->id)])->all();
+                ->map(fn ($s) => ['date' => substr((string) $s->date, 0, 10), 'title' => $s->title, 'venue' => $s->venue, 'url' => route('setlists.show', $s->id),
+                    // 出演したアーティスト（一番ライブに行ったアーティスト・出会ったアーティストを、聴いた曲のアーティストではなく出演で数える）
+                    'artists' => $stats->showArtistIds($s)])->all();
 
-            return YearRecap::build($year, 'Yuki', app(StatsController::class)->yukiHeardByArtist(), $shows);
+            return YearRecap::build($year, 'Yuki', $stats->yukiHeardByArtist(), $shows);
         });
         $viewer = Auth::guard('external')->user();
 

@@ -7852,7 +7852,7 @@ tr.table-empty-row > td {
     background: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6));
 }
 
-/* アーティストの Stats の Data タブ：Playback へのリンク（My Map と同じ形。アイコンだけ特別に、回るレコード） */
+/* アーティストの Stats の Data タブ：Playback へのリンク（My Map と同じ形。アイコンは Recap と同じ時計と戻る矢印で、色付き・回る） */
 .playback-banner > i:first-child {
     background: linear-gradient(135deg, #ff5f6d, #764ba2);
     -webkit-background-clip: text;

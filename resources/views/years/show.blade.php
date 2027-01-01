@@ -20,7 +20,7 @@
                     </button>
                     {{-- /setlists と同じアイコンと Live Type。Stats のアイコンは、この年の Recap（RecapController::yuki）を開く --}}
                     @php $typeQuery = $filterType ? 'type=' . $filterType : ''; @endphp
-                    @include('sl_setlists._stats_icons', ['statsUrl' => route('recap.yuki', $year->year), 'statsLabel' => 'Recap', 'stampsUrl' => route('stats.index', ['tab' => 'personal', 'stats_tab' => 'stamps', 'only' => 'stamps'])])
+                    @include('sl_setlists._stats_icons', ['statsUrl' => route('recap.yuki', $year->year), 'statsLabel' => 'Recap', 'statsIcon' => 'fa-solid fa-clock-rotate-left', 'stampsUrl' => route('stats.index', ['tab' => 'personal', 'stats_tab' => 'stamps', 'only' => 'stamps'])])
                     @include('sl_setlists._view_toggle', ['order' => $order, 'defaultOrder' => 'old'])
                     <select class="year-select" name="select" onchange="if (this.value) window.location.href=this.value;">
                         <option value="" disabled>Live Type</option>

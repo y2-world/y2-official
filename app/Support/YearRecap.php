@@ -95,14 +95,17 @@ class YearRecap
         }
         $titles = DbSong::whereIn('id', array_keys($songIds))->pluck('title', 'id')->all();
         $firsts = $counts = $artistShows = [];
+        // その年の終わり（今年なら今日）までに聴いた通算の回数（今年一番聴いた曲で、同じ回数の曲を比べる）
+        $totals = [];
         $welcome = null;
         $heardSongs = [];
         foreach ($heardByArtist as $artistId => $entries) {
             usort($entries, fn ($a, $b) => strcmp($a['date'], $b['date']));
             $last = [];
             // 初めて聴いた曲に新曲は入れない（Stats の「新曲を除く」と同じ判定：そのライブの1年前以降に発売された曲・まだ発売されていない曲）
+            // ただし、そのアーティストの初めての公演は、どの曲も初めてなので新曲も入れる（新曲を除くと、ほとんどの曲が消えてしまう）
             $topics = new ArtistTopics((int) $artistId);
-            foreach ($entries as $entry) {
+            foreach ($entries as $entryIndex => $entry) {
                 $date = $entry['date'];
                 if ($inYear($date)) {
                     // 同じ日・同じタイトルの公演（昼・夜など）も別に数える（公演のページの URL で分ける）
@@ -112,11 +115,14 @@ class YearRecap
                     if (!isset($titles[$songId])) {
                         continue;
                     }
+                    if ($date <= $to) {
+                        $totals[$songId] = ($totals[$songId] ?? 0) + 1;
+                    }
                     if ($inYear($date)) {
                         $heardSongs[$songId] = true;
                         $counts[$songId] = ($counts[$songId] ?? 0) + 1;
                         if (!isset($last[$songId])) {
-                            if (!$topics->isNewSong($songId, $date)) {
+                            if ($entryIndex === 0 || !$topics->isNewSong($songId, $date)) {
                                 $firsts[] = ['song_id' => $songId, 'title' => $entry['titles'][$songId] ?? $titles[$songId], 'artist' => $artistNames[$artistId] ?? '',
                                     'date' => $date, 'show' => $entry['title'], 'url' => $entry['url'] ?? null];
                             }
@@ -149,14 +155,36 @@ class YearRecap
         }
         usort($byShow, fn ($a, $b) => [$b['count'], $a['date']] <=> [$a['count'], $b['date']]);
 
-        arsort($counts);
+        // 今年聴いた回数の多い順。同じ回数なら、通算で聴いた回数の多い順
+        $songOrder = array_keys($counts);
+        usort($songOrder, fn ($a, $b) => [$counts[$b], $totals[$b] ?? 0] <=> [$counts[$a], $totals[$a] ?? 0]);
         $topSongs = [];
-        foreach (array_slice($counts, 0, 5, true) as $songId => $count) {
-            if ($count < 2) {
+        // 3位まで（今年の回数・通算の回数が同じ曲は同じ順位。2回以上聴いた曲だけ）
+        $ranks = 0;
+        $prevKey = null;
+        foreach ($songOrder as $songId) {
+            $count = $counts[$songId];
+            $key = [$count, $totals[$songId] ?? 0];
+            if ($key != $prevKey) {
+                $ranks++;
+                $prevKey = $key;
+            }
+            if ($count < 2 || $ranks > 3) {
                 break;
             }
             $artistId = static::artistOf($songId, $heardByArtist);
-            $topSongs[] = ['title' => $titles[$songId], 'artist' => $artistNames[$artistId] ?? '', 'count' => $count];
+            $topSongs[] = ['title' => $titles[$songId], 'artist' => $artistNames[$artistId] ?? '', 'count' => $count, 'total' => $totals[$songId] ?? $count];
+        }
+        // 公演に出演したアーティスト（$shows の artists）があれば、アーティストの公演数はそれで数える
+        // （曲のアーティストで数えると、B'z のライブで松本孝弘の曲を聴いたときに松本孝弘のライブにも数えてしまう）
+        if ($yearShows && array_key_exists('artists', $yearShows[0])) {
+            $artistShows = [];
+            foreach ($yearShows as $show) {
+                foreach ($show['artists'] as $artistId) {
+                    $artistShows[(int) $artistId][$show['date'] . '|' . $show['title'] . '|' . ($show['url'] ?? '')] = true;
+                }
+            }
+            $artistNames += Artist::whereIn('id', array_diff(array_keys($artistShows), array_keys($artistNames)))->pluck('name', 'id')->all();
         }
         $topArtists = [];
         foreach ($artistShows as $artistId => $showKeys) {
@@ -176,7 +204,8 @@ class YearRecap
             'firsts' => $firsts,
             'firstsByArtist' => array_map(fn ($name, $count) => ['name' => $name, 'count' => $count], array_keys($byArtist), $byArtist),
             'firstsTopShow' => $byShow[0] ?? null,
-            'topArtists' => array_slice($topArtists, 0, 5),
+            // 上から5組。5組目と同じ公演数のアーティストは全部出す（今年一番聴いた曲と同じ）
+            'topArtists' => array_values(array_filter($topArtists, fn ($row, $i) => $i < 5 || $row['shows'] === ($topArtists[4]['shows'] ?? null), ARRAY_FILTER_USE_BOTH)),
             'topSongs' => $topSongs,
             'welcomeBack' => $welcome,
             'newVenues' => $newVenues,

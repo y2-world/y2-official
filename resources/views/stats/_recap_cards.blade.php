@@ -2,7 +2,7 @@
      $recapYears：[年 => ['count' => 公演数, 'covers' => [写真, …]]]（YearRecap::cardYears）、$recapUrl：年 => Recap のページ（null ならリンクにしない） --}}
 <div class="stats-section visible stats-recap-cards">
     <h2 class="section-title">
-        <i class="fas fa-calendar-alt"></i> Recap
+        <i class="fa-solid fa-clock-rotate-left"></i> Recap
     <span class="section-title-desc">1年の振り返り</span></h2>
     @if (empty($recapYears))
         <p class="table-empty-row">まだ参加したライブが記録されていません。</p>

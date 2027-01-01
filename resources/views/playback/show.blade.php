@@ -10,7 +10,7 @@
 @section('slides')
         {{-- 1. 表紙 --}}
         <section class="slide bg-4" data-hold="1">
-            <p class="label in"><i class="fa-solid fa-compact-disc"></i> PLAYBACK</p>
+            <p class="label in"><i class="fa-solid fa-clock-rotate-left"></i> PLAYBACK</p>
             <p class="big pop" style="font-size: clamp(2.6rem, 11vw, 4.2rem); line-height: 1.2;">{{ $artistName }}</p>
             <p class="title in d2" style="margin-top: 18px;">{{ $name }}'s Live Playback</p>
             <p class="text in d3" style="margin-top: 10px;">これまでのライブを振り返ろう</p>
@@ -121,8 +121,8 @@
                     <p class="sub in d1">{{ $fmt($p['latestFirst']['date']) }} ・ {{ $p['latestFirst']['show'] }}</p>
                 @endif
                 <p class="label in d2" style="margin-top: 34px;">最後に行ったライブ</p>
-                <p class="title in d3">{{ $fmt($p['lastShow']['date']) }}</p>
-                <p class="sub in d3">{{ $p['lastShow']['title'] }}</p>
+                <p class="title in d3">{{ $p['lastShow']['title'] }}</p>
+                <p class="sub in d3">{{ $fmt($p['lastShow']['date']) }}</p>
             </div>
         </section>
         @endif
@@ -151,7 +151,7 @@
         <section class="slide bg-2">
             <p class="label in">よく行った会場</p>
             <p class="title in d1">{{ implode('・', array_column(array_filter($venues, fn ($v) => $v['count'] === $venueMax), 'venue')) }}</p>
-            {{-- ランキング（Recap の「一番会いに行ったアーティスト」と同じ） --}}
+            {{-- ランキング（Recap の「一番ライブに行ったアーティスト」と同じ） --}}
             <div class="rank-list">
                 @foreach ($venues as $i => $row)
                     <div class="rank-item in d2">
