@@ -1110,6 +1110,31 @@ class StatsController extends Controller
         return ['heard' => $heard, 'topics' => $topics, 'topicUserArtist' => $topicUserArtist];
     }
 
+    // Playback：Yuki のこのアーティストのライブの全期間の振り返り（Data タブのいちばん上から）
+    public function playback($artistId)
+    {
+        $artist = Artist::findOrFail($artistId);
+        $version = (string) SlSetlist::max('updated_at');
+        $playback = \Illuminate\Support\Facades\Cache::remember('playback:yuki:' . $artist->id . ':' . md5($version . now()->toDateString()), 86400, function () use ($artist) {
+            $setlists = SlSetlist::where('date', '<=', now()->toDateString())->get();
+            ['heard' => $heard, 'topics' => $topics] = $this->yukiHeard($artist, $setlists);
+            // よく行った会場：アーティストの Stats の Top Venues と同じ（単独ライブとフェスの出演。改称前の名前などは同じ会場）
+            $artistSetlists = $setlists->filter(fn ($setlist) => $setlist->artist_id == $artist->id
+                || ($setlist->fes == 1 && collect(array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []))->contains(fn ($songData) => \App\Support\Performers::has($songData, $artist->id))));
+            $venues = \App\Models\VenueAlias::countByVenue($artistSetlists->map(fn ($setlist) => [$setlist->venue, $setlist->date]))->take(5)
+                ->map(fn ($v) => ['venue' => $v->venue, 'count' => $v->count])->values()->all();
+
+            return $topics->playback($heard) + ['venues' => $venues];
+        });
+
+        return view('playback.show', [
+            'playback' => $playback,
+            'artistName' => $artist->name,
+            'name' => 'Yuki',
+            'backUrl' => route('stats.artist', $artist->id),
+        ]);
+    }
+
     public function getArtistTopSongs($artistId)
     {
         $artist = Artist::find($artistId);

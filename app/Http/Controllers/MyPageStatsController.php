@@ -138,6 +138,41 @@ class MyPageStatsController extends Controller
         return $this->userArtistStats($id);
     }
 
+    // Playback：このアーティストのライブの全期間の振り返り（Data タブのいちばん上から）。ほかの人の Stats からも（?user=）
+    public function playback(Request $request, $artistId)
+    {
+        [$kind, $id] = $this->splitRef($artistId);
+        $this->statsUser = $this->resolveStatsUser($request);
+        if ($kind === 'official' && $this->statsUser->is_yuki) {
+            return redirect()->route('stats.playback', $id);
+        }
+        if ($kind === 'user' && $this->statsUser->is_yuki && ($officialId = $this->yukiOfficialFor($id))) {
+            return redirect()->route('stats.playback', $officialId);
+        }
+        if ($kind === 'official') {
+            $artist = Artist::findOrFail($id);
+            // Stats のトピックスと同じ（組になっているアーティストの参加記録も入れる）
+            $attendances = $this->statsUser->attendances()->with('dbSetlist.tour')->whereHas('dbSetlist.tour', fn ($q) => $q->ofSongArtist($id))->get();
+            $heard = \App\Support\ArtistTopics::heardFromAttendances($attendances);
+            $topics = new \App\Support\ArtistTopics((int) $artist->id);
+        } else {
+            $artist = UserArtist::findOrFail($id);
+            $attendances = $this->statsUser->attendances()->with('userSetlist.concert')->whereHas('userSetlist.concert', fn ($q) => $q->where('user_artist_id', $id))->get();
+            $heard = \App\Support\ArtistTopics::heardFromAttendances($attendances, true);
+            $topics = new \App\Support\ArtistTopics((int) $artist->id, true);
+        }
+        $isOwner = $this->isOwner();
+
+        return view('playback.show', [
+            // よく行った会場（上位5つ。改称前の名前などは同じ会場）
+            'playback' => $topics->playback($heard) + ['venues' => \App\Models\VenueAlias::countByVenue($attendances->map(fn ($a) => [$a->venue, (string) $a->attended_date]))->take(5)
+                ->map(fn ($v) => ['venue' => $v->venue, 'count' => $v->count])->values()->all()],
+            'artistName' => $artist->name,
+            'name' => $this->statsUser->name ?: 'My',
+            'backUrl' => route('mypage.stats.artist', $isOwner ? $artistId : ['artistId' => $artistId, 'user' => $this->statsUser->id]),
+        ]);
+    }
+
     private function officialArtistStats($id)
     {
         $artist = Artist::find($id);

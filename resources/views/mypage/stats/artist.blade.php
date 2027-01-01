@@ -175,6 +175,12 @@
                     @endif
 
                     <div class="stats-tab-panel" data-stats-panel="data" style="display: none;">
+                        {{-- Playback（このアーティストのライブの全期間の振り返り）へのリンク。いちばん上（Map のタブの My Map と同じ形） --}}
+                        <a href="{{ route('mypage.stats.playback', $isOwner ? $artistRef : ['artistId' => $artistRef, 'user' => $statsUser->id]) }}" class="venue-map-banner playback-banner">
+                            <i class="fa-solid fa-compact-disc"></i>
+                            <span>Playback<small>これまで参加したライブを振り返る</small></span>
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </a>
                     <!-- Shows by Year Section -->
                     <div class="stats-section visible">
                         <h2 class="section-title">

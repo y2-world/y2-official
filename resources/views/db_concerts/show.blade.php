@@ -1184,13 +1184,18 @@ function highlightShowLine(showKey, scope) {
         while (line.firstChild) mark.appendChild(line.firstChild);
         line.appendChild(mark);
     }
+    flashShowMark(mark);
+    return mark;
+}
+
+// 文字を黄色で囲んで、少ししたら消す
+function flashShowMark(mark) {
     clearTimeout(mark._fadeTimer);
     clearTimeout(mark._removeTimer);
     mark.classList.remove('is-fading');
     mark.classList.add('venue-find-highlight');
     mark._fadeTimer = setTimeout(function () { mark.classList.add('is-fading'); }, 3500);
     mark._removeTimer = setTimeout(function () { mark.classList.remove('venue-find-highlight', 'is-fading'); }, 4700);
-    return mark;
 }
 
 // パターンを選ぶプルダウンで選んだとき：そのパターンの見出しの公演の行を全部目立たせ（たたんだ見出しは開く）、最初の行を返す
@@ -1201,6 +1206,19 @@ function highlightPatternLines(wrap) {
         first = first || mark;
     });
     return first;
+}
+
+// スマホの横に1つずつ並ぶ表示：カードの公演日は隠しているので、そのパターンへ移る。公演が複数あるタブだけ、タブの下に全公演を出し、その公演を目立たせる。
+// 横に並ぶ表示でなければ false
+function snapShowLine(wrap, showKey, behavior) {
+    var snapRow = wrap && wrap.closest('.setlist-row.is-snap-slider');
+    var snap = snapRow && snapRow._snapShowOf ? snapRow._snapShowOf(wrap, showKey) : null;
+    if (!snap) return false;
+    if (snap.mark) flashShowMark(snap.mark);
+    var header = document.querySelector('nav.fixed-top');
+    var headerBottom = header ? header.getBoundingClientRect().bottom : 0;
+    window.scrollTo({ top: Math.max(0, window.scrollY + snap.box.getBoundingClientRect().top - headerBottom - 8), behavior: behavior });
+    return true;
 }
 
 // 目立たせた行が上の固定メニューに隠れていたら、見えるところまで戻す
@@ -1222,6 +1240,8 @@ document.addEventListener('DOMContentLoaded', function () {
             if (wrap && typeof openSetlistRowOf === 'function') openSetlistRowOf(wrap);
             if (!wrap || wrap.offsetParent === null) return;
             e.preventDefault();
+            // スマホの横に1つずつ並ぶ表示：カードの公演日は隠しているので、タブの下に全公演を出して、その公演を目立たせる
+            if (snapShowLine(wrap, link.getAttribute('data-show-key'), 'smooth')) return;
             highlightShowLine(link.getAttribute('data-show-key'), wrap);
             scrollToPatternWrap(wrap, 'smooth');
         });
@@ -1241,7 +1261,10 @@ document.addEventListener('DOMContentLoaded', function () {
     var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
     Promise.all([loaded, fontsReady]).then(function () {
         // パターンへのジャンプ（load とフォントのあと2フレーム）のあとで
-        requestAnimationFrame(function () { requestAnimationFrame(function () { requestAnimationFrame(function () { revealShowLine(mark); }); }); });
+        requestAnimationFrame(function () { requestAnimationFrame(function () { requestAnimationFrame(function () {
+            if (showKey && snapShowLine(mark.closest('.setlist-pattern-wrap'), showKey, 'auto')) return;
+            revealShowLine(mark);
+        }); }); });
     });
 });
 </script>

@@ -405,15 +405,19 @@
                     // たたんだとき用の「他 N 公演」は入れない
                     var copy = line.cloneNode(true);
                     copy.querySelectorAll('.setlist-subtitle-more').forEach(function (m) { m.remove(); });
-                    return copy.textContent.replace(/\s+/g, ' ').trim();
-                }).filter(Boolean);
+                    return { key: line.getAttribute('data-show-key'), text: copy.textContent.replace(/\s+/g, ' ').trim() };
+                }).filter(function (show) { return show.text; });
             };
             var toggleShows = function (card) {
                 if (!showsBox.hidden) { showsBox.hidden = true; return; }
                 showsBox.innerHTML = '';
-                showsOf(card).forEach(function (text) {
+                showsOf(card).forEach(function (show) {
                     var line = document.createElement('div');
-                    line.textContent = text;
+                    line.className = 'setlist-snap-show-line';
+                    line.setAttribute('data-show-key', show.key);
+                    var text = document.createElement('span');
+                    text.textContent = show.text;
+                    line.appendChild(text);
                     showsBox.appendChild(line);
                 });
                 showsBox.hidden = !showsBox.children.length;
@@ -449,6 +453,18 @@
             }, { passive: true });
             update();
             centerDot(false);
+            // SCHEDULE の日付を押したとき（db_concerts.show）：そのパターンへ移る。公演が複数あるタブだけ、タブの下に全公演を出して、その公演の行を返す
+            row._snapShowOf = function (card, showKey) {
+                if (cards.indexOf(card) < 0) return null;
+                toCard(card, false);
+                update();
+                centerDot(false);
+                showsBox.hidden = true;
+                if (showsOf(card).length < 2) return { box: dots, mark: null };
+                toggleShows(card);
+                var line = Array.prototype.find.call(showsBox.children, function (el) { return el.getAttribute('data-show-key') === showKey; });
+                return line ? { box: dots, mark: line.firstChild } : null;
+            };
         }
         function initAll() { document.querySelectorAll('.setlist-row').forEach(initSnapRow); }
         document.addEventListener('DOMContentLoaded', function () { setTimeout(initAll, 0); });

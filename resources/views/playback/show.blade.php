@@ -1,0 +1,183 @@
+{{-- Playback：このアーティストのライブの全期間の振り返り（ArtistTopics::playback）。全画面で1枚ずつめくる（枠は recap._story）。
+     渡すもの：$playback、$artistName、$name（誰の記録か）、$backUrl（× で戻る先） --}}
+@php
+    $p = $playback;
+    $fmt = fn ($date) => $date ? substr($date, 0, 4) . '年' . ltrim(substr($date, 5, 2), '0') . '月' . ltrim(substr($date, 8, 2), '0') . '日' : '';
+    $venues = $p['venues'] ?? [];
+@endphp
+@extends('recap._story')
+@section('title', $artistName . ' Playback')
+@section('slides')
+        {{-- 1. 表紙 --}}
+        <section class="slide bg-4" data-hold="1">
+            <p class="label in"><i class="fa-solid fa-compact-disc"></i> PLAYBACK</p>
+            <p class="big pop" style="font-size: clamp(2.6rem, 11vw, 4.2rem); line-height: 1.2;">{{ $artistName }}</p>
+            <p class="title in d2" style="margin-top: 18px;">{{ $name }}'s Live Playback</p>
+            <p class="text in d3" style="margin-top: 10px;">これまでのライブを振り返ろう</p>
+            <p class="tap-hint">タップして開始</p>
+        </section>
+
+        @if ($p['shows'])
+        {{-- 2. 公演数 --}}
+        <section class="slide bg-2">
+            <p class="label in">{{ $artistName }} のライブに</p>
+            <p class="big pop"><span data-count="{{ $p['shows'] }}">0</span><small>公演</small></p>
+            <p class="text in d2" style="margin-top: 14px;">{{ substr($p['firstShow']['date'], 0, 4) }}年から {{ $p['span'] }}年間 ライブに行きました</p>
+        </section>
+
+        {{-- 3. 初めてのライブ --}}
+        <section class="slide bg-7">
+            <p class="label in">始まりは</p>
+            <p class="title in d1">{{ $fmt($p['firstShow']['date']) }}</p>
+            <p class="sub in d1">{{ $p['firstShow']['title'] }}</p>
+            @if ($p['firstSong'])
+                <p class="label in d2" style="margin-top: 34px;">最初に聴いた曲</p>
+                <p class="title in d3">{{ $p['firstSong']['title'] }}</p>
+            @endif
+        </section>
+
+        {{-- 4. 聴いた曲 --}}
+        <section class="slide bg-6">
+            <p class="label in">ライブで聴いた曲</p>
+            @if ($p['coverage'] !== null && $p['catalog'])
+                <p class="text in" style="margin-top: 6px;">全{{ $p['catalog'] }}曲のうち</p>
+            @endif
+            <p class="big pop"><span data-count="{{ $p['songs'] }}">0</span><small>曲</small></p>
+            @if ($p['coverage'] !== null && $p['catalog'])
+                <div class="rows">
+                    <div class="row-line in d2">
+                        <span class="row-bar"><i data-width="{{ min(100, $p['coverage']) }}"></i></span>
+                        <span class="row-count" style="width: 3.6em;">{{ $p['coverage'] }}%</span>
+                    </div>
+                </div>
+            @endif
+        </section>
+
+        @if ($p['topSongs'])
+        {{-- 5. 一番聴いた曲 --}}
+        <section class="slide bg-3">
+            <p class="label in">ライブで一番聴いた曲</p>
+            {{-- ランキング（Recap の「今年一番聴いた曲」と同じ） --}}
+            <div class="rank-list">
+                @foreach ($p['topSongs'] as $i => $row)
+                    <div class="rank-item in {{ $i ? 'd2' : 'd1' }}">
+                        <span class="rank-no">{{ $i + 1 }}</span>
+                        <div><p class="rank-main">{{ $row['title'] }}</p><p class="sub">{{ $row['count'] }}回</p></div>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+        @endif
+
+        @foreach ([
+            ['rows' => $p['welcomeBack'] ?? [], 'bg' => 'bg-9', 'label' => '一番久し振りの再会', 'unit' => '年振り',
+                'text' => fn ($r) => substr($r['from'], 0, 4) . '年以来、' . $fmt($r['to']) . 'の ' . $r['show'] . ' にて'],
+            ['rows' => $p['revivals'] ?? [], 'bg' => 'bg-5', 'label' => '一番久し振りの演奏', 'unit' => '年振り',
+                'text' => fn ($r) => substr($r['previousDate'], 0, 4) . '年の ' . $r['previous'] . ' 以来、' . $fmt($r['date']) . 'の ' . $r['show'] . ' にて'],
+        ] as $topic)
+            @if ($topic['rows'])
+            {{-- Stats のトピックス（Welcome Back・Long-Awaited Returns I Heard）の1位。見た目は Recap の「一番久し振りの再会」と同じ --}}
+            @php $row = $topic['rows'][0]; @endphp
+            <section class="slide {{ $topic['bg'] }}">
+                <p class="label in">{{ $topic['label'] }}</p>
+                <p class="title in d1">{{ $row['title'] }}</p>
+                <p class="big pop" style="margin-top: 30px;">{{ number_format($row['years'], 1) }}<small>{{ $topic['unit'] }}</small></p>
+                <p class="sub in d3" style="margin-top: 16px;">{{ $topic['text']($row) }}</p>
+            </section>
+            @endif
+        @endforeach
+
+        @if (!empty($p['firstsByYear']))
+        {{-- 初めて聴いた曲の一覧（新曲を除く。直近5年（今日の5年前の日から）の分を、新しい年から。スクロールできる。自動では進まない。Recap の月ごとの一覧と同じ） --}}
+        @php $firstsRecent = array_reverse($p['firstsByYear'], true); @endphp
+        <section class="slide bg-1 is-list" data-hold="1">
+            <p class="label in">直近5年に初めて聴いた {{ array_sum(array_map('count', $firstsRecent)) }}曲</p>
+            <div class="list-wrap in d1">
+                @foreach ($firstsRecent as $year => $titles)
+                    <p class="month">{{ $year }}年</p>
+                    @foreach ($titles as $title)
+                        <span class="song-chip">{{ $title }}</span>
+                    @endforeach
+                @endforeach
+            </div>
+        </section>
+        @endif
+
+        {{-- 10. 最近（後ろを最近初めて聴いた曲の曲名が流れる。Recap の FIRST LISTENS と同じ） --}}
+        <section class="slide bg-7">
+            @if ($p['recentFirst'])
+                <div class="float-titles" aria-hidden="true">
+                    @foreach (collect($p['recentFirst'])->chunk((int) max(1, ceil(count($p['recentFirst']) / 8))) as $chunk)
+                        <div class="float-row">{{ $chunk->implode('　') }}　{{ $chunk->implode('　') }}</div>
+                    @endforeach
+                </div>
+            @endif
+            <div class="front">
+                @if ($p['latestFirst'])
+                    <p class="label in">最後に初めて聴いた曲</p>
+                    <p class="title in d1">{{ $p['latestFirst']['title'] }}</p>
+                    <p class="sub in d1">{{ $fmt($p['latestFirst']['date']) }} ・ {{ $p['latestFirst']['show'] }}</p>
+                @endif
+                <p class="label in d2" style="margin-top: 34px;">最後に行ったライブ</p>
+                <p class="title in d3">{{ $fmt($p['lastShow']['date']) }}</p>
+                <p class="sub in d3">{{ $p['lastShow']['title'] }}</p>
+            </div>
+        </section>
+        @endif
+
+        @php $notYetHeard = $p['notYetHeard'] ?? []; @endphp
+        @if ($notYetHeard)
+        {{-- Yet to Hear：ライブで演奏されたことがあるのに、まだ聴いていない曲（後ろを曲名が流れる） --}}
+        <section class="slide bg-4">
+            <div class="float-titles" aria-hidden="true">
+                @php $notYetTitles = collect(array_slice($notYetHeard, 0, 25))->pluck('title'); @endphp
+                @foreach ($notYetTitles->chunk((int) max(1, ceil($notYetTitles->count() / 8))) as $chunk)
+                    <div class="float-row">{{ $chunk->implode('　') }}　{{ $chunk->implode('　') }}</div>
+                @endforeach
+            </div>
+            <div class="front">
+                <p class="label in">まだ聴いていない曲</p>
+                <p class="big pop"><span data-count="{{ count($notYetHeard) }}">0</span><small>曲</small></p>
+                <p class="text in d2" style="margin-top: 14px;">いつか聴ける日が来るかも…</p>
+            </div>
+        </section>
+        @endif
+
+        @if ($venues)
+        {{-- Top Venues：よく行った会場（上位5つ。同じ回数の会場が複数あれば見出しに全部） --}}
+        @php $venueMax = $venues[0]['count']; @endphp
+        <section class="slide bg-2">
+            <p class="label in">よく行った会場</p>
+            <p class="title in d1">{{ implode('・', array_column(array_filter($venues, fn ($v) => $v['count'] === $venueMax), 'venue')) }}</p>
+            {{-- ランキング（Recap の「一番会いに行ったアーティスト」と同じ） --}}
+            <div class="rank-list">
+                @foreach ($venues as $i => $row)
+                    <div class="rank-item in d2">
+                        <span class="rank-no">{{ $i + 1 }}</span>
+                        <div><p class="rank-main">{{ $row['venue'] }}</p><p class="sub">{{ $row['count'] }}回</p></div>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+        @endif
+
+        {{-- 11. まとめ --}}
+        <section class="slide bg-6" data-hold="1">
+            <p class="label in">{{ $name }}'s {{ $artistName }} Playback</p>
+            @if ($p['shows'])
+                <div class="summary in d1">
+                    <div><b>{{ $p['shows'] }}</b><span>公演</span></div>
+                    <div><b>{{ $p['songs'] }}</b><span>聴いた曲</span></div>
+                    <div><b>{{ $p['span'] }}</b><span>年間</span></div>
+                    <div><b>{{ $p['coverage'] !== null ? $p['coverage'] . '%' : '-' }}</b><span>全曲のうち</span></div>
+                    @if ($p['topSongs'])<div class="wide"><span>一番聴いた曲</span><b style="font-size: 1.3rem;">{{ $p['topSongs'][0]['title'] }}</b></div>@endif
+                </div>
+            @else
+                <p class="title in d1">まだライブの記録がありません</p>
+            @endif
+            <div class="actions in d2">
+                <button type="button" id="replay"><i class="fa-solid fa-rotate-left"></i> もう一度</button>
+                <a class="js-recap-close" href="{{ $backUrl }}">閉じる</a>
+            </div>
+        </section>
+@endsection

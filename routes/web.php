@@ -138,6 +138,7 @@ Route::get('/lyrics/{id}', [LyricController::class, 'show'])->name('lyric.show')
 Route::get('/stats', [App\Http\Controllers\StatsController::class, 'index'])->name('stats.index');
 Route::get('/stats/map', [App\Http\Controllers\StatsController::class, 'map'])->name('stats.map');
 Route::get('/stats/artist/{id}', [App\Http\Controllers\StatsController::class, 'getArtistTopSongs'])->name('stats.artist');
+Route::get('/stats/artist/{id}/playback', [App\Http\Controllers\StatsController::class, 'playback'])->name('stats.playback')->whereNumber('id');
 Route::get('/stats/artist/{id}/stamps', [App\Http\Controllers\StatsController::class, 'getStampBook'])->name('stats.stamps');
 
 // My Page routes (external/fan user accounts, separate from admin users)
@@ -229,6 +230,7 @@ Route::prefix('mypage')->name('mypage.')->group(function () {
 
         Route::get('stamp-books', [MyPageStatsController::class, 'index'])->name('stamps.index');
         Route::get('stats/artist/{artistId}', [MyPageStatsController::class, 'artist'])->name('stats.artist');
+        Route::get('stats/artist/{artistId}/playback', [MyPageStatsController::class, 'playback'])->name('stats.playback');
         Route::get('stats/artist/{artistId}/stamps', [MyPageStatsController::class, 'stamps'])->name('stats.stamps');
         Route::post('stats/artist/{artistId}/stamps/colors', [MyPageStatsController::class, 'saveStampColors'])->name('stats.stamps.colors')->where('artistId', '(official|user)-[0-9]+');
         Route::post('stats/artist/{artistId}/stamps/mark', [MyPageStatsController::class, 'saveStampMark'])->name('stats.stamps.mark')->where('artistId', '(official|user)-[0-9]+');

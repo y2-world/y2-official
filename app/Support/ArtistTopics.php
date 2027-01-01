@@ -1285,6 +1285,87 @@ class ArtistTopics
         return $timeline;
     }
 
+    // Playback：このアーティストのライブの全期間の振り返り（個人のアーティストの Stats の Data タブから。画面は playback.show）。
+    // $heard は参加した公演の一覧（heardRevivals などと同じ形）。曲は Database の曲名で数える（1公演で何度聴いても1回）
+    public function playback(array $heard): array
+    {
+        $heard = $this->splitHeard($heard);
+        usort($heard, fn ($a, $b) => strcmp($a['date'], $b['date']));
+        $counts = $first = $firstOld = [];
+        $byYear = [];
+        $firstSong = null;
+        foreach ($heard as $show) {
+            $date = substr($show['date'], 0, 10);
+            $year = (int) substr($date, 0, 4);
+            $byYear[$year] = ($byYear[$year] ?? 0) + 1;
+            foreach (array_unique(array_map('intval', $show['song_ids'])) as $songId) {
+                if (!isset($this->songs[$songId])) {
+                    continue;
+                }
+                $firstSong ??= ['title' => $this->songs[$songId], 'date' => $date, 'show' => $show['title']];
+                $counts[$songId] = ($counts[$songId] ?? 0) + 1;
+                if (!isset($first[$songId])) {
+                    $first[$songId] = ['date' => $date, 'show' => $show['title']];
+                    // 「初めて聴いた曲」（最後に初めて聴いた曲・後ろに流す最近の曲）は新曲を除く（Recent First Listens・Recap と同じ）
+                    if (!$this->isNewSong($songId, $date)) {
+                        $firstOld[$songId] = $first[$songId];
+                    }
+                }
+            }
+        }
+        if (!$heard) {
+            return ['shows' => 0];
+        }
+        // 回数の多い順。同じ回数なら、初めて聴いた日が古い順
+        $ids = array_keys($counts);
+        usort($ids, fn ($a, $b) => [$counts[$b], $first[$a]['date']] <=> [$counts[$a], $first[$b]['date']]);
+        $topSongs = array_map(fn ($id) => ['title' => $this->songs[$id], 'count' => $counts[$id], 'since' => $first[$id]['date']], array_slice($ids, 0, 5));
+        // 最後に初めて聴いた曲と、最近初めて聴いた曲（新しい順に Recent First Listens と同じ数。新曲を除く）
+        $recentIds = array_keys($firstOld);
+        usort($recentIds, fn ($a, $b) => strcmp($firstOld[$b]['date'], $firstOld[$a]['date']));
+        $recentIds = array_slice($recentIds, 0, self::LIST_SIZE);
+        // 最後に初めて聴いた曲は、同じ公演なら曲順で後の曲（$firstOld は公演の日付順・曲順に入っているので最後の曲）
+        $latestId = array_key_last($firstOld);
+        $latestFirst = $latestId !== null ? ['title' => $this->songs[$latestId]] + $firstOld[$latestId] : null;
+        $firstYear = (int) substr($heard[0]['date'], 0, 4);
+        $lastYear = (int) substr($heard[count($heard) - 1]['date'], 0, 4);
+        $years = [];
+        for ($y = $firstYear; $y <= $lastYear; $y++) {
+            $years[$y] = $byYear[$y] ?? 0;
+        }
+        // 全曲（別曲として数える表記の仮の曲は除く）のうち、聴いた曲の割合
+        $catalog = count(array_filter(array_keys($this->songs), fn ($id) => $id > 0));
+        $heardReal = count(array_filter($ids, fn ($id) => $id > 0));
+
+        return [
+            'shows' => count($heard),
+            'firstShow' => ['date' => substr($heard[0]['date'], 0, 10), 'title' => $heard[0]['title']],
+            'lastShow' => ['date' => substr($heard[count($heard) - 1]['date'], 0, 10), 'title' => $heard[count($heard) - 1]['title']],
+            'span' => $lastYear - $firstYear + 1,
+            'activeYears' => count($byYear),
+            'years' => $years,
+            'songs' => count($counts),
+            'plays' => array_sum($counts),
+            'catalog' => $catalog,
+            'coverage' => $catalog ? round($heardReal / $catalog * 100, 1) : null,
+            'firstSong' => $firstSong,
+            'topSongs' => $topSongs,
+            'latestFirst' => $latestFirst,
+            'recentFirst' => array_map(fn ($id) => $this->songs[$id], $recentIds),
+            // Yet to Hear（Stats の最初の表示と同じく、イベントを除く。福山雅治は DOUBLE ENCORE だけで演奏したツアーも数えない）
+            'notYetHeard' => array_map(fn ($row) => ['title' => $row['title'], 'count' => $row['count']],
+                $this->notYetHeard($heard, !$this->userArtist && $this->artistId === EncoreBlocks::HIKIGATARI_ARTIST_ID, true)),
+            // 初めて聴いた曲の一覧（新曲を除く）：直近5年（今日の5年前の日から）に初めて聴いた曲。年 => 曲名（聴いた順）
+            'firstsByYear' => collect($firstOld)->filter(fn ($row) => $row['date'] >= now()->subYears(5)->toDateString())->map(fn ($row, $id) => ['year' => substr($row['date'], 0, 4), 'title' => $this->songs[$id]])
+                ->groupBy('year')->map(fn ($rows) => $rows->pluck('title')->all())->all(),
+            // Welcome Back・Long-Awaited Returns I Heard（Stats のトピックスと同じ。上位5曲）
+            'welcomeBack' => array_map(fn ($r) => ['title' => $r['title'], 'years' => $r['years'], 'from' => substr($r['from']['date'], 0, 10), 'to' => substr($r['to']['date'], 0, 10), 'show' => $r['to']['title']],
+                array_slice($this->welcomeBack($heard), 0, 5)),
+            'revivals' => array_map(fn ($r) => ['title' => $r['title'], 'years' => $r['years'], 'date' => substr($r['date'], 0, 10), 'show' => $r['show'], 'previous' => $r['previous']['title'], 'previousDate' => $r['previous']['date']],
+                array_slice($this->heardRevivals($heard), 0, 5)),
+        ];
+    }
+
     // 全アーティストをまとめた版（全体のstats用）。$heardByArtist: [アーティストID => 参加した公演の一覧（heardRevivals等と同じ形）]。
     // 各行にアーティスト名（artist）を付けて、アーティストをまたいで1つのランキングに並べ直す（アーティストごとの見方はアーティストのstatsで）
     public static function combined(array $heardByArtist): array
