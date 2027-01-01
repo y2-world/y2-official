@@ -1124,7 +1124,16 @@ class StatsController extends Controller
             $venues = \App\Models\VenueAlias::countByVenue($artistSetlists->map(fn ($setlist) => [$setlist->venue, $setlist->date]))->take(5)
                 ->map(fn ($v) => ['venue' => $v->venue, 'count' => $v->count])->values()->all();
 
-            return $topics->playback($heard) + ['venues' => $venues];
+            // 公演数・始まり・最後に行ったライブは Stats の Total Shows と同じ公演（組になっているアーティストのライブは入れない）
+            // 組になっているアーティスト（桜井和寿と Mr.Children など）のライブで聴いた記録（初めて聴いた曲で、先に聴いていた曲を外すため）
+            $otherHeard = [];
+            foreach (array_diff(Artist::songArtistIds($artist->id), [(int) $artist->id]) as $pairId) {
+                if ($pairArtist = Artist::find($pairId)) {
+                    $otherHeard = array_merge($otherHeard, $this->yukiHeard($pairArtist, $setlists)['heard']);
+                }
+            }
+
+            return $topics->playback($heard, $artistSetlists->map(fn ($setlist) => ['date' => (string) $setlist->date, 'title' => $setlist->title])->values()->all(), $otherHeard) + ['venues' => $venues];
         });
 
         return view('playback.show', [

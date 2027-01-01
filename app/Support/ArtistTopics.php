@@ -1287,34 +1287,91 @@ class ArtistTopics
 
     // Playback：このアーティストのライブの全期間の振り返り（個人のアーティストの Stats の Data タブから。画面は playback.show）。
     // $heard は参加した公演の一覧（heardRevivals などと同じ形）。曲は Database の曲名で数える（1公演で何度聴いても1回）
-    public function playback(array $heard): array
+    // $shows：公演数・始まり・最後に行ったライブに数える公演（[date, title] の一覧）。Stats の参加公演数と同じく、組になっているアーティストのライブは入れない
+    // （曲は $heard のとおり、組のアーティストのライブで聴いた曲も数える）。null なら $heard の公演
+    // $otherHeard：組になっているアーティストのライブで聴いた記録（heard と同じ形）。初めて聴いた曲は、そこで先に聴いていた曲を入れない
+    public function playback(array $heard, ?array $shows = null, array $otherHeard = []): array
+    {
+        // 曲は、組になっているアーティスト（ソロプロジェクトと、そのグループ）の曲も数える（桜井和寿の Playback で Mr.Children の曲も出す）。
+        // 全曲のうちの割合と、まだ聴いていない曲は、自分の曲だけ
+        $ownSongs = $this->songs;
+        $catalog = count(array_filter(array_keys($ownSongs), fn ($id) => $id > 0));
+        $notYetHeard = array_map(fn ($row) => ['title' => $row['title'], 'count' => $row['count']],
+            $this->notYetHeard($heard, !$this->userArtist && $this->artistId === EncoreBlocks::HIKIGATARI_ARTIST_ID, true));
+        $ownToursBySong = $this->toursBySong;
+        $ownSortedTours = $this->sortedToursCache;
+        if (!$this->userArtist) {
+            $pairIds = array_values(array_diff(\App\Models\Artist::songArtistIds($this->artistId), [$this->artistId]));
+            if ($pairIds) {
+                $this->songs += DbSong::whereIn('artist_id', $pairIds)->pluck('title', 'id')->all();
+                // 組のアーティストの曲の演奏したツアー（新曲かどうか・前のツアーを決めるため。読んであるライブは組のアーティストの分も入っている）
+                foreach ($this->setlistsByTour as $tourId => $setlists) {
+                    foreach ($setlists as $setlist) {
+                        foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $item) {
+                            if ($this->isSong($item) && !isset($ownSongs[(int) $item['song']])) {
+                                $this->toursBySong[$this->itemSongId($item)][$tourId] = true;
+                            }
+                        }
+                    }
+                }
+                $this->sortedToursCache = [];
+            }
+        }
+        try {
+            return $this->playbackRows($heard, $shows, $ownSongs, $catalog, $notYetHeard, $otherHeard);
+        } finally {
+            $this->songs = $ownSongs;
+            $this->toursBySong = $ownToursBySong;
+            $this->sortedToursCache = $ownSortedTours;
+        }
+    }
+
+    private function playbackRows(array $heard, ?array $shows, array $ownSongs, int $catalog, array $notYetHeard, array $otherHeard): array
     {
         $heard = $this->splitHeard($heard);
         usort($heard, fn ($a, $b) => strcmp($a['date'], $b['date']));
+        // 組のアーティストのライブで、それぞれの曲を初めて聴いた日
+        $otherFirst = [];
+        foreach ($this->splitHeard($otherHeard) as $show) {
+            foreach ($show['song_ids'] as $songId) {
+                $date = substr($show['date'], 0, 10);
+                if (!isset($otherFirst[(int) $songId]) || $date < $otherFirst[(int) $songId]) {
+                    $otherFirst[(int) $songId] = $date;
+                }
+            }
+        }
+        $shows = array_map(fn ($show) => ['date' => substr((string) $show['date'], 0, 10), 'title' => $show['title']], $shows ?? $heard);
+        // 初めて聴いた曲に数える公演（$shows の公演。組のアーティストのライブは入れない）
+        $ownShowKeys = array_flip(array_map(fn ($show) => $show['date'] . '|' . $show['title'], $shows));
+        usort($shows, fn ($a, $b) => strcmp($a['date'], $b['date']));
+        if (!$shows) {
+            return ['shows' => 0];
+        }
+        $firstShow = $shows[0];
+        $lastShow = $shows[count($shows) - 1];
         $counts = $first = $firstOld = [];
-        $byYear = [];
         $firstSong = null;
         foreach ($heard as $show) {
             $date = substr($show['date'], 0, 10);
-            $year = (int) substr($date, 0, 4);
-            $byYear[$year] = ($byYear[$year] ?? 0) + 1;
             foreach (array_unique(array_map('intval', $show['song_ids'])) as $songId) {
                 if (!isset($this->songs[$songId])) {
                     continue;
                 }
-                $firstSong ??= ['title' => $this->songs[$songId], 'date' => $date, 'show' => $show['title']];
+                // 最初に聴いた曲は、始まりの公演の1曲目
+                if (!$firstSong && $date === $firstShow['date'] && $show['title'] === $firstShow['title']) {
+                    $firstSong = ['title' => $this->songs[$songId], 'date' => $date, 'show' => $show['title']];
+                }
                 $counts[$songId] = ($counts[$songId] ?? 0) + 1;
                 if (!isset($first[$songId])) {
                     $first[$songId] = ['date' => $date, 'show' => $show['title']];
-                    // 「初めて聴いた曲」（最後に初めて聴いた曲・後ろに流す最近の曲）は新曲を除く（Recent First Listens・Recap と同じ）
-                    if (!$this->isNewSong($songId, $date)) {
+                    // 「初めて聴いた曲」（最後に初めて聴いた曲・直近5年の一覧・後ろに流す最近の曲）は新曲を除く（Recent First Listens・Recap と同じ）。
+                    // 組のアーティストのライブで先に聴いていた曲と、組のアーティストのライブで聴いた曲も入れない
+                    if (!$this->isNewSong($songId, $date) && isset($ownShowKeys[$date . '|' . $show['title']])
+                        && !(isset($otherFirst[$songId]) && $otherFirst[$songId] < $date)) {
                         $firstOld[$songId] = $first[$songId];
                     }
                 }
             }
-        }
-        if (!$heard) {
-            return ['shows' => 0];
         }
         // 回数の多い順。同じ回数なら、初めて聴いた日が古い順
         $ids = array_keys($counts);
@@ -1327,25 +1384,15 @@ class ArtistTopics
         // 最後に初めて聴いた曲は、同じ公演なら曲順で後の曲（$firstOld は公演の日付順・曲順に入っているので最後の曲）
         $latestId = array_key_last($firstOld);
         $latestFirst = $latestId !== null ? ['title' => $this->songs[$latestId]] + $firstOld[$latestId] : null;
-        $firstYear = (int) substr($heard[0]['date'], 0, 4);
-        $lastYear = (int) substr($heard[count($heard) - 1]['date'], 0, 4);
-        $years = [];
-        for ($y = $firstYear; $y <= $lastYear; $y++) {
-            $years[$y] = $byYear[$y] ?? 0;
-        }
-        // 全曲（別曲として数える表記の仮の曲は除く）のうち、聴いた曲の割合
-        $catalog = count(array_filter(array_keys($this->songs), fn ($id) => $id > 0));
-        $heardReal = count(array_filter($ids, fn ($id) => $id > 0));
+        // 全曲（自分の曲。別曲として数える表記の仮の曲は除く）のうち、聴いた曲の割合
+        $heardReal = count(array_filter($ids, fn ($id) => $id > 0 && isset($ownSongs[$id])));
 
         return [
-            'shows' => count($heard),
-            'firstShow' => ['date' => substr($heard[0]['date'], 0, 10), 'title' => $heard[0]['title']],
-            'lastShow' => ['date' => substr($heard[count($heard) - 1]['date'], 0, 10), 'title' => $heard[count($heard) - 1]['title']],
-            'span' => $lastYear - $firstYear + 1,
-            'activeYears' => count($byYear),
-            'years' => $years,
+            'shows' => count($shows),
+            'firstShow' => $firstShow,
+            'lastShow' => $lastShow,
+            'span' => (int) substr($lastShow['date'], 0, 4) - (int) substr($firstShow['date'], 0, 4) + 1,
             'songs' => count($counts),
-            'plays' => array_sum($counts),
             'catalog' => $catalog,
             'coverage' => $catalog ? round($heardReal / $catalog * 100, 1) : null,
             'firstSong' => $firstSong,
@@ -1353,8 +1400,7 @@ class ArtistTopics
             'latestFirst' => $latestFirst,
             'recentFirst' => array_map(fn ($id) => $this->songs[$id], $recentIds),
             // Yet to Hear（Stats の最初の表示と同じく、イベントを除く。福山雅治は DOUBLE ENCORE だけで演奏したツアーも数えない）
-            'notYetHeard' => array_map(fn ($row) => ['title' => $row['title'], 'count' => $row['count']],
-                $this->notYetHeard($heard, !$this->userArtist && $this->artistId === EncoreBlocks::HIKIGATARI_ARTIST_ID, true)),
+            'notYetHeard' => $notYetHeard,
             // 初めて聴いた曲の一覧（新曲を除く）：直近5年（今日の5年前の日から）に初めて聴いた曲。年 => 曲名（聴いた順）
             'firstsByYear' => collect($firstOld)->filter(fn ($row) => $row['date'] >= now()->subYears(5)->toDateString())->map(fn ($row, $id) => ['year' => substr($row['date'], 0, 4), 'title' => $this->songs[$id]])
                 ->groupBy('year')->map(fn ($rows) => $rows->pluck('title')->all())->all(),

@@ -162,10 +162,14 @@ class MyPageStatsController extends Controller
             $topics = new \App\Support\ArtistTopics((int) $artist->id, true);
         }
         $isOwner = $this->isOwner();
+        // 公演数・始まり・最後に行ったライブ・会場は、Stats と同じくそのアーティストのツアーの参加記録だけ（組になっているアーティストのライブは入れない。曲は数える）
+        $ownShows = $kind === 'official' ? $attendances->filter(fn ($a) => (int) optional($a->dbSetlist->tour)->artist_id === (int) $id) : $attendances;
 
         return view('playback.show', [
             // よく行った会場（上位5つ。改称前の名前などは同じ会場）
-            'playback' => $topics->playback($heard) + ['venues' => \App\Models\VenueAlias::countByVenue($attendances->map(fn ($a) => [$a->venue, (string) $a->attended_date]))->take(5)
+            // 組のアーティストのライブも $heard に入っているので、初めて聴いた曲はそこで先に聴いた曲を外せる（$otherHeard は要らない）
+            'playback' => $topics->playback($heard, \App\Support\ArtistTopics::heardFromAttendances($ownShows, $kind !== 'official'))
+                + ['venues' => \App\Models\VenueAlias::countByVenue($ownShows->map(fn ($a) => [$a->venue, (string) $a->attended_date]))->take(5)
                 ->map(fn ($v) => ['venue' => $v->venue, 'count' => $v->count])->values()->all()],
             'artistName' => $artist->name,
             'name' => $this->statsUser->name ?: 'My',

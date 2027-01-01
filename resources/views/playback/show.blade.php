@@ -36,7 +36,8 @@
             @endif
         </section>
 
-        {{-- 4. 聴いた曲 --}}
+        @if ($p['songs'])
+        {{-- 4. 聴いた曲（0曲なら出さない） --}}
         <section class="slide bg-6">
             <p class="label in">ライブで聴いた曲</p>
             @if ($p['coverage'] !== null && $p['catalog'])
@@ -52,6 +53,7 @@
                 </div>
             @endif
         </section>
+        @endif
 
         @if ($p['topSongs'])
         {{-- 5. 一番聴いた曲 --}}
@@ -167,9 +169,9 @@
             @if ($p['shows'])
                 <div class="summary in d1">
                     <div><b>{{ $p['shows'] }}</b><span>公演</span></div>
-                    <div><b>{{ $p['songs'] }}</b><span>聴いた曲</span></div>
+                    @if ($p['songs'])<div><b>{{ $p['songs'] }}</b><span>聴いた曲</span></div>@endif
                     <div><b>{{ $p['span'] }}</b><span>年間</span></div>
-                    <div><b>{{ $p['coverage'] !== null ? $p['coverage'] . '%' : '-' }}</b><span>全曲のうち</span></div>
+                    @if ($p['songs'] && $p['coverage'] !== null)<div><b>{{ $p['coverage'] }}%</b><span>全曲のうち</span></div>@endif
                     @if ($p['topSongs'])<div class="wide"><span>一番聴いた曲</span><b style="font-size: 1.3rem;">{{ $p['topSongs'][0]['title'] }}</b></div>@endif
                 </div>
             @else
