@@ -26,9 +26,23 @@
                 </div>
             </div>
 
-            {{-- 検索フォーム（SP表示） --}}
-            <div class="sp" style="margin-top: 15px;">
-                @livewire('venue-search', ['dbArtistId' => $artist?->id ?? 'all'], key('db-venue-search-sp'))
+            {{-- 見出しブロックの右下の虫眼鏡（SP表示のみ）：押すとフォームが開き、ボタン自体は隠れる（Database の曲のページと同じ） --}}
+            <div class="database-hero-icons">
+                <button type="button" id="spSearchButtonDbVenue" class="sp" onclick="document.getElementById('spSearchButtonDbVenue').style.display='none'; document.getElementById('spSearchFormDbVenue').style.display='block';" style="background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;">
+                    <i class="fa-solid fa-magnifying-glass" style="font-size: 14px;"></i>
+                </button>
+            </div>
+
+            {{-- 検索フォーム（SP表示）。最初は閉じておき、虫眼鏡のボタンで開く。閉じるボタンで戻す（Database の曲のページと同じ） --}}
+            <div class="sp" id="spSearchFormDbVenue" style="margin-top: 10px; display: none;">
+                <div>
+                    @livewire('venue-search', ['dbArtistId' => $artist?->id ?? 'all'], key('db-venue-search-sp'))
+                    <div style="text-align: center; margin-top: 15px;">
+                        <button type="button" onclick="document.getElementById('spSearchFormDbVenue').style.display='none'; document.getElementById('spSearchButtonDbVenue').style.display='flex';" style="background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; cursor: pointer; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;">
+                            <i class="fa-solid fa-xmark" style="font-size: 16px;"></i>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

@@ -11,17 +11,25 @@
                 ['label' => $name],
             ]))])
             {{-- 見出しの右に Stats のアイコン（Yuki's Setlists の一覧と同じ形）。押すとシリーズの Stats のページへ --}}
-            <div class="setlists-header-row">
+            {{-- スマホ（見出しの段が縦に並ぶ幅）は、Stats のアイコンを見出しブロックの右下に出し（Database の曲のページの虫眼鏡と同じ位置）、右の段のアイコンは隠す --}}
+            <div class="setlists-header-row series-header-row">
                 <div style="flex-shrink: 0;">
                     <h1 class="database-title">{{ $name }}</h1>
                     <p class="database-subtitle" style="margin: 4px 0 0;">シリーズ — {{ $rows->count() }}回</p>
                 </div>
                 @if ($hasStats)
-                    <div class="header-selects" style="display: flex; align-items: center; gap: 10px;">
+                    <div class="header-selects series-header-icons" style="display: flex; align-items: center; gap: 10px;">
                         <a class="year-select year-select-link year-select-icon" href="{{ route('database.series.stats', $seriesId) }}" title="Stats" aria-label="Stats"><i class="fa-solid fa-chart-simple"></i></a>
                     </div>
                 @endif
             </div>
+            @if ($hasStats)
+                <div class="database-hero-icons series-hero-icons">
+                    <a href="{{ route('database.series.stats', $seriesId) }}" title="Stats" aria-label="Stats" style="background: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); color: white; padding: 8px; border-radius: 50%; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; text-decoration: none;">
+                        <i class="fa-solid fa-chart-simple" style="font-size: 14px;"></i>
+                    </a>
+                </div>
+            @endif
         </div>
     </div>
 

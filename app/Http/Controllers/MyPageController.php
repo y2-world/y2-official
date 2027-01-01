@@ -207,6 +207,29 @@ class MyPageController extends Controller
         $dbSetlists = DbSetlist::whereIn('id', $dbAttendances->pluck('db_setlist_id')->unique())->with('tour')->get();
         $userSetlists = UserSetlist::whereIn('id', $userAttendances->pluck('user_setlist_id')->unique())->with('concert')->get();
 
+        // 曲を初めて聴いた日（Most Listened Songs で回数が同じときは、初めて聴いた日が古い順）。['official-曲' / 'user-曲' => 日付]
+        $firstHeard = [];
+        $setlistDate = function ($attendances, string $key) {
+            return $attendances->filter(fn ($a) => $a->attended_date)->groupBy($key)->map(fn ($g) => $g->min(fn ($a) => $a->attended_date->format('Y-m-d')));
+        };
+        foreach ([['official-', $dbSetlists ?? collect(), 'db_setlist_id'], ['user-', $userSetlists ?? collect(), 'user_setlist_id']] as [$prefix, $list, $key]) {
+            $dates = $setlistDate($key === 'db_setlist_id' ? $dbAttendances : $userAttendances, $key);
+            foreach ($list as $setlist) {
+                $date = $dates[$setlist->id] ?? null;
+                if (!$date) {
+                    continue;
+                }
+                foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? []) as $s) {
+                    if (isset($s['song']) && is_numeric($s['song'])) {
+                        $ref = $prefix . (int) $s['song'];
+                        if (!isset($firstHeard[$ref]) || $date < $firstHeard[$ref]) {
+                            $firstHeard[$ref] = $date;
+                        }
+                    }
+                }
+            }
+        }
+
         $songPlayCounts = [];
         $songTourTitles = [];
         $countSetlistSongs = function ($setlist, $tourTitle) use (&$songPlayCounts, &$songTourTitles) {
@@ -268,7 +291,7 @@ class MyPageController extends Controller
         $officialSongs = DbSong::with('artist')->whereIn('id', array_keys($officialSongPlayCounts))->get()->keyBy('id');
         $userSongs = UserSong::with('artist')->whereIn('id', array_keys($userSongPlayCounts))->get()->keyBy('id');
 
-        $buildTopSongs = function (array $officialCounts, array $userCounts) use ($officialSongs, $userSongs) {
+        $buildTopSongs = function (array $officialCounts, array $userCounts) use ($officialSongs, $userSongs, $firstHeard) {
             $result = [];
             foreach ($officialCounts as $songId => $count) {
                 $song = $officialSongs->get($songId);
@@ -296,7 +319,8 @@ class MyPageController extends Controller
                     ];
                 }
             }
-            usort($result, fn ($a, $b) => $b['count'] <=> $a['count']);
+            // 回数の多い順。同じ回数なら、初めて聴いた日が古い順
+            usort($result, fn ($a, $b) => [$b['count'], $firstHeard[$a['song_id']] ?? '9999'] <=> [$a['count'], $firstHeard[$b['song_id']] ?? '9999']);
             return $result;
         };
 
@@ -433,8 +457,24 @@ class MyPageController extends Controller
             ->sortByDesc('count')
             ->take(10)
             ->values();
+        // Recap のカード（年ごとの公演数と写真。新しい年から）。リンクは本人だけ（Recap は自分の分しか開けない）
+        $recapYears = \App\Support\YearRecap::cardYears($attendances
+            ->filter(fn ($a) => $a->attended_date && $a->attended_date->toDateString() <= now()->toDateString())
+            ->map(fn ($a) => ['date' => $a->attended_date->format('Y-m-d'), 'cover' => $a->cover_image_url])->values()->all());
 
         // トピックス（最近初めて聴いた曲・久しぶりに聴いた曲・自分が聴いた「久しぶり」・初めて聴いた曲の年表）を、公式アーティストの参加記録からまとめる
+        $heardByArtist = static::heardByArtist($attendances);
+        ['topicHeardRevivals' => $topicHeardRevivals, 'topicFirstHeard' => $topicFirstHeard,
+         'topicWelcomeBack' => $topicWelcomeBack, 'topicRecentFirst' => $topicRecentFirst, 'topicRecentFirstAll' => $topicRecentFirstAll]
+            = \App\Support\ArtistTopics::combined($heardByArtist);
+
+        return view('mypage.index', compact('attendances', 'overallStats', 'topSongs', 'topSongsUnique', 'artistStats', 'tabArtistStats', 'artistSongStats', 'artistSongStatsPerformed', 'stampBookArtists', 'venueStats', 'prefectureStats', 'yearStats', 'recapYears', 'topicHeardRevivals', 'topicFirstHeard', 'topicWelcomeBack', 'topicRecentFirst', 'topicRecentFirstAll', 'isOwner', 'asProfile', 'statsUser'));
+    }
+
+    // 参加記録（公式のアーティストのセトリがあるもの）で聴いた曲を、アーティストごとに（ArtistTopics::combined・YearRecap の形）。
+    // $attendances は dbSetlist.tour.artist を読み込んでおく
+    public static function heardByArtist($attendances): array
+    {
         $heardByArtist = [];
         $artistsWithSongs = \App\Models\DbSong::whereNotNull('artist_id')->distinct()->pluck('artist_id')->flip();
         foreach ($attendances as $attendance) {
@@ -454,10 +494,7 @@ class MyPageController extends Controller
                 'titles' => \App\Support\ArtistTopics::versionTitles(array_merge($setlist->setlist ?? [], $setlist->encore ?? [])),
             ];
         }
-        ['topicHeardRevivals' => $topicHeardRevivals, 'topicFirstHeard' => $topicFirstHeard,
-         'topicWelcomeBack' => $topicWelcomeBack, 'topicRecentFirst' => $topicRecentFirst, 'topicRecentFirstAll' => $topicRecentFirstAll]
-            = \App\Support\ArtistTopics::combined($heardByArtist);
 
-        return view('mypage.index', compact('attendances', 'overallStats', 'topSongs', 'topSongsUnique', 'artistStats', 'tabArtistStats', 'artistSongStats', 'artistSongStatsPerformed', 'stampBookArtists', 'venueStats', 'prefectureStats', 'yearStats', 'topicHeardRevivals', 'topicFirstHeard', 'topicWelcomeBack', 'topicRecentFirst', 'topicRecentFirstAll', 'isOwner', 'asProfile', 'statsUser'));
+        return $heardByArtist;
     }
 }

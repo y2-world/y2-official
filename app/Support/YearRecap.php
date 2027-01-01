@@ -1,0 +1,200 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Artist;
+use App\Models\DbSong;
+use App\Models\VenueAlias;
+
+// 1年の Recap（音楽サブスクの年間まとめのように、1枚ずつめくって見せる）の中身。中心は、その年に初めて聴いた曲。
+// Yuki は Yuki's Setlists の公演、ほかの人はマイページの参加記録（公式のアーティストのセトリ）から作る。
+// $heardByArtist：[アーティスト ID => [['date', 'title', 'url', 'song_ids'], …]]（ArtistTopics::combined と同じ形。年より前の公演も全部）
+// $shows：[['date' => 'Y-m-d', 'title', 'venue', 'url'], …]（公演の一覧。年より前も全部。会場の「初めて」を決めるため）
+class YearRecap
+{
+    // Stats の Recap のカード：[['date' => 公演日, 'cover' => 写真の URL], …] から、[年 => ['count' => 公演数, 'covers' => [写真, …]]] を新しい年から。
+    // covers はその年の公演の写真（公演日の順・重複なし）。カードに出す枚数は画面の幅で変える（CARD_COVERS。spread で選ぶ）
+    const CARD_COVERS = [4, 6, 8];
+
+    // 写真の中から $n 枚を、1年を通して散らばるように（公演日の順に間を空けて）選ぶ
+    public static function spread(array $covers, int $n): array
+    {
+        if (count($covers) <= $n) {
+            return $covers;
+        }
+        $step = count($covers) / $n;
+
+        return array_map(fn ($i) => $covers[(int) floor($i * $step)], range(0, $n - 1));
+    }
+
+    // カードの写真は小さく読む（Cloudinary の写真だけ、縮小・形式と画質の自動の指定を入れる）
+    public static function thumb(string $url): string
+    {
+        return preg_replace('#^(https://res\.cloudinary\.com/[^/]+/image/upload/)(?!w_)#', '$1w_300,h_300,c_fill,f_auto,q_auto/', $url, 1) ?? $url;
+    }
+
+    public static function cardYears(array $shows): array
+    {
+        $cards = [];
+        usort($shows, fn ($a, $b) => strcmp($a['date'], $b['date']));
+        foreach ($shows as $show) {
+            $year = (int) substr($show['date'], 0, 4);
+            $cards[$year] ??= ['count' => 0, 'covers' => []];
+            $cards[$year]['count']++;
+            if (!empty($show['cover']) && !in_array($show['cover'], $cards[$year]['covers'], true)) {
+                $cards[$year]['covers'][] = $show['cover'];
+            }
+        }
+        krsort($cards);
+
+        return $cards;
+    }
+
+    public static function build(int $year, string $name, array $heardByArtist, array $shows): array
+    {
+        $from = $year . '-01-01';
+        $to = min($year . '-12-31', now()->toDateString());
+        $inYear = fn ($date) => $date >= $from && $date <= $to;
+
+        // 公演・会場・月ごとの公演数
+        $yearShows = array_values(array_filter($shows, fn ($s) => $inYear($s['date'])));
+        usort($yearShows, fn ($a, $b) => strcmp($a['date'], $b['date']));
+        $months = array_fill(1, 12, 0);
+        foreach ($yearShows as $show) {
+            $months[(int) substr($show['date'], 5, 2)]++;
+        }
+        $venueOf = fn ($show) => ($v = trim((string) ($show['venue'] ?? ''))) === '' ? null : VenueAlias::resolve($v);
+        $seenVenues = [];
+        foreach ($shows as $show) {
+            if ($show['date'] < $from && ($v = $venueOf($show))) {
+                $seenVenues[$v] = true;
+            }
+        }
+        $yearVenues = $newVenues = [];
+        foreach ($yearShows as $show) {
+            if (!($v = $venueOf($show))) {
+                continue;
+            }
+            $yearVenues[$v] = ($yearVenues[$v] ?? 0) + 1;
+            if (!isset($seenVenues[$v]) && !in_array($v, array_column($newVenues, 'venue'), true)) {
+                $newVenues[] = ['venue' => $v, 'date' => $show['date']];
+            }
+        }
+        arsort($yearVenues);
+
+        // 曲：初めて聴いた曲・その年に聴いた回数（1公演で何度聴いても1回）・久しぶりに聴いた曲
+        $artistIds = array_keys($heardByArtist);
+        $artistNames = Artist::whereIn('id', $artistIds)->pluck('name', 'id')->all();
+        $songIds = [];
+        foreach ($heardByArtist as $entries) {
+            foreach ($entries as $entry) {
+                foreach ($entry['song_ids'] as $id) {
+                    $songIds[(int) $id] = true;
+                }
+            }
+        }
+        $titles = DbSong::whereIn('id', array_keys($songIds))->pluck('title', 'id')->all();
+        $firsts = $counts = $artistShows = [];
+        $welcome = null;
+        $heardSongs = [];
+        foreach ($heardByArtist as $artistId => $entries) {
+            usort($entries, fn ($a, $b) => strcmp($a['date'], $b['date']));
+            $last = [];
+            // 初めて聴いた曲に新曲は入れない（Stats の「新曲を除く」と同じ判定：そのライブの1年前以降に発売された曲・まだ発売されていない曲）
+            $topics = new ArtistTopics((int) $artistId);
+            foreach ($entries as $entry) {
+                $date = $entry['date'];
+                if ($inYear($date)) {
+                    // 同じ日・同じタイトルの公演（昼・夜など）も別に数える（公演のページの URL で分ける）
+                    $artistShows[$artistId][$date . '|' . $entry['title'] . '|' . ($entry['url'] ?? '')] = true;
+                }
+                foreach (array_unique(array_map('intval', $entry['song_ids'])) as $songId) {
+                    if (!isset($titles[$songId])) {
+                        continue;
+                    }
+                    if ($inYear($date)) {
+                        $heardSongs[$songId] = true;
+                        $counts[$songId] = ($counts[$songId] ?? 0) + 1;
+                        if (!isset($last[$songId])) {
+                            if (!$topics->isNewSong($songId, $date)) {
+                                $firsts[] = ['song_id' => $songId, 'title' => $entry['titles'][$songId] ?? $titles[$songId], 'artist' => $artistNames[$artistId] ?? '',
+                                    'date' => $date, 'show' => $entry['title'], 'url' => $entry['url'] ?? null];
+                            }
+                        } elseif ($last[$songId] < $date) {
+                            $years = round((strtotime($date) - strtotime($last[$songId])) / 86400 / 365.25, 1);
+                            if ($years >= 1 && (!$welcome || $years > $welcome['years'])) {
+                                $welcome = ['title' => $titles[$songId], 'artist' => $artistNames[$artistId] ?? '', 'years' => $years, 'from' => $last[$songId], 'date' => $date, 'show' => $entry['title']];
+                            }
+                        }
+                    }
+                    if (!isset($last[$songId]) || $last[$songId] < $date) {
+                        $last[$songId] = $date;
+                    }
+                }
+            }
+        }
+        // 初めて聴いた曲は聴いた日の順（同じ日はアーティスト・セトリの順のまま）
+        usort($firsts, fn ($a, $b) => strcmp($a['date'], $b['date']));
+        $byArtist = [];
+        foreach ($firsts as $row) {
+            $byArtist[$row['artist']] = ($byArtist[$row['artist']] ?? 0) + 1;
+        }
+        arsort($byArtist);
+        // 初めて聴いた曲が多かった公演
+        $byShow = [];
+        foreach ($firsts as $row) {
+            $key = $row['date'] . '|' . $row['show'];
+            $byShow[$key] ??= ['date' => $row['date'], 'show' => $row['show'], 'count' => 0];
+            $byShow[$key]['count']++;
+        }
+        usort($byShow, fn ($a, $b) => [$b['count'], $a['date']] <=> [$a['count'], $b['date']]);
+
+        arsort($counts);
+        $topSongs = [];
+        foreach (array_slice($counts, 0, 5, true) as $songId => $count) {
+            if ($count < 2) {
+                break;
+            }
+            $artistId = static::artistOf($songId, $heardByArtist);
+            $topSongs[] = ['title' => $titles[$songId], 'artist' => $artistNames[$artistId] ?? '', 'count' => $count];
+        }
+        $topArtists = [];
+        foreach ($artistShows as $artistId => $showKeys) {
+            $topArtists[] = ['name' => $artistNames[$artistId] ?? '', 'shows' => count($showKeys), 'firsts' => $byArtist[$artistNames[$artistId] ?? ''] ?? 0];
+        }
+        usort($topArtists, fn ($a, $b) => [$b['shows'], $b['firsts']] <=> [$a['shows'], $a['firsts']]);
+
+        return [
+            'year' => $year,
+            'name' => $name,
+            'shows' => count($yearShows),
+            'artists' => count($artistShows),
+            'venues' => count($yearVenues),
+            'songs' => count($heardSongs),
+            'firstShow' => $yearShows[0] ?? null,
+            'lastShow' => $yearShows ? end($yearShows) : null,
+            'firsts' => $firsts,
+            'firstsByArtist' => array_map(fn ($name, $count) => ['name' => $name, 'count' => $count], array_keys($byArtist), $byArtist),
+            'firstsTopShow' => $byShow[0] ?? null,
+            'topArtists' => array_slice($topArtists, 0, 5),
+            'topSongs' => $topSongs,
+            'welcomeBack' => $welcome,
+            'newVenues' => $newVenues,
+            'topVenue' => $yearVenues ? ['venue' => array_key_first($yearVenues), 'count' => reset($yearVenues)] : null,
+            'months' => array_values($months),
+        ];
+    }
+
+    private static function artistOf(int $songId, array $heardByArtist): ?int
+    {
+        foreach ($heardByArtist as $artistId => $entries) {
+            foreach ($entries as $entry) {
+                if (in_array($songId, array_map('intval', $entry['song_ids']), true)) {
+                    return (int) $artistId;
+                }
+            }
+        }
+
+        return null;
+    }
+}

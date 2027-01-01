@@ -31,7 +31,7 @@
         }
         $both = !empty($row['here_both']) || isset($liveHikigatariBoth[$row['song_id']]);
         $guitar = $both || !empty($row['here_double_encore']) || isset($liveHikigatari[$row['song_id']])
-            ? ' ' . view('songs._hikigatari_icons', ['normal' => $both])->render() : '';
+            ? '&nbsp;' . view('songs._hikigatari_icons', ['normal' => $both])->render() : '';
         return '<a href="' . e($href) . '" class="stats-link">' . e($row['title']) . '</a>' . $guitar;
     };
     // 曲名だけの一覧（Live Debuts）
@@ -173,14 +173,28 @@ document.addEventListener('change', function (e) {
     'desc' => 'この公演のあと聴いていない曲 (3年以上)', 'topicSongLink' => $topicSongLink])
 
 @php
-    $returnsGroups = $groupByPrevious($liveStats['returns'], fn ($row) => $row['previous']['id']);
+    // 前のツアーが同じ曲は1つの段。前のツアーで DOUBLE ENCORE（弾き語り）だった曲は、ツアー名の後にギター（通常でも演奏していればギターとマイク）。
+    // 段の中で印が違う曲は、印ごとのまとまり（曲名とツアー名）に分けて縦に並べる（parts。段の中の最初に出てきた順）
+    $returnsIcon = fn ($row) => (!empty($row['prev_double']) || !empty($row['prev_both'])) ? '&nbsp;' . view('songs._hikigatari_icons', ['normal' => !empty($row['prev_both'])])->render() : '';
+    $returnsGroupsOf = function (array $rows) use ($groupByPrevious) {
+        return array_map(function ($group) {
+            $parts = [];
+            foreach ($group['songs'] as $row) {
+                $state = !empty($row['prev_both']) ? 'both' : (!empty($row['prev_double']) ? 'double' : '');
+                $parts[$state] ??= ['icon' => $row, 'songs' => []];
+                $parts[$state]['songs'][] = $row;
+            }
+            return $group + ['parts' => array_values($parts)];
+        }, $groupByPrevious($rows, fn ($row) => $row['previous']['id']));
+    };
+    $returnsGroups = $returnsGroupsOf($liveStats['returns']);
     // 「DOUBLE ENCOREを除く」（福山雅治だけ）：この公演で DOUBLE ENCORE でだけ演奏した曲を外し、前のツアーも DOUBLE ENCORE の回を数えずに決めた一覧。
     // 除かない一覧と違うときだけチェックを出す（最初は除かない）。福山雅治以外は returnsNoDouble が null なので出さない
     $returnsKinds = ['all' => $returnsGroups];
     if (isset($liveStats['returnsNoDouble'])) {
         $returnsKey = fn ($rows) => array_map(fn ($row) => $row['song_id'] . '|' . $row['previous']['id'], $rows);
         if ($returnsKey($liveStats['returnsNoDouble']) !== $returnsKey($liveStats['returns'])) {
-            $returnsKinds['nodouble'] = $groupByPrevious($liveStats['returnsNoDouble'], fn ($row) => $row['previous']['id']);
+            $returnsKinds['nodouble'] = $returnsGroupsOf($liveStats['returnsNoDouble']);
         }
     }
 @endphp
@@ -205,23 +219,38 @@ document.addEventListener('change', function (e) {
         @else
         <table class="stats-table topic-pc">
             <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Title</th><th class="count-col">Years</th></tr></thead>
-            <tbody>
-                @foreach ($groups as $index => $group)
-                <tr @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>
-                    <td class="rank-col">{!! $topicRank($groups, $index, 'years') !!}</td>
-                    <td class="song-title" style="line-height: 1.8;">{!! $groupSongs($group) !!}</td>
+            {{-- 1つの段（tbody）に、印ごとのまとまりを1行ずつ。順位と年数は段で1つ --}}
+            @foreach ($groups as $index => $group)
+            <tbody class="topic-multi" @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>
+                @foreach ($group['parts'] as $p => $part)
+                <tr>
+                    @if ($p === 0)<td class="rank-col" rowspan="{{ count($group['parts']) }}">{!! $topicRank($groups, $index, 'years') !!}</td>@endif
+                    <td class="song-title" style="line-height: 1.8;">{!! $groupSongs($part) !!}</td>
                     {{-- 前回のツアーだけ（「→ この公演・ライブ」はこのページそのものなので出さない） --}}
-                    <td style="font-size: 0.85em;">{{ substr($group['previous']['date'], 0, 4) }} / <a href="{{ $liveStatsTourUrl($group['previous']['id']) }}" class="stats-link">{{ $group['previous']['title'] }}</a></td>
-                    <td class="count-col"><span class="count-badge">{{ number_format($group['years'], 1) }}年</span></td>
+                    <td style="font-size: 0.85em;">{{ substr($group['previous']['date'], 0, 4) }} / <a href="{{ $liveStatsTourUrl($group['previous']['id']) }}" class="stats-link">{{ $group['previous']['title'] }}</a>{!! $returnsIcon($part['icon']) !!}</td>
+                    @if ($p === 0)<td class="count-col" rowspan="{{ count($group['parts']) }}"><span class="count-badge">{{ number_format($group['years'], 1) }}年</span></td>@endif
                 </tr>
                 @endforeach
             </tbody>
+            @endforeach
         </table>
         <table class="stats-table stats-table-stacked topic-sp">
             @include('stats._stacked_head', ['hasRank' => true, 'badgeLabel' => 'Years', 'showArtist' => false])
+            {{-- stats._stacked_row と同じ形で、印ごとのまとまり（曲名・ツアー名）を縦に続ける --}}
             @foreach ($groups as $index => $group)
-                @include('stats._stacked_row', ['rank' => $topicRank($groups, $index, 'years'), 'song' => $groupSongs($group), 'artist' => null, 'showArtist' => false,
-                    'lines' => [['tour' => $topicShowLink($group['previous']['date'], $group['previous']['title'], $liveStatsTourUrl($group['previous']['id']))]], 'badge' => number_format($group['years'], 1) . '年', 'more' => $index >= $liveStatsShown])
+            @php $span = count($group['parts']) * 2; @endphp
+            <tbody class="stacked-item" @if ($index >= $liveStatsShown) data-more="1" style="display: none;" @endif>
+                @foreach ($group['parts'] as $p => $part)
+                <tr>
+                    @if ($p === 0)<td class="rank-col" rowspan="{{ $span }}">{!! $topicRank($groups, $index, 'years') !!}</td>@endif
+                    <td class="song-title @if ($p > 0) topic-multi-song @endif">{!! $groupSongs($part) !!}</td>
+                    @if ($p === 0)<td class="count-col" rowspan="{{ $span }}"><span class="count-badge">{{ number_format($group['years'], 1) }}年</span></td>@endif
+                </tr>
+                <tr class="stacked-sub">
+                    <td class="topic-tour">{!! $topicShowLink($group['previous']['date'], $group['previous']['title'], $liveStatsTourUrl($group['previous']['id'])) . $returnsIcon($part['icon']) !!}</td>
+                </tr>
+                @endforeach
+            </tbody>
             @endforeach
         </table>
         @include('stats._show_more', ['count' => count($groups), 'limit' => $liveStatsShown])
@@ -301,7 +330,7 @@ document.addEventListener('change', function (e) {
                     {{-- このライブで DOUBLE ENCORE（弾き語り）でだけ演奏した曲は、曲名の後にギター（$topicSongLink の中で付ける） --}}
                     <td class="song-title">{!! $topicSongLink($row) !!}</td>
                     {{-- 最後に演奏したツアーで DOUBLE ENCORE（弾き語り）だけだった曲はツアー名の後にギター、通常でも演奏していればギターとマイク（曲の一覧と同じ印） --}}
-                    <td style="font-size: 0.85em;">{!! $topicShowLink($row['last']['date'], $row['last']['title'], $liveStatsTourUrl($row['last']['id'])) !!}@if (!empty($row['last_double_encore']) || !empty($row['last_both'])) @include('songs._hikigatari_icons', ['normal' => !empty($row['last_both'])])@endif</td>
+                    <td style="font-size: 0.85em;">{!! $topicShowLink($row['last']['date'], $row['last']['title'], $liveStatsTourUrl($row['last']['id'])) !!}@if (!empty($row['last_double_encore']) || !empty($row['last_both']))&nbsp;@include('songs._hikigatari_icons', ['normal' => !empty($row['last_both'])])@endif</td>
                 </tr>
                 @endforeach
             </tbody>

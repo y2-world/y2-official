@@ -22,11 +22,17 @@
                                 : collect();
                         @endphp
                         @if ($summaryRowTabs->isNotEmpty())
+                            @php
+                                // 段の全公演（選んでいる段のタブをもう一度押すと、タブの下に出す）。Setlists の見出しの公演日の行と同じ書き方・公演日の順
+                                $summaryRowShows = $summaryRowTabs->keys()->mapWithKeys(fn ($rowNum) => [$rowNum => $tourSetlists->filter(fn ($m) => ($m->row ?? 1) == $rowNum)
+                                    ->flatMap(fn ($p) => \App\Support\PatternTitle::dateLabelsByKey($p))->sortKeys()->values()->all()]);
+                            @endphp
                             <div class="summary-row-tabs" role="tablist">
                                 @foreach ($summaryRowTabs as $rowNum => $label)
-                                    <button type="button" class="summary-row-tab{{ $loop->first ? ' is-active' : '' }}" data-summary-row-tab="{{ $rowNum }}">{{ $label }}</button>
+                                    <button type="button" class="summary-row-tab{{ $loop->first ? ' is-active' : '' }}" data-summary-row-tab="{{ $rowNum }}" data-summary-row-shows="{{ json_encode($summaryRowShows[$rowNum] ?? [], JSON_UNESCAPED_UNICODE) }}">{{ $label }}</button>
                                 @endforeach
                             </div>
+                            <div class="summary-row-shows" hidden></div>
                         @endif
                         <div class="setlist-row{{ $summaryRowTabs->isNotEmpty() ? ' setlist-summary-tabbed' : '' }}" style="justify-content: safe center;">
                             @foreach ($summaryRows as $rowNum => $summary)
@@ -207,12 +213,17 @@
                                     .summary-row-tabs { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: -6px 0 4px; }
                                     .summary-row-tab { padding: 5px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 500; font-family: inherit; cursor: pointer; border: 1px solid #c3cbf3; background: white; color: #667eea; }
                                     .summary-row-tab.is-active { border-color: #667eea; background: #eef0fd; }
+                                    .summary-row-shows { margin: 6px 0 4px; font-size: .75rem; color: #999; line-height: 1.6; }
+                                    .summary-row-shows[hidden] { display: none; }
                                     /* 1段ずつ見せる。段の見出しの高さは段ごと（ほかの段に合わせない） */
                                     .setlist-summary-tabbed { justify-content: center !important; }
                                     .setlist-summary-tabbed .setlist-summary-wrap:not(.is-active) { display: none; }
                                     .setlist-summary-tabbed .setlist-subtitle-area { height: auto !important; }
                                     /* 段のタイトルの見出しはタブの名前と同じなので出さない（公演日の見出しは残す） */
                                     .setlist-summary-tabbed .setlist-subtitle-area:has(.setlist-summary-group-title) { display: none; }
+                                    /* 公演日の見出しも出さない（段の全公演は、選んでいる段のタブをもう一度押すと出る）。公演日ではないタイトルの行は残す */
+                                    .setlist-summary-tabbed .setlist-schedule-date-line[data-show-key] { display: none !important; }
+                                    .setlist-summary-tabbed .setlist-subtitle-area:not(:has(.setlist-schedule-date-line:not([data-show-key]))) { display: none; }
                                 }
                             </style>
                             <script>
@@ -227,9 +238,28 @@
                                     box.querySelectorAll('[data-summary-row-tab]').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
                                     box.querySelectorAll('[data-summary-row-panel]').forEach(function (p) { p.classList.toggle('is-active', p.getAttribute('data-summary-row-panel') === key); });
                                 }
+                                // 選んでいる段のタブをもう一度押したら、その段の全公演をタブの下に出す（もう一度押すと閉じる。別の段に移ると閉じる）
+                                function toggleSummaryShows(btn) {
+                                    var box = btn.closest('.setlist').querySelector('.summary-row-shows');
+                                    if (!box) return;
+                                    if (!box.hidden) { box.hidden = true; return; }
+                                    var shows = [];
+                                    try { shows = JSON.parse(btn.getAttribute('data-summary-row-shows') || '[]'); } catch (err) {}
+                                    box.innerHTML = '';
+                                    shows.forEach(function (text) { var line = document.createElement('div'); line.textContent = text; box.appendChild(line); });
+                                    box.hidden = !shows.length;
+                                    // セトリの左端にそろえる
+                                    var panel = btn.closest('.setlist').querySelector('[data-summary-row-panel].is-active ol.live-column');
+                                    box.style.paddingLeft = '0px';
+                                    if (panel) box.style.paddingLeft = Math.max(0, panel.getBoundingClientRect().left - box.getBoundingClientRect().left) + 'px';
+                                }
                                 document.addEventListener('click', function (e) {
                                     var btn = e.target.closest('[data-summary-row-tab]');
-                                    if (btn) openSummaryRow(btn);
+                                    if (!btn) return;
+                                    if (btn.classList.contains('is-active')) { toggleSummaryShows(btn); return; }
+                                    var box = btn.closest('.setlist').querySelector('.summary-row-shows');
+                                    if (box) box.hidden = true;
+                                    openSummaryRow(btn);
                                 });
                                 // Setlists で開いていた段のまま Summary を開く（その段の Summary が無ければ今のまま）
                                 document.addEventListener('live-tab-opened', function (e) {

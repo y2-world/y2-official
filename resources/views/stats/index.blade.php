@@ -207,41 +207,8 @@
                         </div>
                     </div>
 
-                    <!-- Shows by Year Section -->
-                    <div class="stats-section visible">
-                        <h2 class="section-title">
-                            <i class="fas fa-calendar-alt"></i> Shows by Year
-    <span class="section-title-desc">参加したライブが多かった年</span></h2>
-                        <div class="stats-table-container">
-                            <table class="stats-table has-bar-indicator">
-                                <thead>
-                                    <tr>
-                                        <th>Year</th>
-                                        <th class="count-col">Shows</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse($yearStats as $yearStat)
-                                    <tr>
-                                        <td class="year-col"><a href="{{ url('/setlists/years/' . $yearStat->year) }}" class="stats-link">{{ $yearStat->year }}</a></td>
-                                        <td class="count-col">
-                                            <div class="year-bar-container">
-                                                <div class="year-bar-wrapper">
-                                                    <div class="year-bar" style="width: {{ ($yearStat->count / $yearStats->max('count')) * 100 }}%"></div>
-                                                </div>
-                                                <span class="year-count">{{ $yearStat->count }}</span>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    @empty
-                                    <tr class="table-empty-row">
-                                        <td colspan="2">まだ参加したライブが記録されていません。</td>
-                                    </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+                    {{-- Recap：年ごとのカード（Shows by Year の表をまとめた） --}}
+                    @include('stats._recap_cards', ['recapYears' => $recapYears ?? [], 'recapUrl' => fn ($y) => route('recap.yuki', $y)])
 
                     <!-- Shows by Month Section -->
                     <div class="stats-section visible">

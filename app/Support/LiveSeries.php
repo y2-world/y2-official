@@ -463,6 +463,11 @@ class LiveSeries
         // 年数は Database の Stats と同じく小数1桁（日付の差）
         $years = fn ($from, $to) => round((strtotime((string) $to) - strtotime((string) $from)) / 86400 / 365.25, 1);
         $latest = max(array_map(fn ($index) => (string) $rows[$index]['date1'], array_unique(array_merge(...array_values($played)))));
+        // その回で、その曲を DOUBLE ENCORE（弾き語り）で演奏したか（福山雅治の回だけ）：'double'（DOUBLE ENCORE でだけ）・'both'（通常でも）・null。
+        // 各欄で回の名前の後にギター（とマイク）を付けるため（Database の Stats・ライブのページと同じ印）
+        $mark = fn ($songId, $index) => isset($units['tours']['doubleEncore'][$songId][$index])
+            ? (isset($units['tours']['songsNoDoubleEncore'][$songId][$index]) ? 'both' : 'double') : null;
+        $withMark = fn ($row, $songId, $index) => $row + ['mark' => $mark($songId, $index)];
         $returns = $dormant = $onlyOnce = [];
         foreach ($played as $songId => $indexes) {
             // 1曲1行（Database の Stats と同じく、いちばん長くあいたところ。前の回の最終日から次の回の初日まで。同じ年数なら先のほう）
@@ -471,7 +476,7 @@ class LiveSeries
                 $prev = $rows[$indexes[$i - 1]];
                 $gap = $years($prev['date2'] ?? $prev['date1'], $rows[$indexes[$i]]['date1']);
                 if (!$best || $gap > $best['years']) {
-                    $best = ['song_id' => $songId, 'title' => $titles[$songId], 'years' => $gap, 'from' => $rows[$indexes[$i - 1]], 'to' => $rows[$indexes[$i]]];
+                    $best = ['song_id' => $songId, 'title' => $titles[$songId], 'years' => $gap, 'from' => $withMark($rows[$indexes[$i - 1]], $songId, $indexes[$i - 1]), 'to' => $withMark($rows[$indexes[$i]], $songId, $indexes[$i])];
                 }
             }
             if ($best) {
@@ -481,16 +486,43 @@ class LiveSeries
             $last = $rows[end($indexes)];
             $idle = $years($last['date1'], $latest);
             if ($idle >= 1) {
-                $dormant[] = ['song_id' => $songId, 'title' => $titles[$songId], 'years' => $idle, 'last' => $last, 'count' => count($indexes)];
+                $dormant[] = ['song_id' => $songId, 'title' => $titles[$songId], 'years' => $idle, 'last' => $withMark($last, $songId, end($indexes)), 'count' => count($indexes)];
             }
             if (count($indexes) === 1) {
-                $onlyOnce[] = ['song_id' => $songId, 'title' => $titles[$songId], 'row' => $rows[$indexes[0]], 'position' => $positions[$indexes[0]][$songId] ?? PHP_INT_MAX];
+                $onlyOnce[] = ['song_id' => $songId, 'title' => $titles[$songId], 'row' => $rows[$indexes[0]], 'position' => $positions[$indexes[0]][$songId] ?? PHP_INT_MAX, 'mark' => $mark($songId, $indexes[0])];
+            }
+        }
+        // 「DOUBLE ENCOREを除く」（福山雅治のシリーズだけ）：DOUBLE ENCORE（弾き語り）で演奏した回を数えずに決めた Long-Awaited Returns（Database の Stats と同じ決まり）
+        $returnsNoDouble = [];
+        if ($hikigatari) {
+            foreach ($units['tours']['songsNoDoubleEncore'] as $songId => $byIndex) {
+                $indexes = array_keys($byIndex);
+                sort($indexes);
+                $best = null;
+                for ($i = 1; $i < count($indexes); $i++) {
+                    $prev = $rows[$indexes[$i - 1]];
+                    $gap = $years($prev['date2'] ?? $prev['date1'], $rows[$indexes[$i]]['date1']);
+                    if (!$best || $gap > $best['years']) {
+                        $best = ['song_id' => $songId, 'title' => $titles[$songId], 'years' => $gap, 'from' => $withMark($rows[$indexes[$i - 1]], $songId, $indexes[$i - 1]), 'to' => $withMark($rows[$indexes[$i]], $songId, $indexes[$i])];
+                    }
+                }
+                if ($best) {
+                    $returnsNoDouble[] = $best;
+                }
             }
         }
         // Long-Awaited Returns はシリーズでは3年以上（毎年の回の間の1年は久しぶりではないため）。Database の Stats と同じく50曲まで
         $returns = array_filter($returns, fn ($r) => $r['years'] >= 3);
         usort($returns, fn ($a, $b) => $b['years'] <=> $a['years']);
         $returns = array_slice($returns, 0, 50);
+        $returnsNoDouble = array_filter($returnsNoDouble, fn ($r) => $r['years'] >= 3);
+        usort($returnsNoDouble, fn ($a, $b) => $b['years'] <=> $a['years']);
+        $returnsNoDouble = array_slice($returnsNoDouble, 0, 50);
+        // 除かない一覧と同じなら出さない（チェックを出さない）
+        $sameReturns = fn ($a, $b) => array_map(fn ($r) => $r['song_id'] . '|' . $r['from']['url'] . '|' . $r['to']['url'], $a) === array_map(fn ($r) => $r['song_id'] . '|' . $r['from']['url'] . '|' . $r['to']['url'], $b);
+        if (!$hikigatari || $sameReturns($returns, $returnsNoDouble)) {
+            $returnsNoDouble = null;
+        }
         usort($dormant, fn ($a, $b) => $b['years'] <=> $a['years']);
         // シングルのみ（Database の Stats と同じく、シングルの表題曲だけ。シリーズに出たアーティストのシングル）
         $singles = [];
@@ -518,7 +550,7 @@ class LiveSeries
             }
             $years = round((strtotime((string) $first['date1']) - strtotime($released[$songId])) / 86400 / 365.25, 1);
             if ($years >= 1) {
-                $lateDebuts[] = ['song_id' => $songId, 'title' => $titles[$songId], 'released' => $released[$songId], 'first' => $first, 'years' => $years];
+                $lateDebuts[] = ['song_id' => $songId, 'title' => $titles[$songId], 'released' => $released[$songId], 'first' => $withMark($first, $songId, $indexes[0]), 'years' => $years];
             }
         }
         usort($lateDebuts, fn ($a, $b) => $b['years'] <=> $a['years']);
@@ -572,6 +604,7 @@ class LiveSeries
             // 公演が1つずつしかなければ並べても意味が無いので出さない
             'tourShows' => ($showCounts[0]['count'] ?? 0) >= 2 ? array_slice($showCounts, 0, 25) : [],
             'returns' => $returns,
+            'returnsNoDouble' => $returnsNoDouble,
             'dormant' => $dormant,
             'dormantSingles' => $dormantSingles,
             'onlyOnce' => $onlyOnce,

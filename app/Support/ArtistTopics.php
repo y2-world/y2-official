@@ -91,18 +91,7 @@ class ArtistTopics
         if ($this->userArtist || $this->artistId !== EncoreBlocks::HIKIGATARI_ARTIST_ID || !$this->setlistsComplete() || empty($this->setlistsByTour[$show['tour_id'] ?? 0])) {
             return null;
         }
-        if ($this->toursBySongNoDouble === null) {
-            $this->toursBySongNoDouble = [];
-            foreach ($this->setlistsByTour as $tourId => $patterns) {
-                foreach ($patterns as $pattern) {
-                    foreach (array_merge($pattern->setlist ?? [], EncoreBlocks::withoutDoubleEncore($pattern->encore ?? [])) as $item) {
-                        if ($this->isSong($item)) {
-                            $this->toursBySongNoDouble[$this->itemSongId($item)][$tourId] = true;
-                        }
-                    }
-                }
-            }
-        }
+        $this->buildToursBySongNoDouble();
         $show = $this->splitShow($show);
         $returns = [];
         foreach (array_unique($show['song_ids']) as $songId) {
@@ -118,12 +107,29 @@ class ArtistTopics
                 }
             }
             if ($prev !== null && ($years = self::years(substr($this->tours[$prev]->date2 ?? $this->tours[$prev]->date1, 0, 10), $show['date'])) >= 1) {
-                $returns[] = ['song_id' => $songId] + $this->heardTitle($show, $songId) + ['years' => $years, 'previous' => $this->tourInfo($prev), 'date' => $show['date'], 'show' => $show['title'] ?? '', 'show_url' => $show['url'] ?? null];
+                $returns[] = ['song_id' => $songId] + $this->heardTitle($show, $songId) + ['years' => $years, 'previous' => $this->tourInfo($prev), 'date' => $show['date'], 'show' => $show['title'] ?? '', 'show_url' => $show['url'] ?? null] + $this->previousHikigatari($prev, $songId);
             }
         }
         usort($returns, fn ($a, $b) => $b['years'] <=> $a['years']);
 
         return $returns;
+    }
+
+    private function buildToursBySongNoDouble(): void
+    {
+        if ($this->toursBySongNoDouble !== null) {
+            return;
+        }
+        $this->toursBySongNoDouble = [];
+        foreach ($this->setlistsByTour as $tourId => $patterns) {
+            foreach ($patterns as $pattern) {
+                foreach (array_merge($pattern->setlist ?? [], EncoreBlocks::withoutDoubleEncore($pattern->encore ?? [])) as $item) {
+                    if ($this->isSong($item)) {
+                        $this->toursBySongNoDouble[$this->itemSongId($item)][$tourId] = true;
+                    }
+                }
+            }
+        }
     }
 
     private function artistColumn(): string
@@ -164,6 +170,36 @@ class ArtistTopics
     private function itemSongId(array $item): int
     {
         return $this->splitTitles ? SeparateTitles::idFor((int) $item['song'], $item['alternative_title'] ?? null) : (int) $item['song'];
+    }
+
+    // ツアーごとの [DOUBLE ENCORE で演奏した曲, 通常で演奏した曲]（previousHikigatari 用。使うときに作る）
+    private array $hikigatariByTour = [];
+
+    // そのツアーで、その曲を DOUBLE ENCORE（弾き語り）で演奏したか（福山雅治だけ。ほかは null）。
+    // 'double'：DOUBLE ENCORE でだけ演奏（ツアー名の後にギター）、'both'：通常（本編・1つ目のアンコール）でも演奏（ギターとマイク）、null：DOUBLE ENCORE では演奏していない
+    public function hikigatariMark(int $tourId, int $songId): ?string
+    {
+        $this->hikigatariByTour[$tourId] ??= $this->doubleAndNormalSongs($this->setlistsByTour[$tourId] ?? []);
+        [$double, $normal] = $this->hikigatariByTour[$tourId];
+        if (!isset($double[$songId])) {
+            return null;
+        }
+
+        return isset($normal[$songId]) ? 'both' : 'double';
+    }
+
+    // Long-Awaited Returns の前のツアーでの印（ライブのページ）。prev_double：ギター、prev_both：ギターとマイク
+    private function previousHikigatari(int $tourId, int $songId): array
+    {
+        $mark = $this->hikigatariMark($tourId, $songId);
+
+        return ['prev_double' => $mark === 'double', 'prev_both' => $mark === 'both'];
+    }
+
+    // tourInfo に、その曲のそのツアーでの印（mark。hikigatariMark）を足したもの。Stats の各欄で、ツアー名の後にギター（とマイク）を付けるため
+    private function tourInfoFor(int $tourId, int $songId): array
+    {
+        return $this->tourInfo($tourId) + ['mark' => $this->hikigatariMark($tourId, $songId)];
     }
 
     private function tourInfo(int $tourId): array
@@ -218,17 +254,24 @@ class ArtistTopics
     // ===== Databaseのstats =====
 
     // 久しぶりに演奏された曲：前の演奏ツアーから次の演奏ツアーまでがいちばん空いた曲（間の年数が長い順）
-    public function revivals(int $limit = self::LIST_SIZE): array
+    // $excludeDoubleEncore：DOUBLE ENCORE（弾き語り）で演奏した回を数えない（福山雅治の「DOUBLE ENCOREを除く」。ライブのページの Long-Awaited Returns と同じ決まり）
+    public function revivals(int $limit = self::LIST_SIZE, bool $excludeDoubleEncore = false): array
     {
+        if ($excludeDoubleEncore) {
+            $this->buildToursBySongNoDouble();
+        }
         $rows = [];
         foreach (array_keys($this->toursBySong) as $songId) {
             $ids = $this->sortedTours($songId);
+            if ($excludeDoubleEncore) {
+                $ids = array_values(array_filter($ids, fn ($id) => isset($this->toursBySongNoDouble[$songId][$id])));
+            }
             $best = null;
             for ($i = 1; $i < count($ids); $i++) {
                 $prev = $this->tours[$ids[$i - 1]];
                 $gap = self::years(substr($prev->date2 ?? $prev->date1, 0, 10), substr($this->tours[$ids[$i]]->date1, 0, 10));
                 if (!$best || $gap > $best['years']) {
-                    $best = ['years' => $gap, 'from' => $this->tourInfo($ids[$i - 1]), 'to' => $this->tourInfo($ids[$i])];
+                    $best = ['years' => $gap, 'from' => $this->tourInfoFor($ids[$i - 1], $songId), 'to' => $this->tourInfoFor($ids[$i], $songId)];
                 }
             }
             if ($best && $best['years'] >= 1) {
@@ -269,7 +312,7 @@ class ArtistTopics
             if ($series < $minTours || ($singles !== null && !isset($singles[$songId]))) {
                 continue;
             }
-            $last = $this->tourInfo(end($ids));
+            $last = $this->tourInfoFor(end($ids), $songId);
             $years = self::years($last['date'], $today);
             // 1年以上演奏されていない曲だけ出す
             if ($years < 1) {
@@ -291,7 +334,7 @@ class ArtistTopics
             if (!isset($this->songs[$songId]) || empty($this->toursBySong[$songId])) {
                 continue;
             }
-            $first = $this->tourInfo($this->sortedTours($songId)[0]);
+            $first = $this->tourInfoFor($this->sortedTours($songId)[0], $songId);
             $years = self::years($released, $first['date']);
             if ($years >= 1) {
                 $rows[] = ['song_id' => $songId, 'title' => $this->songs[$songId], 'released' => $released, 'first' => $first, 'years' => $years];
@@ -334,7 +377,7 @@ class ArtistTopics
                 $ids = array_values(array_filter($ids, fn ($id) => (int) $this->tours[$id]->type === 0));
             }
             if (count($ids) === 1) {
-                $rows[] = ['song_id' => $songId, 'title' => $this->songs[$songId], 'tour' => $this->tourInfo($ids[0])];
+                $rows[] = ['song_id' => $songId, 'title' => $this->songs[$songId], 'tour' => $this->tourInfoFor($ids[0], $songId)];
             }
         }
         $positions = [];
@@ -419,6 +462,25 @@ class ArtistTopics
         return $titles;
     }
 
+    // 1つの公演（パターン）の曲ごとの印：[曲 id => 'double'（DOUBLE ENCORE でだけ演奏）| 'both'（通常でも演奏）]。DOUBLE ENCORE で演奏していない曲は入れない。
+    // 福山雅治の公演だけで使う（$heard の marks。Stats の聴いた記録の欄で、公演名の後にギター（とマイク）を付けるため）。$idOf：セトリの1曲 => 曲 id（数えない曲は null）
+    public static function showMarks(array $setlist, array $encore, callable $idOf): array
+    {
+        $double = $normal = [];
+        foreach (EncoreBlocks::doubleEncore($encore) as $item) {
+            if (($id = $idOf($item)) !== null) {
+                $double[$id] = true;
+            }
+        }
+        foreach (array_merge($setlist, EncoreBlocks::withoutDoubleEncore($encore)) as $item) {
+            if (($id = $idOf($item)) !== null) {
+                $normal[$id] = true;
+            }
+        }
+
+        return array_map(fn ($id) => isset($normal[$id]) ? 'both' : 'double', array_combine(array_keys($double), array_keys($double)));
+    }
+
     // マイページの参加記録を、$heard の形にする。$userArtist = false なら Database のパターンの記録（dbSetlist.tour を読み込んでおく）、
     // true ならマイページで作ったアーティストの記録（userSetlist.concert を読み込んでおく）。
     // マイページのアーティストの stats と、参加記録のページの「その公演の stats」で使う
@@ -437,6 +499,9 @@ class ArtistTopics
             // その公演のツアー（参加記録のページの「その公演の stats」で、このツアーより前のツアーを見るため）
             'tour_id' => $userArtist ? $setlistOf($a)->user_concert_id : $setlistOf($a)->tour_id,
             'attendance_id' => $a->id,
+            // DOUBLE ENCORE（弾き語り）で聴いた曲の印（福山雅治の公演だけ）
+            'marks' => !$userArtist && (int) optional($tourOf($a))->artist_id === EncoreBlocks::HIKIGATARI_ARTIST_ID
+                ? static::showMarks($setlistOf($a)->setlist ?? [], $setlistOf($a)->encore ?? [], fn ($s) => is_numeric($s['song'] ?? null) ? (int) $s['song'] : null) : [],
         ])->values()->all();
     }
 
@@ -587,7 +652,9 @@ class ArtistTopics
 
         // here_double_encore：このライブでは DOUBLE ENCORE（弾き語り）でだけ演奏した曲（福山雅治だけ。ライブのページの Yet to Hear のギターの印）
         // here_both：通常でも DOUBLE ENCORE でも演奏した曲（ギターとマイク。曲の一覧と同じ印）
-        return array_values(array_map(fn ($row) => $row + ['here_double_encore' => $hikigatari && !isset($normalIds[$row['song_id']]),
+        // 最後に演奏したツアーがこのライブなら、ツアー名の後の印（last_double_encore・last_both）は出さない（曲名の後の here_* と同じ印が重なるため）
+        return array_values(array_map(fn ($row) => array_merge($row, ($row['last']['id'] ?? null) === $tourId ? ['last_double_encore' => false, 'last_both' => false] : [])
+            + ['here_double_encore' => $hikigatari && !isset($normalIds[$row['song_id']]),
             'here_both' => $hikigatari && isset($normalIds[$row['song_id']], $doubleIds[$row['song_id']])],
             array_filter($this->notYetHeard($heard), fn ($row) => isset($songIds[$row['song_id']]))));
     }
@@ -796,7 +863,7 @@ class ArtistTopics
                 $prevTour = $this->tours[$prev];
                 $years = self::years(substr($prevTour->date2 ?? $prevTour->date1, 0, 10), $show['date']);
                 if ($years >= 1) {
-                    $returns[] = ['song_id' => $songId] + $title + ['years' => $years, 'previous' => $this->tourInfo($prev), 'date' => $show['date'], 'show' => $show['title'] ?? '', 'show_url' => $show['url'] ?? null];
+                    $returns[] = ['song_id' => $songId] + $title + ['years' => $years, 'previous' => $this->tourInfo($prev), 'date' => $show['date'], 'show' => $show['title'] ?? '', 'show_url' => $show['url'] ?? null] + $this->previousHikigatari($prev, $songId);
                 }
             }
             if (($ids[0] ?? null) === ($show['tour_id'] ?? null)) {
@@ -859,7 +926,7 @@ class ArtistTopics
                 $years = self::years(substr($prevTour->date2 ?? $prevTour->date1, 0, 10), $show['date']);
                 // 1年以上空いたものだけ出す（Welcome Back などと同じ）
                 if ($years >= 1 && (!isset($rows[$songId]) || $years > $rows[$songId]['years'])) {
-                    $rows[$songId] = ['song_id' => $songId] + $this->heardTitle($show, $songId) + ['years' => $years, 'date' => $show['date'], 'show' => $show['title'] ?? '', 'show_url' => $show['url'] ?? null, 'previous' => $this->tourInfo($prev)];
+                    $rows[$songId] = ['song_id' => $songId] + $this->heardTitle($show, $songId) + ['years' => $years, 'date' => $show['date'], 'show' => $show['title'] ?? '', 'show_url' => $show['url'] ?? null, 'show_mark' => $show['marks'][$songId] ?? null, 'previous' => $this->tourInfoFor($prev, $songId)];
                 }
             }
         }
@@ -885,10 +952,10 @@ class ArtistTopics
                     if ($years >= 1 && (!isset($rows[$songId]) || $years > $rows[$songId]['years'])) {
                         $rows[$songId] = ['song_id' => $songId] + $this->heardTitle($show, $songId) + ['years' => $years,
                             'from' => $last[$songId],
-                            'to' => ['date' => $show['date'], 'title' => $show['title'] ?? '', 'url' => $show['url'] ?? null]];
+                            'to' => ['date' => $show['date'], 'title' => $show['title'] ?? '', 'url' => $show['url'] ?? null, 'mark' => $show['marks'][$songId] ?? null]];
                     }
                 }
-                $last[$songId] = ['date' => $show['date'], 'title' => $show['title'] ?? '', 'url' => $show['url'] ?? null];
+                $last[$songId] = ['date' => $show['date'], 'title' => $show['title'] ?? '', 'url' => $show['url'] ?? null, 'mark' => $show['marks'][$songId] ?? null];
             }
         }
         usort($rows, fn ($a, $b) => $b['years'] <=> $a['years']);
@@ -908,7 +975,7 @@ class ArtistTopics
             }
             foreach (array_unique($show['song_ids']) as $songId) {
                 if (isset($this->songs[$songId]) && (!isset($last[$songId]) || $last[$songId]['date'] < $show['date'])) {
-                    $last[$songId] = ['date' => $show['date'], 'title' => $show['title'] ?? '', 'url' => $show['url'] ?? null, 'song' => $this->heardTitle($show, $songId)];
+                    $last[$songId] = ['date' => $show['date'], 'title' => $show['title'] ?? '', 'url' => $show['url'] ?? null, 'song' => $this->heardTitle($show, $songId), 'mark' => $show['marks'][$songId] ?? null];
                 }
             }
         }
@@ -1129,7 +1196,7 @@ class ArtistTopics
             foreach ($show['song_ids'] as $songId) {
                 if (isset($this->songs[$songId]) && !isset($first[$songId])) {
                     $first[$songId] = ['song_id' => $songId] + $this->heardTitle($show, $songId) + ['date' => $show['date'], 'show' => $show['title'] ?? '', 'show_url' => $show['url'] ?? null,
-                        'new' => $this->isNewSong($songId, $show['date'])];
+                        'show_mark' => $show['marks'][$songId] ?? null, 'new' => $this->isNewSong($songId, $show['date'])];
                 }
             }
         }
@@ -1144,7 +1211,7 @@ class ArtistTopics
 
     // そのライブの時点で新曲かどうか：ライブの1年前以降に発売された曲と、まだ発売されていなかった曲。
     // 発売日（シングル・アルバムで最初に出た日）で判定し、発売されていない曲は初めて演奏された日で判定する
-    private function isNewSong(int $songId, string $date): bool
+    public function isNewSong(int $songId, string $date): bool
     {
         $this->releaseDates ??= $this->releaseDates();
         // マイページで作ったアーティストは登録されたツアーが少なく、「初めて演奏された日」が当てにならないので、

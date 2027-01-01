@@ -2489,6 +2489,13 @@ a.plain-link:focus-visible,
     margin-bottom: 0;
 }
 
+/* シリーズのページの見出し：スマホ（見出しの段が縦に並ぶ幅）は、Stats のアイコンを見出しブロックの右下（.series-hero-icons）に出し、右の段のアイコンは隠す */
+.database-hero-icons.series-hero-icons { display: none; }
+@media (max-width: 768px) {
+    .series-header-row .series-header-icons { display: none !important; }
+    .database-hero-icons.series-hero-icons { display: flex; }
+}
+
 /* 会場名の見出し：PCは1行、スマホは長いときに折り返す */
 .venue-title { white-space: nowrap; }
 
@@ -3226,7 +3233,6 @@ html {
 
 .section-title i {
     color: #667eea;
-    margin-right: 10px;
 }
 
 /* Statistics Table */
@@ -3957,7 +3963,6 @@ html {
 
 .stats-section-title i {
     color: #667eea;
-    margin-right: 10px;
 }
 
 /* Database Stat Cards */
@@ -6150,6 +6155,53 @@ a.setlist-card:hover {
     color: #718096;
 }
 
+/* 1つの段に複数の行がある表（Long-Awaited Returns の、前のツアーが同じで印が違う曲）。縞模様と色は段（tbody）ごと、段の中の行の間は線を引かない */
+.stats-table tbody.topic-multi tr {
+    background-color: transparent;
+}
+
+.stats-table tbody.topic-multi:nth-of-type(odd) tr {
+    background-color: rgba(0, 0, 0, 0.03);
+}
+
+.stats-table tbody.topic-multi:hover tr {
+    background-color: #f8f9ff;
+}
+
+.stats-table tbody.topic-multi tr:not(:last-child) {
+    border-bottom: none;
+}
+
+.stats-table tbody.topic-multi tr:not(:last-child) td {
+    padding-bottom: 6px;
+}
+
+.stats-table tbody.topic-multi tr:not(:first-child) td {
+    padding-top: 6px;
+}
+
+/* 2行目以降は順位・年数の列が無いので、曲名・ツアー名の列が端の列の余白（24px）にならないよう、1行目と同じ余白に戻す */
+.stats-table tbody.topic-multi tr:not(:first-child) td:first-child {
+    padding-left: 15px !important;
+}
+
+.stats-table tbody.topic-multi tr:not(:first-child) td:last-child {
+    padding-right: 15px !important;
+}
+
+/* スマホの表で、1つの段の2つ目以降の曲名（Long-Awaited Returns の印ごとのまとまり）。ツアー名の段と同じ端の余白にならないよう、1つ目の曲名と同じ左の余白にする */
+@media (max-width: 768px) {
+    .stats-table-stacked tbody.stacked-item td.topic-multi-song {
+        padding: 8px 2px 2px !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .stats-table-stacked tbody.stacked-item td.topic-multi-song {
+        padding: 8px 4px 2px !important;
+    }
+}
+
 /* 1曲を2〜3段に分けて出す表（stats._stacked_row）。縞模様は1曲（tbody）ごとにし、2段目以降はつなげて見せる */
 .stats-table-stacked tbody.stacked-item tr {
     background-color: transparent !important;
@@ -7762,4 +7814,40 @@ tr.table-empty-row > td {
     font-size: 0.95rem;
     letter-spacing: 0;
     font-weight: 700;
+}
+
+/* Stats の Recap のカード：その年の公演の写真を横に並べたミックスを背景に（文字は上に重ねる） */
+.live-list-card.has-cover-mix {
+    background: #2d3748;
+    overflow: hidden;
+    isolation: isolate;
+}
+.recap-card-mix {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    display: flex;
+    pointer-events: none;
+}
+.recap-card-mix.is-4,
+.recap-card-mix.is-6 {
+    display: none;
+}
+@media (max-width: 992px) {
+    .recap-card-mix.is-8 { display: none; }
+    .recap-card-mix.is-6 { display: flex; }
+}
+@media (max-width: 480px) {
+    .recap-card-mix.is-6 { display: none; }
+    .recap-card-mix.is-4 { display: flex; }
+}
+.recap-card-mix span {
+    flex: 1;
+    background: center / cover no-repeat;
+}
+.recap-card-mix::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.6));
 }

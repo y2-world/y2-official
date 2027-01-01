@@ -80,6 +80,7 @@
     .hub-notice-icon.is-complete { background: #fdf3d4; color: #a67c00; }
     .hub-notice-icon.is-today { background: #fde8ec; color: #c53059; }
     .hub-notice-icon.is-welcome { background: #e6f0fb; color: #2b6cb0; }
+    .hub-notice-icon.is-recap { background: #fff0e0; color: #dd6b20; }
     .hub-notice-songs.is-welcome { color: #2b6cb0; }
     .hub-notice-icon.is-venue { background: #fdeaea; color: #e53e3e; }
     .hub-notice-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: #2d3748; text-decoration: none; overflow-wrap: anywhere; }

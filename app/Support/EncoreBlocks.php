@@ -16,11 +16,15 @@ class EncoreBlocks
     public const HIKIGATARI_ARTIST_ID = 5;
 
     // アンコールが1つだけなら「ENCORE」、2つ以上あれば「ENCORE 1」「ENCORE 2」…
-    // 福山雅治は2つ目以降をまとめて「DOUBLE ENCORE」と呼ぶので、「ENCORE」「DOUBLE ENCORE」にする
+    // 福山雅治は「ENCORE」「DOUBLE ENCORE」「TRIPLE ENCORE」（3つ目も統計では DOUBLE ENCORE に入れる。doubleEncore は2つ目以降）
     public static function label(int $block, int $blockCount = 1, ?int $artistId = null): string
     {
         if ($artistId === self::HIKIGATARI_ARTIST_ID) {
-            return $block >= self::DOUBLE_ENCORE ? 'DOUBLE ENCORE' : 'ENCORE';
+            return match (true) {
+                $block >= 2 => 'TRIPLE ENCORE',
+                $block >= self::DOUBLE_ENCORE => 'DOUBLE ENCORE',
+                default => 'ENCORE',
+            };
         }
 
         return $blockCount > 1 ? 'ENCORE ' . ($block + 1) : 'ENCORE';

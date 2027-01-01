@@ -2,7 +2,7 @@
      演奏されたツアーの数が多い順のランキング（同じ数が続くときは順位を出さない）。最初は10曲、残りは Show More。PC は列に、スマホは段に分けて出す（_topics_listener と同じ見た目）。
      曲のリンクは楽曲ページの Live Performances のタブ（まだ聴いていないので、参加記録のタブ ?tab= では開かない）。
      福山雅治（$topicNotYetHeardNoDoubleEncore がある）は、最初は DOUBLE ENCORE（弾き語り）で演奏した公演を数えない一覧。「DOUBLE ENCOREを含める」にチェックを付けると含めた一覧に切り替え、
-     最後の演奏が DOUBLE ENCORE だけだった曲には (DOUBLE ENCORE) と付ける --}}
+     最後のツアーで DOUBLE ENCORE だけだった曲はツアー名の後にギター、通常でも演奏していればギターとマイク（ライブのページの Yet to Hear と同じ印） --}}
 @php
     $topicNotYetHeard = $topicNotYetHeard ?? [];
     // 一覧は「DOUBLE ENCORE を含めるか（include / exclude）-イベントを数えるか（ev / noev）」ごと
@@ -32,7 +32,7 @@
     $notHeardTourUrl = $topicTourUrl ?? fn ($id) => route('live.show', $id);
     $notHeardSong = fn ($row) => '<a href="' . e($notHeardSongUrl($row['song_id'])) . '" class="stats-link">' . e($row['title']) . '</a>';
     $notHeardLast = fn ($row) => e(substr($row['last']['date'], 0, 4)) . ' - <a href="' . e($notHeardTourUrl($row['last']['id'])) . '" class="stats-link">' . e($row['last']['title']) . '</a>'
-        . (!empty($row['last_double_encore']) ? ' (DOUBLE ENCORE)' : '');
+        . (!empty($row['last_double_encore']) || !empty($row['last_both']) ? '&nbsp;' . view('songs._hikigatari_icons', ['normal' => !empty($row['last_both'])])->render() : '');
     $notHeardRank = function (array $list, int $index) {
         if ($index > 0 && $list[$index - 1]['count'] === $list[$index]['count']) {
             return '';

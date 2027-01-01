@@ -18,6 +18,8 @@
     // スマホ：参加した公演のタイトル（リンク先があればリンクに）。Recent First Listens は日付を右端に出すのでこちら。
     // Welcome Back・Long-Awaited Returns I Heard はスマホでも「年 - タイトル」（$topicShowLink）
     $topicShowTitle = fn ($title, $url) => $url ? '<a href="' . e($url) . '" class="stats-link">' . e($title) . '</a>' : e($title);
+    // DOUBLE ENCORE（弾き語り）で演奏した曲は、公演名・ツアー名の後にギター、通常でも演奏していればギターとマイク（福山雅治だけ。行った公演のセトリ・前のツアーで決めた mark。ライブのページと同じ印）
+    $topicMark = fn ($mark) => $mark ? '&nbsp;' . view('songs._hikigatari_icons', ['normal' => $mark === 'both'])->render() : '';
     // 曲・ツアーのリンク先は $topicSongUrl / $topicTourUrl（ID => URL）で変えられる（マイページで作ったアーティストではマイページのページへ）。渡さなければ Database
     $topicSongUrl ??= fn ($id) => url('/database/songs/' . $id);
     $topicTourUrl ??= fn ($id) => route('live.show', $id);
@@ -69,7 +71,7 @@
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
                     <td class="song-title">{!! $topicSongLinkMarked($row) !!}</td>
                     @if ($topicShowArtist)<td class="topic-artist">{!! $topicArtistCell($row) !!}</td>@endif
-                    <td style="font-size: 0.85em;">@if (!empty($row['show_url']))<a href="{{ $row['show_url'] }}" class="stats-link">{{ $row['show'] }}</a>@else{{ $row['show'] }}@endif</td>
+                    <td style="font-size: 0.85em;">@if (!empty($row['show_url']))<a href="{{ $row['show_url'] }}" class="stats-link">{{ $row['show'] }}</a>@else{{ $row['show'] }}@endif{!! $topicMark($row['show_mark'] ?? null) !!}</td>
                     <td class="count-col"><span class="count-badge">{{ date('Y.m.d', strtotime($row['date'])) }}</span></td>
                 </tr>
                 @endforeach
@@ -82,7 +84,7 @@
                 @foreach ($rows as $index => $row)
                     {{-- 日付はバッジに入りきらないので、右端に小さく出す --}}
                     @include('stats._stacked_row', ['rank' => null, 'song' => $topicSongLinkMarked($row), 'artist' => $topicShowArtist ? $topicArtistCell($row) : null, 'showArtist' => $topicShowArtist,
-                        'lines' => [['tour' => $topicShowTitle($row['show'], $row['show_url'] ?? null)]], 'badge' => null, 'rightText' => date('Y.m.d', strtotime($row['date'])),
+                        'lines' => [['tour' => $topicShowTitle($row['show'], $row['show_url'] ?? null) . $topicMark($row['show_mark'] ?? null)]], 'badge' => null, 'rightText' => date('Y.m.d', strtotime($row['date'])),
                         'kind' => 'recent-' . $kind, 'hidden' => $kind !== $recentDefault, 'more' => $index >= 10, 'kindHidden' => $kind !== $recentDefault])
                 @endforeach
             @endforeach
@@ -123,7 +125,7 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
                     <td class="rank-col">{!! $topicRank($topicWelcomeBack, $index, 'years') !!}</td>
                     <td class="song-title">{!! $topicSongLink($row) !!}</td>
                     @if ($topicShowArtist)<td class="topic-artist">{!! $topicArtistCell($row) !!}</td>@endif
-                    <td style="font-size: 0.85em;">{!! $topicShowLink($row['from']['date'], $row['from']['title'], $row['from']['url'] ?? null) !!}<br>→ {!! $topicShowLink($row['to']['date'], $row['to']['title'], $row['to']['url'] ?? null) !!}</td>
+                    <td style="font-size: 0.85em;">{!! $topicShowLink($row['from']['date'], $row['from']['title'], $row['from']['url'] ?? null) . $topicMark($row['from']['mark'] ?? null) !!}<br>→ {!! $topicShowLink($row['to']['date'], $row['to']['title'], $row['to']['url'] ?? null) . $topicMark($row['to']['mark'] ?? null) !!}</td>
                     <td class="count-col"><span class="count-badge">{{ number_format($row['years'], 1) }}年</span></td>
                 </tr>
                 @endforeach
@@ -133,7 +135,7 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
             @include('stats._stacked_head', ['hasRank' => true, 'badgeLabel' => 'Years', 'showArtist' => $topicShowArtist])
             @foreach ($topicWelcomeBack as $index => $row)
                 @include('stats._stacked_row', ['rank' => $topicRank($topicWelcomeBack, $index, 'years'), 'song' => $topicSongLink($row), 'artist' => $topicShowArtist ? $topicArtistCell($row) : null, 'showArtist' => $topicShowArtist,
-                    'lines' => [['tour' => $topicShowLink($row['from']['date'], $row['from']['title'], $row['from']['url'] ?? null)], ['tour' => '→ ' . $topicShowLink($row['to']['date'], $row['to']['title'], $row['to']['url'] ?? null)]], 'badge' => number_format($row['years'], 1) . '年', 'more' => $index >= 10])
+                    'lines' => [['tour' => $topicShowLink($row['from']['date'], $row['from']['title'], $row['from']['url'] ?? null) . $topicMark($row['from']['mark'] ?? null)], ['tour' => '→ ' . $topicShowLink($row['to']['date'], $row['to']['title'], $row['to']['url'] ?? null) . $topicMark($row['to']['mark'] ?? null)]], 'badge' => number_format($row['years'], 1) . '年', 'more' => $index >= 10])
             @endforeach
         </table>
         @include('stats._show_more', ['count' => count($topicWelcomeBack)])
@@ -154,8 +156,8 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
                     <td class="rank-col">{!! $topicRank($topicHeardRevivals, $index, 'years') !!}</td>
                     <td class="song-title">{!! $topicSongLink($row) !!}</td>
                     @if ($topicShowArtist)<td class="topic-artist">@if (isset($topicArtistUrl, $row['artist_id']))<a href="{{ $topicArtistUrl($row['artist_id']) }}" class="stats-link">{{ $row['artist'] }}</a>@else{{ $row['artist'] ?? '' }}@endif</td>@endif
-                    <td style="font-size: 0.85em;">{{ substr($row['previous']['date'], 0, 4) }} / <a href="{{ $topicTourUrl($row['previous']['id']) }}" class="stats-link">{{ $row['previous']['title'] }}</a><br>
-                        → {!! $topicShowLink($row['date'], $row['show'], $row['show_url'] ?? null) !!}</td>
+                    <td style="font-size: 0.85em;">{{ substr($row['previous']['date'], 0, 4) }} / <a href="{{ $topicTourUrl($row['previous']['id']) }}" class="stats-link">{{ $row['previous']['title'] }}</a>{!! $topicMark($row['previous']['mark'] ?? null) !!}<br>
+                        → {!! $topicShowLink($row['date'], $row['show'], $row['show_url'] ?? null) . $topicMark($row['show_mark'] ?? null) !!}</td>
                     <td class="count-col"><span class="count-badge">{{ number_format($row['years'], 1) }}年</span></td>
                 </tr>
                 @endforeach
@@ -165,7 +167,7 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
             @include('stats._stacked_head', ['hasRank' => true, 'badgeLabel' => 'Years', 'showArtist' => $topicShowArtist])
             @foreach ($topicHeardRevivals as $index => $row)
                 @include('stats._stacked_row', ['rank' => $topicRank($topicHeardRevivals, $index, 'years'), 'song' => $topicSongLink($row), 'artist' => $topicShowArtist ? $topicArtistCell($row) : null, 'showArtist' => $topicShowArtist,
-                    'lines' => [['tour' => $topicShowLink($row['previous']['date'], $row['previous']['title'], $topicTourUrl($row['previous']['id']))], ['tour' => '→ ' . $topicShowLink($row['date'], $row['show'], $row['show_url'] ?? null)]], 'badge' => number_format($row['years'], 1) . '年', 'more' => $index >= 10])
+                    'lines' => [['tour' => $topicShowLink($row['previous']['date'], $row['previous']['title'], $topicTourUrl($row['previous']['id'])) . $topicMark($row['previous']['mark'] ?? null)], ['tour' => '→ ' . $topicShowLink($row['date'], $row['show'], $row['show_url'] ?? null) . $topicMark($row['show_mark'] ?? null)]], 'badge' => number_format($row['years'], 1) . '年', 'more' => $index >= 10])
             @endforeach
         </table>
         @include('stats._show_more', ['count' => count($topicHeardRevivals)])
@@ -187,7 +189,7 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
                     <td class="rank-col">{!! $topicRank($topicPersonalDormant, $index, 'years') !!}</td>
                     <td class="song-title">{!! $topicSongLink($row) !!}</td>
                     @if ($topicShowArtist)<td class="topic-artist">{!! $topicArtistCell($row) !!}</td>@endif
-                    <td style="font-size: 0.85em;">{!! $topicShowLink($row['last']['date'], $row['last']['title'], $row['last']['url'] ?? null) !!}</td>
+                    <td style="font-size: 0.85em;">{!! $topicShowLink($row['last']['date'], $row['last']['title'], $row['last']['url'] ?? null) . $topicMark($row['last']['mark'] ?? null) !!}</td>
                     <td class="count-col"><span class="count-badge">{{ number_format($row['years'], 1) }}年</span></td>
                 </tr>
                 @endforeach
@@ -197,7 +199,7 @@ document.getElementById('recentFirstExcludeNew')?.addEventListener('change', fun
             @include('stats._stacked_head', ['hasRank' => true, 'badgeLabel' => 'Years', 'showArtist' => $topicShowArtist])
             @foreach ($topicPersonalDormant as $index => $row)
                 @include('stats._stacked_row', ['rank' => $topicRank($topicPersonalDormant, $index, 'years'), 'song' => $topicSongLink($row), 'artist' => $topicShowArtist ? $topicArtistCell($row) : null, 'showArtist' => $topicShowArtist,
-                    'lines' => [['tour' => $topicShowLink($row['last']['date'], $row['last']['title'], $row['last']['url'] ?? null)]], 'badge' => number_format($row['years'], 1) . '年', 'more' => $index >= 10])
+                    'lines' => [['tour' => $topicShowLink($row['last']['date'], $row['last']['title'], $row['last']['url'] ?? null) . $topicMark($row['last']['mark'] ?? null)]], 'badge' => number_format($row['years'], 1) . '年', 'more' => $index >= 10])
             @endforeach
         </table>
         @include('stats._show_more', ['count' => count($topicPersonalDormant)])

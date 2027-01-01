@@ -13,7 +13,9 @@
     $topicSongUrl ??= fn ($id) => url('/database/songs/' . $id);
     $topicTourUrl ??= fn ($id) => route('live.show', $id);
     $topicSongLink = fn ($row) => '<a href="' . e($topicSongUrl($row['song_id'])) . '" class="stats-link">' . e($row['title']) . '</a>';
-    $topicTourLink = fn ($tour) => '<a href="' . e($topicTourUrl($tour['id'])) . '" class="stats-link">' . e($tour['title']) . '</a>';
+    // そのツアーで DOUBLE ENCORE（弾き語り）で演奏した曲は、ツアー名の後にギター、通常でも演奏していればギターとマイク（福山雅治だけ。ツアーの mark。ライブのページと同じ印）
+    $topicMark = fn ($mark) => $mark ? '&nbsp;' . view('songs._hikigatari_icons', ['normal' => $mark === 'both'])->render() : '';
+    $topicTourLink = fn ($tour) => '<a href="' . e($topicTourUrl($tour['id'])) . '" class="stats-link">' . e($tour['title']) . '</a>' . $topicMark($tour['mark'] ?? null);
     $topicYear = fn ($date) => e(substr($date, 0, 4));
     // PC：「1992 - ツアー名」の形で、ツアー名だけをリンクにする
     $topicTourLine = fn ($tour) => '<span style="font-size: 0.85em;">' . $topicYear($tour['date']) . ' - ' . $topicTourLink($tour) . '</span>';
@@ -22,34 +24,56 @@
     $topicTourWithYear = fn ($tour) => $topicYear($tour['date']) . ' - ' . $topicTourLink($tour);
 @endphp
 
+@php
+    // 「DOUBLE ENCOREを除く」（福山雅治だけ）：DOUBLE ENCORE（弾き語り）で演奏した回を数えずに決めた一覧。除かない一覧と違うときだけチェックを出す（最初は除かない）
+    $revivalsKey = fn ($rows) => array_map(fn ($row) => $row['song_id'] . '|' . $row['from']['id'] . '|' . $row['to']['id'], $rows);
+    $revivalsLists = ['all' => $topicRevivals];
+    if (isset($topicRevivalsNoDouble) && $revivalsKey($topicRevivalsNoDouble) !== $revivalsKey($topicRevivals)) {
+        $revivalsLists['nodouble'] = $topicRevivalsNoDouble;
+    }
+@endphp
 @if (count($topicRevivals))
 {{-- 50曲まで出し、最初は10曲だけ見せる（残りは Show More で開く） --}}
 <div class="stats-section visible" id="topicRevivalsSection">
-    <h2 class="section-title"><i class="fas fa-rotate-left"></i> Long-Awaited Returns
-    <span class="section-title-desc">前の演奏から長い間をおいて、久しぶりに演奏された曲</span></h2>
+    <div class="section-title-wrapper" style="flex-direction: column; align-items: center; gap: 10px;">
+        <h2 class="section-title" style="text-align: center;"><i class="fas fa-rotate-left"></i> Long-Awaited Returns
+        <span class="section-title-desc">前の演奏から長い間をおいて、久しぶりに演奏された曲</span></h2>
+        @if (isset($revivalsLists['nodouble']))
+        <div class="unique-tour-toggle" style="margin-left: 0;">
+            <label class="unique-tour-label">
+                <input type="checkbox" class="unique-tour-checkbox" id="revivalsNoDouble" autocomplete="off">
+                <span class="unique-tour-text">DOUBLE ENCOREを除く</span>
+            </label>
+        </div>
+        @endif
+    </div>
     <div class="stats-table-container">
         <table class="stats-table topic-pc">
             <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Title</th><th class="count-col">Years</th></tr></thead>
-            <tbody>
-                @foreach ($topicRevivals as $index => $row)
+            @foreach ($revivalsLists as $kind => $rows)
+            <tbody data-kind="{{ $kind }}" @if ($kind !== 'all') style="display: none;" @endif>
+                @foreach ($rows as $index => $row)
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
-                    <td class="rank-col">{!! $topicRank($topicRevivals, $index, 'years') !!}</td>
+                    <td class="rank-col">{!! $topicRank($rows, $index, 'years') !!}</td>
                     <td class="song-title">{!! $topicSongLink($row) !!}</td>
                     <td>{!! $topicTourLine($row['from']) !!}<br>→ {!! $topicTourLine($row['to']) !!}</td>
                     <td class="count-col"><span class="count-badge">{{ $topicYears($row) }}</span></td>
                 </tr>
                 @endforeach
             </tbody>
+            @endforeach
         </table>
         <table class="stats-table stats-table-stacked topic-sp">
             @include('stats._stacked_head', ['hasRank' => true, 'badgeLabel' => 'Years', 'showArtist' => false])
-            @foreach ($topicRevivals as $index => $row)
-                @include('stats._stacked_row', ['rank' => $topicRank($topicRevivals, $index, 'years'), 'song' => $topicSongLink($row), 'artist' => null, 'showArtist' => false,
-                    'lines' => [['tour' => $topicTourWithYear($row['from'])], ['tour' => '→ ' . $topicTourWithYear($row['to'])]], 'badge' => $topicYears($row), 'more' => $index >= 10])
+            @foreach ($revivalsLists as $kind => $rows)
+                @foreach ($rows as $index => $row)
+                    @include('stats._stacked_row', ['rank' => $topicRank($rows, $index, 'years'), 'song' => $topicSongLink($row), 'artist' => null, 'showArtist' => false,
+                        'lines' => [['tour' => $topicTourWithYear($row['from'])], ['tour' => '→ ' . $topicTourWithYear($row['to'])]], 'badge' => $topicYears($row), 'kind' => $kind, 'hidden' => $kind !== 'all', 'more' => $index >= 10])
+                @endforeach
             @endforeach
         </table>
-        @if (count($topicRevivals) > 10)
-        <div class="show-more-container">
+        @if (max(array_map('count', $revivalsLists)) > 10)
+        <div class="show-more-container" id="revivalsShowMoreContainer">
             <button type="button" class="show-more-btn" id="revivalsShowMore">
                 Show More <i class="fas fa-chevron-down"></i>
             </button>
@@ -60,16 +84,29 @@
 <script>
 (function () {
     var section = document.getElementById('topicRevivalsSection');
+    var noDouble = document.getElementById('revivalsNoDouble');
     var button = document.getElementById('revivalsShowMore');
-    if (!button) return;
     var expanded = false;
-    // PCの表の行と、スマホの表の1曲ぶん（tbody）の両方を開け閉めする
-    button.addEventListener('click', function () {
-        expanded = !expanded;
-        section.querySelectorAll('[data-more]').forEach(function (el) { el.style.display = expanded ? '' : 'none'; });
-        button.classList.toggle('expanded', expanded);
-        button.innerHTML = expanded ? 'Show Less <i class="fas fa-chevron-up"></i>' : 'Show More <i class="fas fa-chevron-down"></i>';
-    });
+    var counts = @json(array_map('count', $revivalsLists));
+    // 選んでいる一覧（全部 / DOUBLE ENCOREを除く）と、開いているかどうかに合わせて、PCの表とスマホの表の両方を出し分ける（Long Time No Play と同じ）
+    function render() {
+        var kind = noDouble && noDouble.checked ? 'nodouble' : 'all';
+        section.querySelectorAll('.topic-pc tbody[data-kind]').forEach(function (tbody) {
+            tbody.style.display = tbody.dataset.kind === kind ? '' : 'none';
+            tbody.querySelectorAll('tr[data-more]').forEach(function (tr) { tr.style.display = expanded ? '' : 'none'; });
+        });
+        section.querySelectorAll('.topic-sp tbody.stacked-item[data-kind]').forEach(function (tbody) {
+            tbody.style.display = tbody.dataset.kind === kind && (expanded || !tbody.dataset.more) ? '' : 'none';
+        });
+        if (button) {
+            document.getElementById('revivalsShowMoreContainer').style.display = counts[kind] > 10 ? '' : 'none';
+            button.classList.toggle('expanded', expanded);
+            button.innerHTML = expanded ? 'Show Less <i class="fas fa-chevron-up"></i>' : 'Show More <i class="fas fa-chevron-down"></i>';
+        }
+    }
+    if (noDouble) noDouble.addEventListener('change', render);
+    if (button) button.addEventListener('click', function () { expanded = !expanded; render(); });
+    render();
 })();
 </script>
 @endif
@@ -190,7 +227,9 @@
     $topicOnlyOnceTours ??= $topicOnlyOnce;
     // ツアーごとにまとめる（新しいツアーから。曲はセットリストの順）。all：全部のライブで数えたもの / tours：種類が「ツアー」のライブだけで数えたもの
     $onlyOnceGroups = fn ($rows) => collect($rows)->groupBy(fn ($row) => $row['tour']['id'])
-        ->map(fn ($rows) => ['tour' => $rows->first()['tour'], 'songs' => $rows->values()->all()])->values()->all();
+        ->map(fn ($rows) => ['tour' => array_diff_key($rows->first()['tour'], ['mark' => true]), 'songs' => $rows->values()->all()])->values()->all();
+    // ツアーが1行に1つで曲が並ぶので、印はツアー名の後ではなく曲名の後に付ける
+    $onlyOnceSong = fn ($row) => $topicSongLink($row) . $topicMark($row['tour']['mark'] ?? null);
     $onlyOnceLists = ['all' => $onlyOnceGroups($topicOnlyOnce), 'tours' => $onlyOnceGroups($topicOnlyOnceTours)];
     // ツアーだけで数えても変わらない・0曲になるときは、チェックを出さない
     $onlyOnceShowToggle = count($onlyOnceLists['tours']) && $onlyOnceLists['tours'] != $onlyOnceLists['all'];
@@ -221,7 +260,7 @@
                 <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
                     {{-- ツアーが1列目の主役なので、ほかの表（$topicTourLine は 0.85em）より小さくせず、ふつうの大きさで出す --}}
                     <td>{!! $topicTourWithYear($group['tour']) !!}</td>
-                    <td class="song-title">{!! implode('<br>', array_map($topicSongLink, $group['songs'])) !!}</td>
+                    <td class="song-title">{!! implode('<br>', array_map($onlyOnceSong, $group['songs'])) !!}</td>
                     <td class="count-col"><span class="count-badge">{{ count($group['songs']) }}</span></td>
                 </tr>
                 @endforeach
@@ -239,7 +278,7 @@
                         <td class="count-col" rowspan="2"><span class="count-badge">{{ count($group['songs']) }}</span></td>
                     </tr>
                     <tr class="stacked-sub">
-                        <td class="song-title only-once-songs">{!! implode('<br>', array_map($topicSongLink, $group['songs'])) !!}</td>
+                        <td class="song-title only-once-songs">{!! implode('<br>', array_map($onlyOnceSong, $group['songs'])) !!}</td>
                     </tr>
                 </tbody>
                 @endforeach

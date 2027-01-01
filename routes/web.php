@@ -50,6 +50,8 @@ Route::prefix('setlists')->group(function () {
 
     Route::get('years', [YearController::class, 'index']);
     Route::get('years/{year}', [YearController::class, 'show']);
+    // Yuki の1年の Recap（年のページの Stats のアイコンから）
+    Route::get('years/{year}/recap', [\App\Http\Controllers\RecapController::class, 'yuki'])->name('recap.yuki')->whereNumber('year');
     // 他の年関連のルートもここに追加する
 });
 Route::prefix('database')->group(function () {
@@ -166,6 +168,9 @@ Route::prefix('mypage')->name('mypage.')->group(function () {
         Route::get('users/{user}/stats', [MyPageController::class, 'show'])->name('users.stats');
         Route::get('stats/map', [MyPageController::class, 'map'])->name('stats.map');
         Route::get('users/{user}/stats/map', [MyPageController::class, 'showMap'])->name('users.stats.map');
+        // 自分の1年の Recap（年の最後の通知から）
+        Route::get('recap/{year}', [\App\Http\Controllers\RecapController::class, 'mine'])->name('recap')->whereNumber('year');
+        Route::get('users/{user}/recap/{year}', [\App\Http\Controllers\RecapController::class, 'user'])->name('users.recap')->whereNumber('year');
         // Venue Map のパネルのチェック（ライブ以外で行った場所）
         Route::post('stats/map/visited', [MyPageController::class, 'toggleVisitedPlace'])->name('stats.map.visited');
 

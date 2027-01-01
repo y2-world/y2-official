@@ -112,6 +112,24 @@ class NoticePushes
         return $sent;
     }
 
+    // 1年の Recap が届いたことを全員に（ベルの一覧に残す記録と、ブラウザの通知）。同じ年は1回だけ。送った数を返す
+    public static function sendRecap(int $year, bool $dry = false): array
+    {
+        $users = ExternalUser::orderBy('id')->get();
+        $targets = $users->reject(fn ($user) => \App\Models\MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'sent:recap:' . $year)->exists());
+        if ($dry) {
+            return ['users' => $targets->count(), 'sent' => 0];
+        }
+        $sent = 0;
+        foreach ($targets as $user) {
+            $row = MyPageNotices::recapRow($user, $year);
+            static::record([$user->id], $row['key']);
+            $sent += PushNotifier::send([$user->id], $row['title'], $row['body'], $row['url'], type: 'recap', noticeKey: $row['key']);
+        }
+
+        return ['users' => $targets->count(), 'sent' => $sent];
+    }
+
     // ライブのお知らせを送る（First Listens と Complete は別の通知。同じ公演のそれぞれは1回だけ）
     private static function sendLive(int $userId, array $row): void
     {

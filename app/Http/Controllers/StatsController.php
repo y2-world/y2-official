@@ -102,6 +102,9 @@ class StatsController extends Controller
         // Map のタブ：都道府県ランキング
         $prefectureStats = \App\Support\VenueMap::build($this->personalVenueCounts())['prefectures'];
         $yearStats = $this->getPersonalYearStats();
+        // Recap のカード（年ごとの公演数と写真。新しい年から）
+        $recapYears = \App\Support\YearRecap::cardYears(SlSetlist::where('date', '<=', now()->toDateString())->get(['id', 'date'])
+            ->map(fn ($s) => ['date' => substr((string) $s->date, 0, 10), 'cover' => \App\Support\YukiSetlistRows::coverFor($s->id)])->all());
         $monthStats = $this->getPersonalMonthStats();
 
         // Stamp BookはDbSong（database側の楽曲マスタ）を台紙にするため、
@@ -152,24 +155,7 @@ class StatsController extends Controller
 
         // トピックス（最近初めて聴いた曲・久しぶりに聴いた曲・自分が聴いた「久しぶり」・初めて聴いた曲の年表）を全アーティスト分まとめる。
         // 参加記録の曲（SlSong）を紐付いたDatabaseの曲（DbSong）に置き換え、その曲のアーティストごとに分ける
-        $slToDbSong = SlSong::whereNotNull('db_song_id')->pluck('db_song_id', 'id');
-        $dbSongArtist = DbSong::pluck('artist_id', 'id');
-        $heardByArtist = [];
-        foreach (SlSetlist::where('date', '<=', now()->toDateString())->get() as $setlist) {
-            $byArtist = [];
-            $items = array_merge($setlist->setlist ?? [], $setlist->encore ?? [],
-                $this->flattenFesSongs($setlist->fes_setlist ?? []), $this->flattenFesSongs($setlist->fes_encore ?? []));
-            foreach ($items as $songData) {
-                $dbSongId = is_numeric($songData['song'] ?? null) ? ($slToDbSong[(int) $songData['song']] ?? null) : null;
-                if ($dbSongId && isset($dbSongArtist[$dbSongId])) {
-                    $byArtist[$dbSongArtist[$dbSongId]][] = (int) $dbSongId;
-                }
-            }
-            $titles = \App\Support\ArtistTopics::versionTitles($items, fn ($id) => $slToDbSong[$id] ?? null);
-            foreach ($byArtist as $artistId => $songIds) {
-                $heardByArtist[$artistId][] = ['date' => substr((string) $setlist->date, 0, 10), 'title' => $setlist->title, 'url' => route('setlists.show', $setlist->id), 'song_ids' => $songIds, 'titles' => $titles];
-            }
-        }
+        $heardByArtist = $this->yukiHeardByArtist();
         extract(\App\Support\ArtistTopics::combined($heardByArtist));
 
         $tab = 'personal';
@@ -188,6 +174,7 @@ class StatsController extends Controller
             'venueStats',
             'prefectureStats',
             'yearStats',
+            'recapYears',
             'monthStats',
             'artistIdsWithDbSongs',
             'stampBookSongStats',
@@ -335,7 +322,20 @@ class StatsController extends Controller
             }
         }
 
-        arsort($songPlayCounts);
+        // 回数の多い順。同じ回数なら、初めて聴いた日が古い順
+        $firstHeard = [];
+        foreach ($setlists as $setlist) {
+            $date = substr((string) $setlist->date, 0, 10);
+            foreach (array_merge($setlist->setlist ?? [], $setlist->encore ?? [], $this->flattenFesSongs($setlist->fes_setlist ?? []), $this->flattenFesSongs($setlist->fes_encore ?? [])) as $songData) {
+                if (isset($songData['song']) && is_numeric($songData['song'])) {
+                    $songId = (int) $songData['song'];
+                    if (!isset($firstHeard[$songId]) || $date < $firstHeard[$songId]) {
+                        $firstHeard[$songId] = $date;
+                    }
+                }
+            }
+        }
+        uksort($songPlayCounts, fn ($a, $b) => [$songPlayCounts[$b], $firstHeard[$a] ?? ''] <=> [$songPlayCounts[$a], $firstHeard[$b] ?? '']);
         if ($countsOnly) {
             return array_map(fn ($songId) => ['song_id' => $songId, 'count' => $songPlayCounts[$songId]], array_keys($songPlayCounts));
         }
@@ -601,6 +601,8 @@ class StatsController extends Controller
         // トピックス（久しぶりに演奏された曲など）。$topics は上で作ったもの
         // Long-Awaited Returns も50曲まで（最初の10曲だけ見せて、残りは折りたたむ）
         $topicRevivals = $topics->revivals(50);
+        // 福山雅治の「DOUBLE ENCOREを除く」（DOUBLE ENCORE で演奏した回を数えない一覧）
+        $topicRevivalsNoDouble = $isHikigatariArtist ? $topics->revivals(50, true) : null;
         // Long Time No Play は50曲まで（最初の10曲だけ見せて、残りは折りたたむ）
         $topicDormant = $topics->dormant(1, false, 50);
         $topicDormantSingles = $topics->dormant(1, true, 50);
@@ -655,6 +657,7 @@ class StatsController extends Controller
             'countModes',
             'encoreSongStatsNoDoubleEncore',
             'topicRevivals',
+            'topicRevivalsNoDouble',
             'topicDormant',
             'topicDormantSingles',
             'topicLateDebuts', 'topicOnlyOnce', 'topicOnlyOnceTours',
@@ -1022,6 +1025,32 @@ class StatsController extends Controller
 
     // Yuki の参加記録（Yuki's Setlists）から、そのアーティストの「聴いた公演」の一覧（ArtistTopics の $heard の形）と、そのアーティストの ArtistTopics。
     // アーティストの stats のトピックスと、Yuki's Setlists のセットリストのページの「その公演の stats」で使う。$setlists は Yuki's Setlists のセットリスト（今日まで）
+    // Yuki's Setlists の公演（今日まで）で聴いた曲を、曲のアーティストごとに（ArtistTopics::combined・YearRecap の形）。
+    // 参加記録の曲（SlSong）を紐付いたDatabaseの曲（DbSong）に置き換え、その曲のアーティストごとに分ける
+    public function yukiHeardByArtist(): array
+    {
+        $slToDbSong = SlSong::whereNotNull('db_song_id')->pluck('db_song_id', 'id');
+        $dbSongArtist = DbSong::pluck('artist_id', 'id');
+        $heardByArtist = [];
+        foreach (SlSetlist::where('date', '<=', now()->toDateString())->get() as $setlist) {
+            $byArtist = [];
+            $items = array_merge($setlist->setlist ?? [], $setlist->encore ?? [],
+                $this->flattenFesSongs($setlist->fes_setlist ?? []), $this->flattenFesSongs($setlist->fes_encore ?? []));
+            foreach ($items as $songData) {
+                $dbSongId = is_numeric($songData['song'] ?? null) ? ($slToDbSong[(int) $songData['song']] ?? null) : null;
+                if ($dbSongId && isset($dbSongArtist[$dbSongId])) {
+                    $byArtist[$dbSongArtist[$dbSongId]][] = (int) $dbSongId;
+                }
+            }
+            $titles = \App\Support\ArtistTopics::versionTitles($items, fn ($id) => $slToDbSong[$id] ?? null);
+            foreach ($byArtist as $artistId => $songIds) {
+                $heardByArtist[$artistId][] = ['date' => substr((string) $setlist->date, 0, 10), 'title' => $setlist->title, 'url' => route('setlists.show', $setlist->id), 'song_ids' => $songIds, 'titles' => $titles];
+            }
+        }
+
+        return $heardByArtist;
+    }
+
     public function yukiHeard(Artist $artist, $setlists): array
     {
         // まとめて計算するとき（BatchMemo::run の中。ベルのお知らせなど）は、アーティストごとに同じ表を読み直さない
@@ -1070,7 +1099,10 @@ class StatsController extends Controller
                     // First Listens で出すセットリストの曲名（Database の曲 ID => Yuki's Setlists の曲名）
                     'sl_titles' => array_filter($slTitles),
                     // セットリストのページの「その公演の stats」で、自分の公演を見つけるため
-                    'sl_setlist_id' => $setlist->id];
+                    'sl_setlist_id' => $setlist->id,
+                    // DOUBLE ENCORE（弾き語り）で聴いた曲の印（福山雅治の単独の公演だけ。Stats の聴いた記録の欄で公演名の後に付ける）
+                    'marks' => (int) $artist->id === \App\Support\EncoreBlocks::HIKIGATARI_ARTIST_ID && $setlist->artist_id == $artist->id
+                        ? \App\Support\ArtistTopics::showMarks($setlist->setlist ?? [], $setlist->encore ?? [], fn ($s) => is_numeric($s['song'] ?? null) && isset($slToDbSong[(int) $s['song']]) ? (int) $slToDbSong[(int) $s['song']] : null) : []];
             }
         }
         $topics = $topicUserArtist ? new \App\Support\ArtistTopics($topicUserArtist->id, true) : new \App\Support\ArtistTopics((int) $artist->id);

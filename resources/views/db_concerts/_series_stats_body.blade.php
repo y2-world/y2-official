@@ -8,7 +8,9 @@
         return [0 => '<span class="rank-badge gold">🏆</span>', 1 => '<span class="rank-badge silver">🥈</span>', 2 => '<span class="rank-badge bronze">🥉</span>'][$index] ?? '<span class="rank-number">' . ($index + 1) . '</span>';
     };
     $songLink = fn ($song) => '<a href="' . e(url('/database/songs/' . $song['song_id'])) . '" class="stats-link">' . e($song['title']) . '</a>';
-    $showLink = fn ($row) => e(substr((string) $row['date1'], 0, 4)) . ' - <a href="' . e($row['url']) . '" class="stats-link">' . e($row['title']) . '</a>';
+    // その回で DOUBLE ENCORE（弾き語り）で演奏した曲は、回の名前の後にギター、通常でも演奏していればギターとマイク（福山雅治だけ。mark。Database の Stats と同じ印）
+    $markIcon = fn ($mark) => $mark ? '&nbsp;' . view('songs._hikigatari_icons', ['normal' => $mark === 'both'])->render() : '';
+    $showLink = fn ($row) => e(substr((string) $row['date1'], 0, 4)) . ' - <a href="' . e($row['url']) . '" class="stats-link">' . e($row['title']) . '</a>' . $markIcon($row['mark'] ?? null);
     // PC は「年 - 回」を小さい文字で、スマホは1曲を2〜3段に分ける（Database の Stats と同じ。PC .topic-pc／スマホ .topic-sp）
     $showLine = fn ($row) => '<span style="font-size: 0.85em;">' . $showLink($row) . '</span>';
     $yearsText = fn ($row) => number_format($row['years'], 1) . '年';
@@ -109,16 +111,32 @@
                         @include('db_concerts._series_rankings', ['rankings' => $songRankings, 'byShows' => $byShows])
 
                         @if (!empty($stats['returns']))
+                        {{-- 「DOUBLE ENCOREを除く」（福山雅治のシリーズで、除かない一覧と違うときだけ）：DOUBLE ENCORE で演奏した回を数えずに決めた一覧に切り替える（最初は除かない） --}}
+                        @php $returnsLists = array_filter(['all' => $stats['returns'], 'nodouble' => $stats['returnsNoDouble'] ?? null], fn ($rows) => $rows !== null); @endphp
                         <div class="stats-section visible">
-                            <h2 class="section-title"><i class="fas fa-rotate-left"></i> Long-Awaited Returns
-                                <span class="section-title-desc">このシリーズで何年ぶりに演奏されたか</span></h2>
-                            <div class="stats-table-container">
+                            <div class="section-title-wrapper" style="flex-direction: column; align-items: center; gap: 10px;">
+                                <h2 class="section-title" style="text-align: center;"><i class="fas fa-rotate-left"></i> Long-Awaited Returns
+                                    <span class="section-title-desc">このシリーズで何年ぶりに演奏されたか</span></h2>
+                                @if (isset($returnsLists['nodouble']))
+                                <div class="unique-tour-toggle" style="margin-left: 0;">
+                                    <label class="unique-tour-label">
+                                        <input type="checkbox" class="unique-tour-checkbox js-series-returns-no-double" autocomplete="off">
+                                        <span class="unique-tour-text">DOUBLE ENCOREを除く</span>
+                                    </label>
+                                </div>
+                                @endif
+                            </div>
+                            @foreach ($returnsLists as $kind => $returnsRows)
+                            <div class="stats-table-container" data-series-returns="{{ $kind }}" @if ($kind !== 'all') style="display: none;" @endif>
+                                @if (!count($returnsRows))
+                                <table class="stats-table"><tbody><tr class="table-empty-row"><td>データがありません。</td></tr></tbody></table>
+                                @else
                                 <table class="stats-table topic-pc">
                                     <thead><tr><th class="rank-col">Rank</th><th>Song Title</th><th>Title</th><th class="count-col">Years</th></tr></thead>
                                     <tbody>
-                                        @foreach ($stats['returns'] as $index => $row)
+                                        @foreach ($returnsRows as $index => $row)
                                             <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
-                                                <td class="rank-col">{!! $rankCell($stats['returns'], $index, 'years') !!}</td>
+                                                <td class="rank-col">{!! $rankCell($returnsRows, $index, 'years') !!}</td>
                                                 <td class="song-title">{!! $songLink($row) !!}</td>
                                                 <td>{!! $showLine($row['from']) !!}<br>→ {!! $showLine($row['to']) !!}</td>
                                                 <td class="count-col"><span class="count-badge">{{ $yearsText($row) }}</span></td>
@@ -128,14 +146,35 @@
                                 </table>
                                 <table class="stats-table stats-table-stacked topic-sp">
                                     @include('stats._stacked_head', ['hasRank' => true, 'badgeLabel' => 'Years', 'showArtist' => false])
-                                    @foreach ($stats['returns'] as $index => $row)
-                                        @include('stats._stacked_row', ['rank' => $rankCell($stats['returns'], $index, 'years'), 'song' => $songLink($row), 'artist' => null, 'showArtist' => false,
+                                    @foreach ($returnsRows as $index => $row)
+                                        @include('stats._stacked_row', ['rank' => $rankCell($returnsRows, $index, 'years'), 'song' => $songLink($row), 'artist' => null, 'showArtist' => false,
                                             'lines' => [['tour' => $showLink($row['from'])], ['tour' => '→ ' . $showLink($row['to'])]], 'badge' => $yearsText($row), 'more' => $index >= 10])
                                     @endforeach
                                 </table>
-                                @include('stats._show_more', ['count' => count($stats['returns'])])
+                                @include('stats._show_more', ['count' => count($returnsRows)])
+                                @endif
                             </div>
+                            @endforeach
                         </div>
+                        @once
+                        <script>
+                        // Long-Awaited Returns の「DOUBLE ENCOREを除く」：一覧を切り替える。Show More で開いていれば、切り替えた一覧も開いたまま
+                        // （アーティストのタブの中身は後から入れるので、ページ全体で受ける）
+                        document.addEventListener('change', function (e) {
+                            if (!e.target.classList.contains('js-series-returns-no-double')) return;
+                            var section = e.target.closest('.stats-section');
+                            var shown = e.target.checked ? 'nodouble' : 'all';
+                            var current = section.querySelector('[data-series-returns]:not([style*="display: none"]) .show-more-btn');
+                            var expanded = !!(current && current.classList.contains('expanded'));
+                            section.querySelectorAll('[data-series-returns]').forEach(function (box) {
+                                var on = box.dataset.seriesReturns === shown;
+                                box.style.display = on ? '' : 'none';
+                                var button = box.querySelector('.show-more-btn');
+                                if (on && button && button.classList.contains('expanded') !== expanded) button.click();
+                            });
+                        });
+                        </script>
+                        @endonce
                         @endif
 
                         @if (!empty($stats['dormant']))
@@ -263,7 +302,7 @@
                                         @foreach ($onlyOnceGroups as $index => $group)
                                             <tr @if ($index >= 10) data-more="1" style="display: none;" @endif>
                                                 <td>{!! $showLink($group->first()['row']) !!}</td>
-                                                <td class="song-title">{!! $group->map(fn ($row) => $songLink($row))->implode('<br>') !!}</td>
+                                                <td class="song-title">{!! $group->map(fn ($row) => $songLink($row) . $markIcon($row['mark'] ?? null))->implode('<br>') !!}</td>
                                                 <td class="count-col"><span class="count-badge">{{ $group->count() }}</span></td>
                                             </tr>
                                         @endforeach
@@ -279,7 +318,7 @@
                                                 <td class="count-col" rowspan="2"><span class="count-badge">{{ $group->count() }}</span></td>
                                             </tr>
                                             <tr class="stacked-sub">
-                                                <td class="song-title only-once-songs">{!! $group->map(fn ($row) => $songLink($row))->implode('<br>') !!}</td>
+                                                <td class="song-title only-once-songs">{!! $group->map(fn ($row) => $songLink($row) . $markIcon($row['mark'] ?? null))->implode('<br>') !!}</td>
                                             </tr>
                                         </tbody>
                                     @endforeach

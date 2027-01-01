@@ -339,4 +339,122 @@
         </script>
         @endonce
     @endif
+    @once
+    {{-- スマホの幅：横に並ぶパターンは Database のカードと同じく、1つずつ真ん中で止まり（スクロールバーは出さない）、上に公演日の目次を出す
+         （セトリの上。今のパターンの日付に色が付き、押すとそのパターンへ）。PC は今までどおり --}}
+    <style>
+    @media (max-width: 767px) {
+        .setlist-row.is-snap-slider { scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        .setlist-row.is-snap-slider::-webkit-scrollbar { display: none; }
+        .setlist-row.is-snap-slider .setlist-pattern-wrap { scroll-snap-align: center; }
+        /* タブに公演日が出るので、カードの見出しのグレーの公演日は出さない（パターンのタイトルの行は残す。全公演はタブの長押しで見られる） */
+        .setlist-row.is-snap-slider .setlist-schedule-date-line[data-show-key] { display: none !important; }
+        .setlist-snap-dots { position: relative; display: flex; gap: 6px; margin: 0 -15px 10px; padding: 2px 15px; overflow-x: auto; scrollbar-width: none; }
+        .setlist-snap-dots::-webkit-scrollbar { display: none; }
+        .setlist-snap-dots button { flex: 0 0 auto; padding: 4px 12px; border: 1px solid transparent; border-radius: 16px; background: none; color: #999; font-size: .8rem; white-space: nowrap; transition: color .2s, background .2s; }
+        .setlist-snap-dots button.is-active { color: #667eea; border-color: #667eea; background: #fff; }
+        .setlist-snap-dots button:focus { outline: none; box-shadow: none; }
+        /* 選んでいるタブをもう一度押す：そのタブ（パターン）の全公演をタブの下に出す（もう一度押すと閉じる。別のタブに移ると閉じる） */
+        .setlist-snap-shows { margin: -4px 0 10px; padding: 0; font-size: .75rem; color: #999; line-height: 1.6; }
+        .setlist-snap-shows[hidden] { display: none; }
+    }
+    </style>
+    <script>
+    (function () {
+        function initSnapRow(row) {
+            if (row.dataset.snapInit || !window.matchMedia('(max-width: 767px)').matches) return;
+            if (row.offsetParent === null || row.scrollWidth <= row.clientWidth + 2) return;
+            var cards = Array.prototype.filter.call(row.querySelectorAll('.setlist-pattern-wrap'), function (c) { return c.closest('.setlist-row') === row; });
+            if (cards.length < 2) return;
+            row.dataset.snapInit = '1';
+            row.classList.add('is-snap-slider');
+            // 見出しが公演日だけだったカードは、見出しごと出さない（たたむ矢印も残さない）。そのあと見出しの高さをそろえ直す
+            cards.forEach(function (card) {
+                var heading = card.querySelector('.setlist-subtitle-heading');
+                if (heading && !heading.querySelector('.setlist-schedule-date-line:not([data-show-key])')) heading.style.display = 'none';
+            });
+            setTimeout(function () { document.dispatchEvent(new CustomEvent('live-tab-opened', { detail: 'setlist' })); }, 0);
+            // 端のパターンも真ん中で止まるよう、左右に (枠の幅 - パターンの幅) / 2 の余白
+            var side = Math.max(0, (row.clientWidth - cards[0].offsetWidth) / 2 - 10);
+            row.style.paddingLeft = side + 'px';
+            row.style.paddingRight = side + 'px';
+            var dots = document.createElement('div');
+            dots.className = 'setlist-snap-dots';
+            var toCard = function (card, smooth) {
+                row.scrollTo({ left: card.offsetLeft - row.offsetLeft - (row.clientWidth - card.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
+            };
+            cards.forEach(function (card, i) {
+                var dot = document.createElement('button');
+                dot.type = 'button';
+                dot.textContent = card.getAttribute('data-pattern-label') || String(i + 1);
+                dot.addEventListener('click', function () {
+                    if (i === current) { toggleShows(card); return; }
+                    toCard(card, true);
+                });
+                dots.appendChild(dot);
+            });
+            // 目次はセトリの上（セトリは縦に長く、下だと見えないため）
+            row.before(dots);
+            // 選んでいるタブをもう一度押したら、そのタブ（パターン）の全公演（見出しの公演日の行）をタブの下に出す
+            var showsBox = document.createElement('div');
+            showsBox.className = 'setlist-snap-shows';
+            showsBox.hidden = true;
+            dots.after(showsBox);
+            var showsOf = function (card) {
+                return Array.prototype.map.call(card.querySelectorAll('.setlist-schedule-date-line[data-show-key]'), function (line) {
+                    // たたんだとき用の「他 N 公演」は入れない
+                    var copy = line.cloneNode(true);
+                    copy.querySelectorAll('.setlist-subtitle-more').forEach(function (m) { m.remove(); });
+                    return copy.textContent.replace(/\s+/g, ' ').trim();
+                }).filter(Boolean);
+            };
+            var toggleShows = function (card) {
+                if (!showsBox.hidden) { showsBox.hidden = true; return; }
+                showsBox.innerHTML = '';
+                showsOf(card).forEach(function (text) {
+                    var line = document.createElement('div');
+                    line.textContent = text;
+                    showsBox.appendChild(line);
+                });
+                showsBox.hidden = !showsBox.children.length;
+                // セトリの左端（元の見出しの位置）にそろえる
+                var anchor = card.querySelector('.setlist-subtitle-area') || card;
+                showsBox.style.paddingLeft = '0px';
+                showsBox.style.paddingLeft = Math.max(0, anchor.getBoundingClientRect().left - showsBox.getBoundingClientRect().left) + 'px';
+            };
+            // 目次が1行に収まるときは真ん中にそろえる。はみ出すときは左から並べ、選んでいる日付をできるだけ真ん中へ（Database の目次と同じ）
+            if (dots.scrollWidth <= dots.clientWidth) dots.style.justifyContent = 'center';
+            var current = -1, settle = null;
+            var update = function () {
+                var center = row.getBoundingClientRect().left + row.clientWidth / 2;
+                var best = Infinity, idx = 0;
+                cards.forEach(function (card, i) {
+                    var r = card.getBoundingClientRect();
+                    var d = Math.abs(r.left + r.width / 2 - center);
+                    if (d < best) { best = d; idx = i; }
+                });
+                if (idx === current) return;
+                current = idx;
+                if (typeof showsBox !== 'undefined') showsBox.hidden = true;
+                Array.prototype.forEach.call(dots.children, function (dot, i) { dot.classList.toggle('is-active', i === idx); });
+            };
+            var centerDot = function (smooth) {
+                var active = dots.children[current];
+                if (active) dots.scrollTo({ left: active.offsetLeft - (dots.clientWidth - active.offsetWidth) / 2, behavior: smooth === false ? 'auto' : 'smooth' });
+            };
+            row.addEventListener('scroll', function () {
+                window.requestAnimationFrame(update);
+                clearTimeout(settle);
+                settle = setTimeout(centerDot, 150);
+            }, { passive: true });
+            update();
+            centerDot(false);
+        }
+        function initAll() { document.querySelectorAll('.setlist-row').forEach(initSnapRow); }
+        document.addEventListener('DOMContentLoaded', function () { setTimeout(initAll, 0); });
+        // 隠れていたタブ・段を開いたときにも（隠れている間は幅が測れない）
+        document.addEventListener('live-tab-opened', function () { setTimeout(initAll, 0); });
+    })();
+    </script>
+    @endonce
 @endif

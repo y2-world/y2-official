@@ -16,7 +16,7 @@
         }
         // シングルの表題曲は太字
         return '<a href="' . e($href) . '" class="stats-link"' . (!empty($row['single']) ? ' style="font-weight: 700;"' : '') . '>' . e($row['title']) . '</a>'
-            . ($both || isset($hikigatariSongIds[$row['song_id']]) ? ' ' . view('songs._hikigatari_icons', ['normal' => $both])->render() : '');
+            . ($both || isset($hikigatariSongIds[$row['song_id']]) ? '&nbsp;' . view('songs._hikigatari_icons', ['normal' => $both])->render() : '');
     };
 @endphp
 @if (!empty($releaseYears))

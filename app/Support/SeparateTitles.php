@@ -143,6 +143,14 @@ class SeparateTitles
                 return $id;
             }, $show['song_ids'] ?? []);
             $show['titles'] = $newTitles + $titles;
+            // DOUBLE ENCORE の印（marks）も、分けた曲の id に付け直す
+            if (!empty($show['marks'])) {
+                $marks = [];
+                foreach ($show['marks'] as $songId => $mark) {
+                    $marks[static::idFor((int) $songId, $titles[$songId] ?? null)] = $mark;
+                }
+                $show['marks'] = $marks;
+            }
         }
         unset($show);
 

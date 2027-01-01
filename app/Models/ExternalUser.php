@@ -29,6 +29,7 @@ class ExternalUser extends Authenticatable
         'first' => 'First Listens',
         'welcome' => 'Welcome Back',
         'complete' => 'スタンプコンプリート',
+        'recap' => 'Recap',
     ];
 
     protected $hidden = [

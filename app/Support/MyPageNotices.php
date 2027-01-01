@@ -64,6 +64,10 @@ class MyPageNotices
         if ($posts = static::posts($user)) {
             $notices[] = ['type' => 'posts', 'posts' => $posts];
         }
+        // 1年の Recap（送った記録 'sent:recap:年' がある年。× で消すまで出す）
+        if ($recaps = static::recaps($user)) {
+            $notices[] = ['type' => 'recap', 'recaps' => $recaps];
+        }
 
         return static::$cache[$user->id] = $notices;
     }
@@ -83,6 +87,7 @@ class MyPageNotices
                     !empty($row['welcome']) ? ['type' => 'live', 'key' => static::welcomeKey($row['key']), 'lives' => [['first' => 0, 'completes' => []] + $row], 'time' => $row['time'] ?? null] : null,
                     $row['completes'] ? ['type' => 'live', 'key' => static::completeKey($row['key']), 'lives' => [['first' => 0, 'welcome' => []] + $row], 'time' => $row['time'] ?? null] : null,
                 ])),
+                'recap' => collect($n['recaps'])->map(fn ($row) => ['type' => 'recap', 'key' => $row['key'], 'recaps' => [$row], 'time' => $row['time']]),
                 'venue_prefecture' => collect($n['venues'])->map(fn ($v) => ['type' => 'venue_prefecture', 'key' => static::venueKey($v['venue']), 'venues' => [$v], 'time' => $v['time'] ?? null]),
                 default => [],
             };
@@ -125,6 +130,33 @@ class MyPageNotices
     public static function isRead(string $key): bool
     {
         return isset(static::$readKeys[$key]);
+    }
+
+    // 1年の Recap のお知らせ（NoticePushes::sendRecap で送った年）。Yuki は公開の Recap、ほかの人はマイページの Recap へ
+    public static function recaps(ExternalUser $user): array
+    {
+        $dismissed = MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'like', 'recap:%')->pluck('key')->flip();
+        $rows = [];
+        foreach (static::$sentTimes as $key => $time) {
+            if (!preg_match('/^recap:(\d{4})$/', $key, $m) || isset($dismissed[$key])) {
+                continue;
+            }
+            $rows[] = static::recapRow($user, (int) $m[1]) + ['time' => $time];
+        }
+
+        return $rows;
+    }
+
+    // Recap のお知らせの文とリンク（ベルの一覧とブラウザの通知で同じもの）
+    public static function recapRow(ExternalUser $user, int $year): array
+    {
+        return [
+            'key' => 'recap:' . $year,
+            'year' => $year,
+            'title' => $year . '年のRecapが届きました',
+            'body' => $year . '年のライブを振り返ろう',
+            'url' => $user->is_yuki ? route('recap.yuki', $year) : route('mypage.recap', $year),
+        ];
     }
 
     // 今日の公演のお知らせ（朝のブラウザの通知と同じもの）。ベルは通知の履歴なので、期限で消さず同じ文のまま残す（TODAY_START からの公演）。
