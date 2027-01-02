@@ -6,6 +6,8 @@
     $fmt = fn ($date) => $date ? ltrim(substr($date, 5, 2), '0') . '月' . ltrim(substr($date, 8, 2), '0') . '日' : '';
     $firstCount = count($r['firsts']);
     $maxByArtist = max(array_column($r['firstsByArtist'], 'count') ?: [1]);
+    // 初めて聴いた曲が一番多かったアーティスト（同じ曲数は全部）
+    $topFirstArtists = implode('・', array_column(array_filter($r['firstsByArtist'], fn ($row) => $row['count'] === $maxByArtist), 'name'));
     $maxMonth = max($r['months'] ?: [1]) ?: 1;
     $firstOne = $r['firsts'][0] ?? null;
     $lastOne = $firstCount ? $r['firsts'][$firstCount - 1] : null;
@@ -96,10 +98,11 @@
             @endif
         </section>
 
-        {{-- 7. アーティストごとの初めて --}}
+        @if (count($r['firstsByArtist']) > 1)
+        {{-- 7. アーティストごとの初めて（1組だけなら出さない） --}}
         <section class="slide bg-3">
             <p class="label in">初めて聴いた曲が多かったアーティスト</p>
-            <p class="title in d1">{{ $r['firstsByArtist'][0]['name'] }}</p>
+            <p class="title in d1">{{ $topFirstArtists }}</p>
             <div class="rows">
                 @foreach (array_slice($r['firstsByArtist'], 0, 8) as $row)
                     <div class="row-line in d2">
@@ -110,6 +113,7 @@
                 @endforeach
             </div>
         </section>
+        @endif
 
         @if ($r['firstsTopShow'] && $r['firstsTopShow']['count'] > 1)
         {{-- 8. 初めてが一番多かった公演 --}}
@@ -136,12 +140,13 @@
         </section>
         @endif
 
-        @if (count($r['topArtists']))
-        {{-- 10. よく行ったアーティスト --}}
+        {{-- 同率があれば3位まで、5組以上同率の順位は2位から出さない（App\Support\RankTies） --}}
+        @php $artistGroups = \App\Support\RankTies::trim(collect($r['topArtists'])->groupBy('shows')); @endphp
+        @if ($artistGroups->count() > 1)
+        {{-- 10. よく行ったアーティスト（1位しかなければ出さない） --}}
         <section class="slide bg-2">
             <p class="label in">一番ライブに行ったアーティスト</p>
             {{-- 同じ公演数のアーティストは1つの順位にまとめ、1組ずつ改行（順位は飛ばさない。今年一番聴いた曲と同じ）。見出しは1位のアーティスト全部 --}}
-            @php $artistGroups = collect($r['topArtists'])->groupBy('shows')->values(); @endphp
             <p class="title in d1" style="font-size: 2.1rem;">{{ $artistGroups[0]->pluck('name')->implode('・') }}</p>
             <div class="rank-list">
                 @foreach ($artistGroups as $i => $group)
@@ -159,14 +164,15 @@
         </section>
         @endif
 
-        @if (count($r['topSongs']))
-        {{-- 11. よく聴いた曲 --}}
+        {{-- 今年の回数と通算の回数が同じ曲を1つの順位にまとめる。同率があれば3位まで、5曲以上同率の順位は2位から出さない（App\Support\RankTies） --}}
+        @php $songGroups = \App\Support\RankTies::trim(collect($r['topSongs'])->groupBy(fn ($row) => $row['count'] . '-' . ($row['total'] ?? $row['count']))); @endphp
+        @if ($songGroups->count() > 1)
+        {{-- 11. よく聴いた曲（1位しかなければ出さない） --}}
         {{-- 今年の回数が多い順、同じなら通算の回数が多い順。どちらも同じ曲は1つの順位にまとめ、アーティストごとに分けて曲は1曲ずつ改行（順位は飛ばさない：1, 2, 3 …） --}}
         <section class="slide bg-8">
             <p class="label in">今年一番聴いた曲</p>
             <div class="rank-list">
-                {{-- 今年の回数と通算の回数が同じ曲を1つの順位にまとめる --}}
-                @foreach (collect($r['topSongs'])->groupBy(fn ($row) => $row['count'] . '-' . ($row['total'] ?? $row['count']))->values() as $i => $group)
+                @foreach ($songGroups as $i => $group)
                     <div class="rank-item has-group-label in {{ $i ? 'd2' : 'd1' }}">
                         <span class="rank-no">{{ $i + 1 }}</span>
                         <div>
@@ -185,14 +191,24 @@
         </section>
         @endif
 
-        @if ($r['welcomeBack'])
-        {{-- 12. 久し振りの再会 --}}
+        @php $welcomes = $r['welcomeBacks'] ?? ($r['welcomeBack'] ? [$r['welcomeBack']] : []); @endphp
+        @if ($welcomes)
+        {{-- 12. 久し振りの再会（同じ年数の曲は全部。いつ以来・どこでが違うときは曲ごとに出す） --}}
+        @php
+            $welcomeText = fn ($w) => substr($w['from'], 0, 4) . '年以来、' . $fmt($w['date']) . 'の ' . $w['show'] . ' にて';
+            $welcomeOneText = count(array_unique(array_map($welcomeText, $welcomes))) === 1;
+        @endphp
         <section class="slide bg-9">
             <p class="label in">一番久し振りの再会</p>
-            <p class="title in d1">{{ $r['welcomeBack']['title'] }}</p>
-            <p class="sub in d1">{{ $r['welcomeBack']['artist'] }}</p>
-            <p class="big pop" style="margin-top: 30px;">{{ number_format($r['welcomeBack']['years'], 1) }}<small>年振り</small></p>
-            <p class="sub in d3" style="margin-top: 16px;">{{ substr($r['welcomeBack']['from'], 0, 4) }}年以来、{{ $fmt($r['welcomeBack']['date']) }}の {{ $r['welcomeBack']['show'] }} にて</p>
+            <div class="fit-list">
+                @foreach ($welcomes as $w)
+                    <p class="title in d1" @if (!$loop->first) style="margin-top: 12px;" @endif>{{ $w['title'] }}</p>
+                    <p class="sub in d1">{{ $w['artist'] }}</p>
+                    @if (!$welcomeOneText)<p class="sub in d1">{{ $welcomeText($w) }}</p>@endif
+                @endforeach
+            </div>
+            <p class="big pop" style="margin-top: 30px;">{{ number_format($welcomes[0]['years'], 1) }}<small>年振り</small></p>
+            @if ($welcomeOneText)<p class="sub in d3" style="margin-top: 16px;">{{ $welcomeText($welcomes[0]) }}</p>@endif
         </section>
         @endif
 
@@ -214,8 +230,9 @@
         {{-- 14. 月ごとの公演数 --}}
         <section class="slide bg-3">
             <p class="label in">月ごとのライブ</p>
-            @php $topMonth = array_search(max($r['months']), $r['months']) + 1; @endphp
-            <p class="title in d1">一番多かったのは {{ $topMonth }}月</p>
+            {{-- 同じ公演数の月は全部 --}}
+            @php $topMonths = array_map(fn ($i) => ($i + 1) . '月', array_keys($r['months'], max($r['months']))); @endphp
+            <p class="title in d1">一番多かったのは {{ implode('・', $topMonths) }}</p>
             <div class="months">
                 @foreach ($r['months'] as $i => $count)
                     <div class="month-col"><b>{{ $count ?: '' }}</b><i data-height="{{ round($count / $maxMonth * 100) }}"></i><span>{{ $i + 1 }}</span></div>
@@ -233,7 +250,7 @@
                 <div><b>{{ $r['songs'] }}</b><span>聴いた曲</span></div>
                 <div><b>{{ $r['artists'] }}</b><span>アーティスト</span></div>
                 <div><b>{{ $r['venues'] }}</b><span>会場</span></div>
-                @if ($r['firstsByArtist'])<div class="wide"><span>一番出会いが多かったアーティスト</span><b style="font-size: 1.3rem;">{{ $r['firstsByArtist'][0]['name'] }}</b></div>@endif
+                @if ($r['firstsByArtist'])<div class="wide"><span>一番新しい出会いが多かったアーティスト</span><b style="font-size: 1.3rem;">{{ $topFirstArtists }}</b></div>@endif
             </div>
             <div class="actions in d2">
                 <button type="button" id="replay"><i class="fa-solid fa-rotate-left"></i> もう一度</button>

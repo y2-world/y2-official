@@ -137,6 +137,8 @@ Route::get('/lyrics/{id}', [LyricController::class, 'show'])->name('lyric.show')
 // Statistics routes
 Route::get('/stats', [App\Http\Controllers\StatsController::class, 'index'])->name('stats.index');
 Route::get('/stats/map', [App\Http\Controllers\StatsController::class, 'map'])->name('stats.map');
+// Recap & Playback：Recap（年ごと）と Playback（アーティストごと）のカードの一覧（Playback の通知から）
+Route::get('/stats/recap-playback', [App\Http\Controllers\StatsController::class, 'recapPlayback'])->name('stats.recapPlayback');
 Route::get('/stats/artist/{id}', [App\Http\Controllers\StatsController::class, 'getArtistTopSongs'])->name('stats.artist');
 Route::get('/stats/artist/{id}/playback', [App\Http\Controllers\StatsController::class, 'playback'])->name('stats.playback')->whereNumber('id');
 Route::get('/stats/artist/{id}/stamps', [App\Http\Controllers\StatsController::class, 'getStampBook'])->name('stats.stamps');
@@ -168,6 +170,8 @@ Route::prefix('mypage')->name('mypage.')->group(function () {
         Route::get('users/{user}', [MyPageController::class, 'profile'])->name('users.show')->whereNumber('user');
         Route::get('users/{user}/stats', [MyPageController::class, 'show'])->name('users.stats');
         Route::get('stats/map', [MyPageController::class, 'map'])->name('stats.map');
+        // Recap & Playback（本人。Playback の通知から）
+        Route::get('stats/recap-playback', [MyPageController::class, 'recapPlayback'])->name('stats.recapPlayback');
         Route::get('users/{user}/stats/map', [MyPageController::class, 'showMap'])->name('users.stats.map');
         // 自分の1年の Recap（年の最後の通知から）
         Route::get('recap/{year}', [\App\Http\Controllers\RecapController::class, 'mine'])->name('recap')->whereNumber('year');

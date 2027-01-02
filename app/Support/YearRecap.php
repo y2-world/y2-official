@@ -97,7 +97,8 @@ class YearRecap
         $firsts = $counts = $artistShows = [];
         // その年の終わり（今年なら今日）までに聴いた通算の回数（今年一番聴いた曲で、同じ回数の曲を比べる）
         $totals = [];
-        $welcome = null;
+        // 一番久し振りの再会（同じ年数（小数1桁）の曲は全部）
+        $welcomes = [];
         $heardSongs = [];
         foreach ($heardByArtist as $artistId => $entries) {
             usort($entries, fn ($a, $b) => strcmp($a['date'], $b['date']));
@@ -128,8 +129,9 @@ class YearRecap
                             }
                         } elseif ($last[$songId] < $date) {
                             $years = round((strtotime($date) - strtotime($last[$songId])) / 86400 / 365.25, 1);
-                            if ($years >= 1 && (!$welcome || $years > $welcome['years'])) {
-                                $welcome = ['title' => $titles[$songId], 'artist' => $artistNames[$artistId] ?? '', 'years' => $years, 'from' => $last[$songId], 'date' => $date, 'show' => $entry['title']];
+                            if ($years >= 1 && (!$welcomes || $years >= $welcomes[0]['years'])) {
+                                $row = ['title' => $titles[$songId], 'artist' => $artistNames[$artistId] ?? '', 'years' => $years, 'from' => $last[$songId], 'date' => $date, 'show' => $entry['title']];
+                                $welcomes = $welcomes && $years == $welcomes[0]['years'] ? [...$welcomes, $row] : [$row];
                             }
                         }
                     }
@@ -207,7 +209,8 @@ class YearRecap
             // 上から5組。5組目と同じ公演数のアーティストは全部出す（今年一番聴いた曲と同じ）
             'topArtists' => array_values(array_filter($topArtists, fn ($row, $i) => $i < 5 || $row['shows'] === ($topArtists[4]['shows'] ?? null), ARRAY_FILTER_USE_BOTH)),
             'topSongs' => $topSongs,
-            'welcomeBack' => $welcome,
+            'welcomeBack' => $welcomes[0] ?? null,
+            'welcomeBacks' => $welcomes,
             'newVenues' => $newVenues,
             'topVenue' => $yearVenues ? ['venue' => array_key_first($yearVenues), 'count' => reset($yearVenues)] : null,
             'months' => array_values($months),

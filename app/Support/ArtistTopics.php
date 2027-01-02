@@ -16,6 +16,8 @@ class ArtistTopics
     private const LIST_SIZE = 25;
 
     private array $songs;
+    // Yuki's Setlists の曲で数えるか（useSetlistSongs）
+    private bool $setlistSongsOnly = false;
     private array $tours;
     // そのアーティスト自身のライブ（組になっているアーティストのライブを除く）
     private array $ownTourIds;
@@ -244,6 +246,12 @@ class ArtistTopics
         }
 
         return $this->tourEndDates[$tourId];
+    }
+
+    // 年数の長い順に並んだ行から、1位と同じ年数の行だけ
+    private static function topTies(array $rows): array
+    {
+        return $rows ? array_values(array_filter($rows, fn ($r) => $r['years'] == $rows[0]['years'])) : [];
     }
 
     private static function years(string $from, string $to): float
@@ -1213,6 +1221,10 @@ class ArtistTopics
     // 発売日（シングル・アルバムで最初に出た日）で判定し、発売されていない曲は初めて演奏された日で判定する
     public function isNewSong(int $songId, string $date): bool
     {
+        // Yuki's Setlists の曲で数えるアーティストは、発売日も演奏したツアーも分からないので、新曲として扱わない
+        if ($this->setlistSongsOnly) {
+            return false;
+        }
         $this->releaseDates ??= $this->releaseDates();
         // マイページで作ったアーティストは登録されたツアーが少なく、「初めて演奏された日」が当てにならないので、
         // 発売日（登録したシングル・アルバム）が分からない曲は新曲として扱わない
@@ -1290,17 +1302,39 @@ class ArtistTopics
     // $shows：公演数・始まり・最後に行ったライブに数える公演（[date, title] の一覧）。Stats の参加公演数と同じく、組になっているアーティストのライブは入れない
     // （曲は $heard のとおり、組のアーティストのライブで聴いた曲も数える）。null なら $heard の公演
     // $otherHeard：組になっているアーティストのライブで聴いた記録（heard と同じ形）。初めて聴いた曲は、そこで先に聴いていた曲を入れない
+    // 公式にもマイページにも曲がないアーティスト（Playback）：Yuki's Setlists の曲（ID => 曲名）で数える。全曲数・まだ聴いていない曲は分からないので出さない
+    public function useSetlistSongs(array $titles): static
+    {
+        $this->songs = $titles;
+        $this->setlistSongsOnly = true;
+
+        return $this;
+    }
+
     public function playback(array $heard, ?array $shows = null, array $otherHeard = []): array
     {
         // 曲は、組になっているアーティスト（ソロプロジェクトと、そのグループ）の曲も数える（桜井和寿の Playback で Mr.Children の曲も出す）。
         // 全曲のうちの割合と、まだ聴いていない曲は、自分の曲だけ
         $ownSongs = $this->songs;
-        $catalog = count(array_filter(array_keys($ownSongs), fn ($id) => $id > 0));
-        $notYetHeard = array_map(fn ($row) => ['title' => $row['title'], 'count' => $row['count']],
-            $this->notYetHeard($heard, !$this->userArtist && $this->artistId === EncoreBlocks::HIKIGATARI_ARTIST_ID, true));
+        $catalog = $this->setlistSongsOnly ? 0 : count(array_filter(array_keys($ownSongs), fn ($id) => $id > 0));
+        if ($this->setlistSongsOnly) {
+            $notYetHeard = [];
+        } elseif ($this->userArtist) {
+            // 公式の Database がないアーティスト（マイページのデータで数える）は、演奏された曲が登録された公演の分しか分からないので、全曲のうちまだ聴いていない曲
+            $heardIds = array_flip(array_map('intval', array_merge([], ...array_map(fn ($show) => $show['song_ids'], $heard))));
+            $notYetHeard = [];
+            foreach ($ownSongs as $songId => $title) {
+                if ($songId > 0 && !isset($heardIds[$songId])) {
+                    $notYetHeard[] = ['title' => $title, 'count' => 0];
+                }
+            }
+        } else {
+            $notYetHeard = array_map(fn ($row) => ['title' => $row['title'], 'count' => $row['count']],
+                $this->notYetHeard($heard, !$this->userArtist && $this->artistId === EncoreBlocks::HIKIGATARI_ARTIST_ID, true));
+        }
         $ownToursBySong = $this->toursBySong;
         $ownSortedTours = $this->sortedToursCache;
-        if (!$this->userArtist) {
+        if (!$this->userArtist && !$this->setlistSongsOnly) {
             $pairIds = array_values(array_diff(\App\Models\Artist::songArtistIds($this->artistId), [$this->artistId]));
             if ($pairIds) {
                 $this->songs += DbSong::whereIn('artist_id', $pairIds)->pluck('title', 'id')->all();
@@ -1413,16 +1447,16 @@ class ArtistTopics
             'topSongs' => $topSongs,
             'latestFirst' => $latestFirst,
             'recentFirst' => array_map(fn ($id) => $this->songs[$id], $recentIds),
-            // Yet to Hear（Stats の最初の表示と同じく、イベントを除く。福山雅治は DOUBLE ENCORE だけで演奏したツアーも数えない）
+            // Yet to Hear（Stats の最初の表示と同じく、イベントを除く。福山雅治は DOUBLE ENCORE だけで演奏したツアーも数えない。Database がないアーティストは全曲のうちまだ聴いていない曲）
             'notYetHeard' => $notYetHeard,
             // 初めて聴いた曲の一覧（新曲を除く）：直近5年（今日の5年前の日から）に初めて聴いた曲。年 => 曲名（聴いた順）
             'firstsByYear' => collect($firstOld)->filter(fn ($row) => $row['date'] >= now()->subYears(5)->toDateString())->map(fn ($row, $id) => ['year' => substr($row['date'], 0, 4), 'title' => $this->songs[$id]])
                 ->groupBy('year')->map(fn ($rows) => $rows->pluck('title')->all())->all(),
-            // Welcome Back・Long-Awaited Returns I Heard（Stats のトピックスと同じ。上位5曲）
+            // Welcome Back・Long-Awaited Returns I Heard（Stats のトピックスと同じ）の1位。同じ年数（小数1桁）の曲は全部
             'welcomeBack' => array_map(fn ($r) => ['title' => $r['title'], 'years' => $r['years'], 'from' => substr($r['from']['date'], 0, 10), 'to' => substr($r['to']['date'], 0, 10), 'show' => $r['to']['title']],
-                array_slice($this->welcomeBack($heard), 0, 5)),
+                self::topTies($this->welcomeBack($heard))),
             'revivals' => array_map(fn ($r) => ['title' => $r['title'], 'years' => $r['years'], 'date' => substr($r['date'], 0, 10), 'show' => $r['show'], 'previous' => $r['previous']['title'], 'previousDate' => $r['previous']['date']],
-                array_slice($this->heardRevivals($heard), 0, 5)),
+                self::topTies($this->heardRevivals($heard))),
         ];
     }
 

@@ -44,6 +44,18 @@
                     </div>
                 @endforeach
                 @break
+            @case('playback')
+                @foreach ($notice['playbacks'] as $row)
+                    <div class="hub-notice-entry{{ \App\Support\MyPageNotices::isRead($row['key']) ? ' is-read' : '' }}" data-key="{{ $row['key'] }}">
+                        <span class="hub-notice-icon is-recap"><i class="fa-solid fa-clock-rotate-left"></i></span>
+                        <a class="hub-notice-main" href="{{ $row['url'] }}">
+                            <span class="hub-notice-msg">{{ $row['title'] }}</span>
+                            <span class="hub-notice-sub">{{ $row['body'] }}</span>
+                        </a>
+                        <button type="button" class="hub-notice-dismiss" aria-label="削除"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                @endforeach
+                @break
             @case('posts')
                 @foreach ($notice['posts'] as $post)
                     @php

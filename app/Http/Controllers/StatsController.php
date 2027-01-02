@@ -1073,7 +1073,8 @@ class StatsController extends Controller
         return $heardByArtist;
     }
 
-    public function yukiHeard(Artist $artist, $setlists): array
+    // $setlistSongs：公式にもマイページにも曲がないアーティストは、Yuki's Setlists の曲で数える（Playback だけ。ArtistTopics::useSetlistSongs）
+    public function yukiHeard(Artist $artist, $setlists, bool $setlistSongs = false): array
     {
         // まとめて計算するとき（BatchMemo::run の中。ベルのお知らせなど）は、アーティストごとに同じ表を読み直さない
         $memo = \App\Support\BatchMemo::active();
@@ -1081,7 +1082,11 @@ class StatsController extends Controller
             ? isset(\App\Support\BatchMemo::remember('yukiHeard:dbSongArtists', fn () => DbSong::query()->whereNotNull('artist_id')->distinct()->pluck('artist_id')->mapWithKeys(fn ($id) => [(int) $id => true])->all())[(int) $artist->id])
             : DbSong::where('artist_id', (int) $artist->id)->exists();
         $topicUserArtist = $hasDbSongs ? null : \App\Support\ArtistLink::userArtistFor($artist);
-        if ($topicUserArtist) {
+        $useSetlistSongs = $setlistSongs && !$hasDbSongs && !$topicUserArtist;
+        if ($useSetlistSongs) {
+            // Yuki's Setlists の曲の ID をそのまま曲の ID にする
+            $slToDbSong = SlSong::sungBy($artist->id)->pluck('id', 'id');
+        } elseif ($topicUserArtist) {
             $userSongIdsByTitle = \App\Models\UserSong::where('user_artist_id', $topicUserArtist->id)->get()
                 ->mapWithKeys(fn ($song) => [\App\Support\ArtistLink::normalize($song->title) => $song->id]);
             $slToDbSong = SlSong::sungBy($artist->id)->get()
@@ -1128,8 +1133,44 @@ class StatsController extends Controller
             }
         }
         $topics = $topicUserArtist ? new \App\Support\ArtistTopics($topicUserArtist->id, true) : new \App\Support\ArtistTopics((int) $artist->id);
+        if ($useSetlistSongs) {
+            $topics->useSetlistSongs(SlSong::sungBy($artist->id)->pluck('title', 'id')->all());
+        }
 
         return ['heard' => $heard, 'topics' => $topics, 'topicUserArtist' => $topicUserArtist];
+    }
+
+    // Recap & Playback：Recap（年ごと。Stats の Recap と同じカード）と Playback（アーティストごと。参加公演の多い順）のカード（Playback の通知から）
+    public function recapPlayback()
+    {
+        $setlists = SlSetlist::where('date', '<=', now()->toDateString())->orderBy('date')->orderBy('id')->get();
+        $recapYears = \App\Support\YearRecap::cardYears($setlists
+            ->map(fn ($s) => ['date' => substr((string) $s->date, 0, 10), 'cover' => \App\Support\YukiSetlistRows::coverFor($s->id)])->all());
+        // アーティストごとの写真：そのアーティストの公演（単独ライブとフェスの出演。Stats の参加公演数と同じ）の写真（公演日の順・重複なし）
+        $covers = [];
+        foreach ($setlists as $setlist) {
+            if (!($cover = \App\Support\YukiSetlistRows::coverFor($setlist->id))) {
+                continue;
+            }
+            foreach ($this->showArtistIds($setlist) as $artistId) {
+                if (!in_array($cover, $covers[$artistId] ?? [], true)) {
+                    $covers[$artistId][] = $cover;
+                }
+            }
+        }
+        $playbackCards = $this->getPersonalArtistStats()->map(fn ($stat) => [
+            'name' => $stat['name'],
+            'count' => $stat['show_count'],
+            'covers' => $covers[$stat['id']] ?? [],
+            'url' => route('stats.playback', $stat['id']),
+        ])->values()->all();
+
+        return view('stats.recap_playback', [
+            'title' => "Yuki's Recap & Playback",
+            'recapYears' => $recapYears,
+            'recapUrl' => fn ($y) => route('recap.yuki', $y),
+            'playbackCards' => $playbackCards,
+        ]);
     }
 
     // Playback：Yuki のこのアーティストのライブの全期間の振り返り（Data タブのいちばん上から）
@@ -1139,7 +1180,7 @@ class StatsController extends Controller
         $version = (string) SlSetlist::max('updated_at');
         $playback = \Illuminate\Support\Facades\Cache::remember('playback:yuki:' . $artist->id . ':' . md5($version . now()->toDateString()), 86400, function () use ($artist) {
             $setlists = SlSetlist::where('date', '<=', now()->toDateString())->get();
-            ['heard' => $heard, 'topics' => $topics] = $this->yukiHeard($artist, $setlists);
+            ['heard' => $heard, 'topics' => $topics] = $this->yukiHeard($artist, $setlists, true);
             // よく訪れた会場：アーティストの Stats の Top Venues と同じ（単独ライブとフェスの出演。改称前の名前などは同じ会場）
             $artistSetlists = $setlists->filter(fn ($setlist) => $setlist->artist_id == $artist->id
                 || ($setlist->fes == 1 && in_array((int) $artist->id, $this->fesPerformerIds($setlist), true)));

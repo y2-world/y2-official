@@ -79,6 +79,7 @@
         .list-wrap::-webkit-scrollbar-track { background: transparent; }
         .list-wrap::-webkit-scrollbar-thumb { background: rgba(0,0,0,.25); border-radius: 2px; }
         .slide.is-list { justify-content: flex-start; }
+        .rank-list.list-wrap > * { flex-shrink: 0; }
         .month { margin-top: 14px; font-size: .8rem; letter-spacing: .15em; opacity: .7; }
         .song-chip { display: inline-block; margin: 6px 6px 0 0; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.14); font-size: .9rem; }
         .song-chip span { opacity: .65; font-size: .75rem; margin-left: 6px; }
@@ -194,6 +195,41 @@
         if (e.key === 'Escape') closeRecap();
     });
     document.getElementById('replay').addEventListener('click', function () { show(0); });
+    // 画面に入りきらないか
+    function overflows(s) {
+        var cs = getComputedStyle(s);
+        var avail = s.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        var used = 0;
+        Array.prototype.forEach.call(s.children, function (c) {
+            var st = getComputedStyle(c);
+            if (st.position === 'absolute') return;
+            used += c.offsetHeight + parseFloat(st.marginTop) + parseFloat(st.marginBottom);
+        });
+        return used > avail;
+    }
+    // ランキング（.rank-list）が画面に入りきらないときは、入る順位までにする（同じ順位の途中では切らない）。切って1位しか残らなかったら、その1枚は出さない。
+    // 1位だけでも入りきらないとき・久し振りの同率の曲（.fit-list）が入りきらないときは、一覧の1枚と同じくその部分をスクロールできるようにし、自動では進まないようにする
+    function fitLists() {
+        slides.slice().forEach(function (s) {
+            var list = s.querySelector('.rank-list, .fit-list');
+            if (!list || list.classList.contains('list-wrap')) return;
+            if (list.classList.contains('rank-list')) {
+                var items = list.querySelectorAll(':scope > .rank-item');
+                var cut = false;
+                for (var n = items.length - 1; n > 0 && overflows(s); n--) { items[n].remove(); cut = true; }
+                if (cut && list.querySelectorAll(':scope > .rank-item').length < 2) {
+                    var k = slides.indexOf(s);
+                    s.remove(); slides.splice(k, 1);
+                    bars.removeChild(bars.children[k]); fills.splice(k, 1);
+                    if (k < index) index--;
+                    return;
+                }
+            }
+            if (overflows(s)) { list.classList.add('list-wrap'); s.classList.add('is-list'); s.dataset.hold = '1'; }
+        });
+    }
+    fitLists();
+    window.addEventListener('load', fitLists);
     show(0);
     frame = requestAnimationFrame(tick);
 })();

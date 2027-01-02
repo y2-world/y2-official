@@ -68,6 +68,10 @@ class MyPageNotices
         if ($recaps = static::recaps($user)) {
             $notices[] = ['type' => 'recap', 'recaps' => $recaps];
         }
+        // Playback のお知らせ（送った記録 'sent:playback' がある人。× で消すまで出す）
+        if ($playbacks = static::playbacks($user)) {
+            $notices[] = ['type' => 'playback', 'playbacks' => $playbacks];
+        }
 
         return static::$cache[$user->id] = $notices;
     }
@@ -88,6 +92,7 @@ class MyPageNotices
                     $row['completes'] ? ['type' => 'live', 'key' => static::completeKey($row['key']), 'lives' => [['first' => 0, 'welcome' => []] + $row], 'time' => $row['time'] ?? null] : null,
                 ])),
                 'recap' => collect($n['recaps'])->map(fn ($row) => ['type' => 'recap', 'key' => $row['key'], 'recaps' => [$row], 'time' => $row['time']]),
+                'playback' => collect($n['playbacks'])->map(fn ($row) => ['type' => 'playback', 'key' => $row['key'], 'playbacks' => [$row], 'time' => $row['time']]),
                 'venue_prefecture' => collect($n['venues'])->map(fn ($v) => ['type' => 'venue_prefecture', 'key' => static::venueKey($v['venue']), 'venues' => [$v], 'time' => $v['time'] ?? null]),
                 default => [],
             };
@@ -145,6 +150,27 @@ class MyPageNotices
         }
 
         return $rows;
+    }
+
+    // Playback のお知らせ（NoticePushes::sendPlayback で送った人）
+    public static function playbacks(ExternalUser $user): array
+    {
+        if (!isset(static::$sentTimes['playback']) || MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'playback')->exists()) {
+            return [];
+        }
+
+        return [static::playbackRow($user) + ['time' => static::$sentTimes['playback']]];
+    }
+
+    // Playback のお知らせの文とリンク（ベルの一覧とブラウザの通知で同じもの）。Yuki は公開の Recap & Playback、ほかの人はマイページの Recap & Playback へ
+    public static function playbackRow(ExternalUser $user): array
+    {
+        return [
+            'key' => 'playback',
+            'title' => 'Playbackで振り返ろう',
+            'body' => 'アーティストごとに、これまでのライブを振り返れます',
+            'url' => $user->is_yuki ? route('stats.recapPlayback') : route('mypage.stats.recapPlayback'),
+        ];
     }
 
     // Recap のお知らせの文とリンク（ベルの一覧とブラウザの通知で同じもの）

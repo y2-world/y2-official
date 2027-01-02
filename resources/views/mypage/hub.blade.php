@@ -84,6 +84,14 @@
                             <i class="fa-solid fa-chevron-right select-card-arrow"></i>
                         </a>
 
+                        {{-- Recap & Playback（Yuki は公開の Yuki's Recap & Playback へ移る） --}}
+                        <a href="{{ route('mypage.stats.recapPlayback') }}" class="select-card">
+                            <span class="select-card-body">
+                                <span class="select-card-title"><i class="fa-solid fa-clock-rotate-left" style="margin-right: 10px;"></i> My Recap & Playback</span>
+                            </span>
+                            <i class="fa-solid fa-chevron-right select-card-arrow"></i>
+                        </a>
+
                         <a href="{{ route('mypage.settings') }}" class="select-card">
                             <span class="select-card-body">
                                 <span class="select-card-title"><i class="fa-solid fa-gear" style="margin-right: 10px;"></i> Settings</span>

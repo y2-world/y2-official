@@ -27,6 +27,46 @@ class MyPageController extends Controller
         return $this->render(Auth::guard('external')->user());
     }
 
+    // Recap & Playback（本人）：Recap（年ごと。Stats の Recap と同じカード）と Playback（アーティストごと。参加公演の多い順）のカード（Playback の通知から）
+    public function recapPlayback()
+    {
+        $user = Auth::guard('external')->user();
+        // Yuki 本人は Yuki's Setlists の記録の方へ（Stats と同じ）
+        if ($user->is_yuki) {
+            return redirect()->route('stats.recapPlayback');
+        }
+        $attendances = $user->attendances()->withSetlist()->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist'])->get()
+            ->filter(fn ($a) => $a->attended_date && $a->attended_date->toDateString() <= now()->toDateString())
+            ->sortBy(fn ($a) => $a->attended_date->toDateString())->values();
+        $recapYears = \App\Support\YearRecap::cardYears($attendances
+            ->map(fn ($a) => ['date' => $a->attended_date->format('Y-m-d'), 'cover' => $a->cover_image_url])->all());
+        // アーティストごと（マイページの Stats のアーティストと同じ：公式はツアーのアーティスト、マイページで作ったアーティストはそのライブ）。写真は公演日の順・重複なし
+        $cards = [];
+        foreach ($attendances as $attendance) {
+            if ($artist = $attendance->dbSetlist?->tour?->artist) {
+                $ref = 'official-' . $artist->id;
+            } elseif ($artist = $attendance->userSetlist?->concert?->artist) {
+                $ref = 'user-' . $artist->id;
+            } else {
+                continue;
+            }
+            $cards[$ref] ??= ['name' => $artist->name, 'count' => 0, 'covers' => [], 'url' => route('mypage.stats.playback', $ref)];
+            $cards[$ref]['count']++;
+            if ($attendance->cover_image_url && !in_array($attendance->cover_image_url, $cards[$ref]['covers'], true)) {
+                $cards[$ref]['covers'][] = $attendance->cover_image_url;
+            }
+        }
+        // 参加公演の多い順（同じ数なら初めてライブに行った順）
+        $playbackCards = collect($cards)->values()->sortByDesc('count')->values()->all();
+
+        return view('stats.recap_playback', [
+            'title' => 'My Recap & Playback',
+            'recapYears' => $recapYears,
+            'recapUrl' => fn ($y) => route('mypage.recap', $y),
+            'playbackCards' => $playbackCards,
+        ]);
+    }
+
     // Map：行った会場の都道府県を、行った回数で染めた日本地図（本人）
     public function map()
     {

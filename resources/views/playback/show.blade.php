@@ -55,14 +55,16 @@
         </section>
         @endif
 
-        @if ($p['topSongs'])
-        {{-- 5. 一番聴いた曲 --}}
+        {{-- 同率があれば3位まで、5曲以上同率の順位は2位から出さない（App\Support\RankTies） --}}
+        @php $songGroups = \App\Support\RankTies::trim(collect($p['topSongs'])->groupBy('count')); @endphp
+        @if ($songGroups->count() > 1)
+        {{-- 5. 一番聴いた曲（1位しかなければ出さない） --}}
         <section class="slide bg-3">
             <p class="label in">ライブで一番聴いた曲</p>
             {{-- ランキング（Recap の「今年一番聴いた曲」と同じ） --}}
             <div class="rank-list">
                 {{-- 同じ回数の曲は1つの順位にまとめ、1曲ずつ改行（順位は飛ばさない。Recap と同じ） --}}
-                @foreach (collect($p['topSongs'])->groupBy('count')->values() as $i => $group)
+                @foreach ($songGroups as $i => $group)
                     <div class="rank-item in {{ $i ? 'd2' : 'd1' }}">
                         <span class="rank-no">{{ $i + 1 }}</span>
                         <div>
@@ -84,13 +86,18 @@
                 'text' => fn ($r) => substr($r['previousDate'], 0, 4) . '年の ' . $r['previous'] . ' 以来、' . $fmt($r['date']) . 'の ' . $r['show'] . ' にて'],
         ] as $topic)
             @if ($topic['rows'])
-            {{-- Stats のトピックス（Welcome Back・Long-Awaited Returns I Heard）の1位。見た目は Recap の「一番久し振りの再会」と同じ --}}
-            @php $row = $topic['rows'][0]; @endphp
+            {{-- Stats のトピックス（Welcome Back・Long-Awaited Returns I Heard）の1位（同じ年数の曲は全部。いつ以来・どこでが違うときは曲ごとに出す）。見た目は Recap の「一番久し振りの再会」と同じ --}}
+            @php $oneText = count(array_unique(array_map($topic['text'], $topic['rows']))) === 1; @endphp
             <section class="slide {{ $topic['bg'] }}">
                 <p class="label in">{{ $topic['label'] }}</p>
-                <p class="title in d1">{{ $row['title'] }}</p>
-                <p class="big pop" style="margin-top: 30px;">{{ number_format($row['years'], 1) }}<small>{{ $topic['unit'] }}</small></p>
-                <p class="sub in d3" style="margin-top: 16px;">{{ $topic['text']($row) }}</p>
+                <div class="fit-list">
+                    @foreach ($topic['rows'] as $row)
+                        <p class="title in d1" @if (!$loop->first) style="margin-top: 12px;" @endif>{{ $row['title'] }}</p>
+                        @if (!$oneText)<p class="sub in d1">{{ $topic['text']($row) }}</p>@endif
+                    @endforeach
+                </div>
+                <p class="big pop" style="margin-top: 30px;">{{ number_format($topic['rows'][0]['years'], 1) }}<small>{{ $topic['unit'] }}</small></p>
+                @if ($oneText)<p class="sub in d3" style="margin-top: 16px;">{{ $topic['text']($topic['rows'][0]) }}</p>@endif
             </section>
             @endif
         @endforeach
@@ -151,8 +158,10 @@
         </section>
         @endif
 
-        @if ($venues)
-        {{-- Top Venues：よく訪れた会場（上位5つ。同じ回数の会場が複数あれば見出しに全部） --}}
+        {{-- 同率があれば3位まで、5か所以上同率の順位は2位から出さない（App\Support\RankTies） --}}
+        @php $venueGroups = \App\Support\RankTies::trim(collect($venues)->groupBy('count')); @endphp
+        @if ($venueGroups->count() > 1)
+        {{-- Top Venues：よく訪れた会場（上位5つ。同じ回数の会場が複数あれば見出しに全部。1位しかなければ出さない） --}}
         @php $venueMax = $venues[0]['count']; @endphp
         <section class="slide bg-2">
             <p class="label in">よく訪れた会場</p>
@@ -160,7 +169,7 @@
             {{-- ランキング（Recap の「一番ライブに行ったアーティスト」と同じ） --}}
             <div class="rank-list">
                 {{-- 同じ回数の会場は1つの順位にまとめ、1つずつ改行（順位は飛ばさない。Recap と同じ） --}}
-                @foreach (collect($venues)->groupBy('count')->values() as $i => $group)
+                @foreach ($venueGroups as $i => $group)
                     <div class="rank-item in d2">
                         <span class="rank-no">{{ $i + 1 }}</span>
                         <div>
@@ -184,7 +193,7 @@
                     @if ($p['songs'])<div><b>{{ $p['songs'] }}</b><span>聴いた曲</span></div>@endif
                     <div><b>{{ $p['span'] }}</b><span>年間</span></div>
                     @if ($p['songs'] && $p['coverage'] !== null)<div><b>{{ $p['coverage'] }}%</b><span>全曲のうち</span></div>@endif
-                    @if ($p['topSongs'])<div class="wide"><span>一番聴いた曲</span><b style="font-size: 1.3rem;">{{ $p['topSongs'][0]['title'] }}</b></div>@endif
+                    @if ($p['topSongs'])<div class="wide"><span>一番聴いた曲</span><b style="font-size: 1.3rem;">{{ implode('・', array_column(array_filter($p['topSongs'], fn ($row) => $row['count'] === $p['topSongs'][0]['count']), 'title')) }}</b></div>@endif
                 </div>
             @else
                 <p class="title in d1">まだライブの記録がありません</p>

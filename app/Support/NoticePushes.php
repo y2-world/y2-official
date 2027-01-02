@@ -130,6 +130,24 @@ class NoticePushes
         return ['users' => $targets->count(), 'sent' => $sent];
     }
 
+    // Playback のお知らせを、参加記録がある人全員に（Yuki も。ベルの一覧に残す記録と、ブラウザの通知。Recap の通知を切っている人にはブラウザの通知を送らない）。1回だけ
+    public static function sendPlayback(bool $dry = false): array
+    {
+        $users = ExternalUser::where(fn ($q) => $q->where('is_yuki', true)->orWhereHas('attendances'))->orderBy('id')->get();
+        $targets = $users->reject(fn ($user) => \App\Models\MyPageNoticeRead::where('external_user_id', $user->id)->where('key', 'sent:playback')->exists());
+        if ($dry) {
+            return ['users' => $targets->count(), 'sent' => 0];
+        }
+        $sent = 0;
+        foreach ($targets as $user) {
+            $row = MyPageNotices::playbackRow($user);
+            static::record([$user->id], $row['key']);
+            $sent += PushNotifier::send([$user->id], $row['title'], $row['body'], $row['url'], type: 'recap', noticeKey: $row['key']);
+        }
+
+        return ['users' => $targets->count(), 'sent' => $sent];
+    }
+
     // ライブのお知らせを送る（First Listens と Complete は別の通知。同じ公演のそれぞれは1回だけ）
     private static function sendLive(int $userId, array $row): void
     {
