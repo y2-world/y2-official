@@ -32,6 +32,8 @@
         .title { font-size: 1.7rem; font-weight: 900; line-height: 1.35; }
         .text { font-size: 1.05rem; line-height: 1.8; opacity: .92; }
         .sub { font-size: .85rem; opacity: .75; line-height: 1.6; }
+        /* ライブタイトルの上に小さく出すアーティスト名 */
+        .live-artist { font-size: .7rem; opacity: .7; line-height: 1.5; }
         /* 入ってくる動き（.active になったら順に） */
         .in { opacity: 0; transform: translateY(24px); transition: opacity .6s ease, transform .6s cubic-bezier(.2,.8,.2,1); }
         .slide.active .in { opacity: 1; transform: none; }

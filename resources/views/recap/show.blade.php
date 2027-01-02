@@ -11,6 +11,9 @@
     $maxMonth = max($r['months'] ?: [1]) ?: 1;
     $firstOne = $r['firsts'][0] ?? null;
     $lastOne = $firstCount ? $r['firsts'][$firstCount - 1] : null;
+    // ライブタイトルの上に小さく出すアーティスト名（公演のアーティスト。アーティストのない公演は出さない）。
+    // 今年最初・最後の出会いと久し振りの再会は、上の行の曲のアーティストと同じなら出さない（名前を重ねない）
+    $songShowArtist = fn ($row) => ($row['showArtist'] ?? '') === ($row['artist'] ?? '') ? '' : ($row['showArtist'] ?? '');
     // 一覧の1枚：初めて聴いた曲を月ごとに
     $firstsByMonth = collect($r['firsts'])->groupBy(fn ($row) => (int) substr($row['date'], 5, 2));
 @endphp
@@ -36,10 +39,12 @@
             <p class="big pop"><span data-count="{{ $r['shows'] }}">0</span><small>公演</small></p>
             @if ($r['firstShow'])
                 <p class="text in d2" style="margin-top: 26px;">始まりは {{ $fmt($r['firstShow']['date']) }}</p>
+                @if (!empty($r['firstShow']['artistName']))<p class="live-artist in d2">{{ $r['firstShow']['artistName'] }}</p>@endif
                 <p class="sub in d2">{{ $r['firstShow']['title'] }}</p>
             @endif
             @if ($r['lastShow'] && $r['shows'] > 1)
                 <p class="text in d3" style="margin-top: 14px;">締めくくりは {{ $fmt($r['lastShow']['date']) }}</p>
+                @if (!empty($r['lastShow']['artistName']))<p class="live-artist in d3">{{ $r['lastShow']['artistName'] }}</p>@endif
                 <p class="sub in d3">{{ $r['lastShow']['title'] }}</p>
             @endif
             </div>
@@ -96,11 +101,13 @@
             <p class="label in">今年最初の出会い</p>
             <p class="title in d1">{{ $firstOne['title'] }}</p>
             <p class="sub in d1">{{ $firstOne['artist'] }} ・ {{ $fmt($firstOne['date']) }}</p>
+            @if ($songShowArtist($firstOne) !== '')<p class="live-artist in d1">{{ $songShowArtist($firstOne) }}</p>@endif
             <p class="sub in d1">{{ $firstOne['show'] }}</p>
             @if ($firstCount > 1)
                 <p class="label in d3" style="margin-top: 40px;">今年最後の出会い</p>
                 <p class="title in d3">{{ $lastOne['title'] }}</p>
                 <p class="sub in d3">{{ $lastOne['artist'] }} ・ {{ $fmt($lastOne['date']) }}</p>
+                @if ($songShowArtist($lastOne) !== '')<p class="live-artist in d3">{{ $songShowArtist($lastOne) }}</p>@endif
                 <p class="sub in d3">{{ $lastOne['show'] }}</p>
             @endif
             </div>
@@ -127,6 +134,7 @@
         {{-- 8. 初めてが一番多かった公演 --}}
         <section class="slide bg-9">
             <p class="label in">一番出会いが多かったライブ</p>
+            @if (!empty($r['firstsTopShow']['showArtist']))<p class="live-artist in d1">{{ $r['firstsTopShow']['showArtist'] }}</p>@endif
             <p class="title in d1">{{ $r['firstsTopShow']['show'] }}</p>
             <p class="sub in d1">{{ $fmt($r['firstsTopShow']['date']) }}</p>
             <p class="big pop" style="margin-top: 30px;"><span data-count="{{ $r['firstsTopShow']['count'] }}">0</span><small>曲</small></p>
@@ -204,7 +212,7 @@
         {{-- 12. 久し振りの再会（同じ年数の曲は全部。いつ以来・どこでが違うときは曲ごとに出す） --}}
         @php
             $welcomeText = fn ($w) => substr($w['from'], 0, 4) . '年以来、' . $fmt($w['date']) . 'の ' . $w['show'] . ' にて';
-            $welcomeOneText = count(array_unique(array_map($welcomeText, $welcomes))) === 1;
+            $welcomeOneText = count(array_unique(array_map(fn ($w) => $songShowArtist($w) . '|' . $welcomeText($w), $welcomes))) === 1;
         @endphp
         <section class="slide bg-9">
             <p class="label in">一番久し振りの再会</p>
@@ -212,11 +220,17 @@
                 @foreach ($welcomes as $w)
                     <p class="title in d1" @if (!$loop->first) style="margin-top: 12px;" @endif>{{ $w['title'] }}</p>
                     <p class="sub in d1">{{ $w['artist'] }}</p>
-                    @if (!$welcomeOneText)<p class="sub in d1">{{ $welcomeText($w) }}</p>@endif
+                    @if (!$welcomeOneText)
+                        @if ($songShowArtist($w) !== '')<p class="live-artist in d1">{{ $songShowArtist($w) }}</p>@endif
+                        <p class="sub in d1">{{ $welcomeText($w) }}</p>
+                    @endif
                 @endforeach
             </div>
             <p class="big pop" style="margin-top: 30px;">{{ number_format($welcomes[0]['years'], 1) }}<small>年振り</small></p>
-            @if ($welcomeOneText)<p class="sub in d3" style="margin-top: 16px;">{{ $welcomeText($welcomes[0]) }}</p>@endif
+            @if ($welcomeOneText)
+                @if ($songShowArtist($welcomes[0]) !== '')<p class="live-artist in d3" style="margin-top: 16px;">{{ $songShowArtist($welcomes[0]) }}</p>@endif
+                <p class="sub in d3" @if ($songShowArtist($welcomes[0]) === '') style="margin-top: 16px;" @endif>{{ $welcomeText($welcomes[0]) }}</p>
+            @endif
         </section>
         @endif
 

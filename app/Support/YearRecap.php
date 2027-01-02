@@ -33,7 +33,14 @@ class YearRecap
     {
         $titles = collect($titles)->values();
         if ($titles->count() > 16) {
-            return $titles->chunk((int) ceil($titles->count() / 8))->map(fn ($chunk) => $chunk->values())->values();
+            $chunks = $titles->chunk((int) ceil($titles->count() / 8))->map(fn ($chunk) => $chunk->values())->values();
+            // 最後の行が1曲だけなら、1つ前の行に入れる（同じ曲が1行に並ばないように）
+            if ($chunks->count() > 1 && $chunks->last()->count() === 1) {
+                $last = $chunks->pop();
+                $chunks->push($chunks->pop()->merge($last));
+            }
+
+            return $chunks;
         }
         $rows = max(1, min(8, intdiv($titles->count(), 2)));
         $size = intdiv($titles->count(), $rows);
@@ -73,22 +80,34 @@ class YearRecap
         return $cards;
     }
 
-    // 初めて聴いた曲の公演の写真（公演のページの URL が同じ公演、なければ日付とタイトルが同じ公演、なければその日の公演が1つだけならその公演）
-    private static function showCover(array $shows, array $row): ?string
+    // 初めて聴いた曲などの公演（公演のページの URL が同じ公演、なければ日付とタイトルが同じ公演、なければその日の公演が1つだけならその公演）
+    private static function showFor(array $shows, array $row): ?array
     {
         foreach ($shows as $show) {
             if (!empty($row['url']) && ($show['url'] ?? null) === $row['url']) {
-                return $show['cover'] ?? null;
+                return $show;
             }
         }
         foreach ($shows as $show) {
             if ($show['date'] === $row['date'] && ($show['title'] ?? '') === ($row['show'] ?? '')) {
-                return $show['cover'] ?? null;
+                return $show;
             }
         }
         $sameDay = array_values(array_filter($shows, fn ($show) => $show['date'] === $row['date']));
 
-        return count($sameDay) === 1 ? ($sameDay[0]['cover'] ?? null) : null;
+        return count($sameDay) === 1 ? $sameDay[0] : null;
+    }
+
+    // 初めて聴いた曲の公演の写真
+    private static function showCover(array $shows, array $row): ?string
+    {
+        return static::showFor($shows, $row)['cover'] ?? null;
+    }
+
+    // ライブ名の前に出すアーティスト名（公演のアーティスト。フェス・イベントなどアーティストのない公演は空）
+    private static function showArtist(array $shows, array $row): string
+    {
+        return static::showFor($shows, $row)['artistName'] ?? '';
     }
 
     public static function build(int $year, string $name, array $heardByArtist, array $shows): array
@@ -184,6 +203,8 @@ class YearRecap
         }
         // 初めて聴いた曲は聴いた日の順（同じ日はアーティスト・セトリの順のまま）
         usort($firsts, fn ($a, $b) => strcmp($a['date'], $b['date']));
+        $firsts = array_map(fn ($row) => $row + ['showArtist' => static::showArtist($shows, $row)], $firsts);
+        $welcomes = array_map(fn ($row) => $row + ['showArtist' => static::showArtist($shows, $row)], $welcomes);
         $byArtist = [];
         foreach ($firsts as $row) {
             $byArtist[$row['artist']] = ($byArtist[$row['artist']] ?? 0) + 1;
@@ -193,7 +214,7 @@ class YearRecap
         $byShow = [];
         foreach ($firsts as $row) {
             $key = $row['date'] . '|' . $row['show'];
-            $byShow[$key] ??= ['date' => $row['date'], 'show' => $row['show'], 'count' => 0];
+            $byShow[$key] ??= ['date' => $row['date'], 'show' => $row['show'], 'showArtist' => $row['showArtist'], 'count' => 0];
             $byShow[$key]['count']++;
         }
         usort($byShow, fn ($a, $b) => [$b['count'], $a['date']] <=> [$a['count'], $b['date']]);
