@@ -1,7 +1,5 @@
 {{-- Recap：年ごとのカード（マイページの Recent Shows と同じ形。写真はその年の公演の写真のミックス（幅で枚数を変える））。新しい年から、4枚目から下は Show More。
      $recapYears：[年 => ['count' => 公演数, 'covers' => [写真, …]]]（YearRecap::cardYears）、$recapUrl：年 => Recap のページ（null ならリンクにしない） --}}
-{{-- 1公演だけの年は出さない（Stats と Recap & Playback のページ） --}}
-@php $recapYears = array_filter($recapYears ?? [], fn ($card) => $card['count'] > 1); @endphp
 <div class="stats-section visible stats-recap-cards">
     <h2 class="section-title">
         <i class="fa-solid fa-clock-rotate-left"></i> Recap

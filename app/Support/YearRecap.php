@@ -28,9 +28,10 @@ class YearRecap
     }
 
     // カードの写真は小さく読む（Cloudinary の写真だけ、縮小・形式と画質の自動の指定を入れる）
-    public static function thumb(string $url): string
+    // $size：縮小の指定（既定は 300×300 に切り抜き。Recap・Playback の背景のフィルムは切り抜かず高さだけ 'h_300,c_scale'）
+    public static function thumb(string $url, string $size = 'w_300,h_300,c_fill'): string
     {
-        return preg_replace('#^(https://res\.cloudinary\.com/[^/]+/image/upload/)(?!w_)#', '$1w_300,h_300,c_fill,f_auto,q_auto/', $url, 1) ?? $url;
+        return preg_replace('#^(https://res\.cloudinary\.com/[^/]+/image/upload/)(?!w_|h_)#', '$1' . $size . ',f_auto,q_auto/', $url, 1) ?? $url;
     }
 
     public static function cardYears(array $shows): array
@@ -48,6 +49,24 @@ class YearRecap
         krsort($cards);
 
         return $cards;
+    }
+
+    // 初めて聴いた曲の公演の写真（公演のページの URL が同じ公演、なければ日付とタイトルが同じ公演、なければその日の公演が1つだけならその公演）
+    private static function showCover(array $shows, array $row): ?string
+    {
+        foreach ($shows as $show) {
+            if (!empty($row['url']) && ($show['url'] ?? null) === $row['url']) {
+                return $show['cover'] ?? null;
+            }
+        }
+        foreach ($shows as $show) {
+            if ($show['date'] === $row['date'] && ($show['title'] ?? '') === ($row['show'] ?? '')) {
+                return $show['cover'] ?? null;
+            }
+        }
+        $sameDay = array_values(array_filter($shows, fn ($show) => $show['date'] === $row['date']));
+
+        return count($sameDay) === 1 ? ($sameDay[0]['cover'] ?? null) : null;
     }
 
     public static function build(int $year, string $name, array $heardByArtist, array $shows): array
@@ -212,6 +231,11 @@ class YearRecap
             'welcomeBack' => $welcomes[0] ?? null,
             'welcomeBacks' => $welcomes,
             'newVenues' => $newVenues,
+            // 今年最初の出会い・最後の出会いの公演の写真（その1枚の上半分・下半分の背景）
+            'firstCover' => $firsts ? static::showCover($shows, $firsts[0]) : null,
+            'lastCover' => $firsts ? static::showCover($shows, $firsts[count($firsts) - 1]) : null,
+            // その年の公演の写真（公演日の順・重複なし。公演数の1枚の背景に流す）
+            'covers' => array_values(array_unique(array_filter(array_map(fn ($s) => $s['cover'] ?? null, $yearShows)))),
             'topVenue' => $yearVenues ? ['venue' => array_key_first($yearVenues), 'count' => reset($yearVenues)] : null,
             'months' => array_values($months),
         ];

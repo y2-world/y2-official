@@ -1441,6 +1441,8 @@ class ArtistTopics
             'lastShow' => $lastShow,
             'span' => (int) substr($lastShow['date'], 0, 4) - (int) substr($firstShow['date'], 0, 4) + 1,
             'songs' => count($counts),
+            // ライブで聴いた曲の曲名（初めて聴いた順。ライブで聴いた曲の1枚の後ろに流す）
+            'heardTitles' => array_values(array_map(fn ($id) => $this->songs[$id], array_keys($first))),
             'catalog' => $catalog,
             'coverage' => $catalog ? round($heardReal / $catalog * 100, 1) : null,
             'firstSong' => $firstSong,

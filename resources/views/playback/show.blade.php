@@ -20,9 +20,12 @@
         @if ($p['shows'])
         {{-- 2. 公演数 --}}
         <section class="slide bg-2">
+            @include('recap._film', ['covers' => $p['covers'] ?? []])
+            <div class="front">
             <p class="label in">{{ $artistName }} のライブに</p>
             <p class="big pop"><span data-count="{{ $p['shows'] }}">0</span><small>公演</small></p>
             <p class="text in d2" style="margin-top: 14px;">{{ substr($p['firstShow']['date'], 0, 4) }}年から {{ $p['span'] }}年間 ライブに行きました</p>
+            </div>
         </section>
 
         {{-- 3. 初めてのライブ --}}
@@ -37,8 +40,17 @@
         </section>
 
         @if ($p['songs'])
-        {{-- 4. 聴いた曲（0曲なら出さない） --}}
+        {{-- 4. 聴いた曲（0曲なら出さない。後ろを聴いた曲の曲名が流れる。Recap の FIRST LISTENS と同じ） --}}
+        @php $heardTitles = collect($p['heardTitles'] ?? []); @endphp
         <section class="slide bg-6">
+            @if ($heardTitles->isNotEmpty())
+                <div class="float-titles" aria-hidden="true">
+                    @foreach ($heardTitles->chunk((int) max(1, ceil($heardTitles->count() / 8))) as $chunk)
+                        <div class="float-row">{{ $chunk->implode('　') }}　{{ $chunk->implode('　') }}</div>
+                    @endforeach
+                </div>
+            @endif
+            <div class="front">
             <p class="label in">ライブで聴いた曲</p>
             @if ($p['coverage'] !== null && $p['catalog'])
                 <p class="text in" style="margin-top: 6px;">全{{ $p['catalog'] }}曲のうち</p>
@@ -52,6 +64,7 @@
                     </div>
                 </div>
             @endif
+            </div>
         </section>
         @endif
 
@@ -126,6 +139,9 @@
                         <div class="float-row">{{ $chunk->implode('　') }}　{{ $chunk->implode('　') }}</div>
                     @endforeach
                 </div>
+            @endif
+            @if (!empty($p['lastCover']))
+                <div class="half-photo is-bottom" aria-hidden="true" style="background-image: url('{{ $p['lastCover'] }}');"></div>
             @endif
             <div class="front">
                 @if ($p['latestFirst'])

@@ -172,7 +172,11 @@ class MyPageStatsController extends Controller
                 // 上から5つ。5つ目と同じ回数の会場は全部
                 + ['venues' => ($allVenues = \App\Models\VenueAlias::countByVenue($ownShows->map(fn ($a) => [$a->venue, (string) $a->attended_date]))->values())
                     ->filter(fn ($v, $i) => $i < 5 || $v->count === ($allVenues[4]->count ?? null))
-                ->map(fn ($v) => ['venue' => $v->venue, 'count' => $v->count])->values()->all()],
+                ->map(fn ($v) => ['venue' => $v->venue, 'count' => $v->count])->values()->all()]
+                // 写真：参加記録の写真（公演日の順・重複なし）と、最後に行ったライブの写真
+                + ['covers' => ($sortedShows = $ownShows->filter(fn ($a) => $a->attended_date && $a->attended_date->toDateString() <= now()->toDateString())->sortBy(fn ($a) => $a->attended_date->toDateString())->values())
+                    ->pluck('cover_image_url')->filter()->unique()->values()->all(),
+                    'lastCover' => $sortedShows->last()?->cover_image_url],
             'artistName' => $artist->name,
             'name' => $this->statsUser->name ?: 'My',
             'backUrl' => route('mypage.stats.artist', $isOwner ? $artistId : ['artistId' => $artistId, 'user' => $this->statsUser->id]),

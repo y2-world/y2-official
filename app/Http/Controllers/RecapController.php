@@ -16,10 +16,11 @@ class RecapController extends Controller
         abort_if($year < 1900 || $year > (int) now()->format('Y'), 404);
         // 公演を登録・直したら作り直す（Yuki's Setlists のいちばん新しい更新日時を鍵に入れる）
         $version = (string) SlSetlist::max('updated_at');
-        $recap = Cache::remember('recap:yuki:' . $year . ':' . md5($version . now()->toDateString()), 86400, function () use ($year) {
+        $recap = Cache::remember('recap2:yuki:' . $year . ':' . md5($version . now()->toDateString()), 86400, function () use ($year) {
             $stats = app(StatsController::class);
             $shows = SlSetlist::where('date', '<=', now()->toDateString())->get()
                 ->map(fn ($s) => ['date' => substr((string) $s->date, 0, 10), 'title' => $s->title, 'venue' => $s->venue, 'url' => route('setlists.show', $s->id),
+                    'cover' => \App\Support\YukiSetlistRows::coverFor($s->id),
                     // 出演したアーティスト（一番ライブに行ったアーティスト・出会ったアーティストを、聴いた曲のアーティストではなく出演で数える）
                     'artists' => $stats->showArtistIds($s)])->all();
 
@@ -58,7 +59,7 @@ class RecapController extends Controller
         $attendances = $user->attendances()->withSetlist()->with(['dbSetlist.tour.artist', 'userSetlist.concert.artist'])->get()
             ->filter(fn ($a) => $a->attended_date && $a->attended_date->toDateString() <= now()->toDateString());
         $shows = $attendances->map(fn ($a) => ['date' => $a->attended_date->format('Y-m-d'), 'title' => $a->attendedTour?->title ?? '',
-            'venue' => $a->venue ?: $a->attendedTour?->venue, 'url' => route('mypage.attendances.show', $a)])->values()->all();
+            'venue' => $a->venue ?: $a->attendedTour?->venue, 'url' => route('mypage.attendances.show', $a), 'cover' => $a->cover_image_url])->values()->all();
         $recap = YearRecap::build($year, $user->name ?: 'My', MyPageController::heardByArtist($attendances), $shows);
 
         return view('recap.show', [

@@ -30,6 +30,8 @@
         @if ($r['shows'])
         {{-- 2. 公演数 --}}
         <section class="slide bg-2">
+            @include('recap._film', ['covers' => $r['covers'] ?? []])
+            <div class="front">
             <p class="label in">{{ $y }}年に参加したライブ</p>
             <p class="big pop"><span data-count="{{ $r['shows'] }}">0</span><small>公演</small></p>
             @if ($r['firstShow'])
@@ -40,6 +42,7 @@
                 <p class="text in d3" style="margin-top: 14px;">締めくくりは {{ $fmt($r['lastShow']['date']) }}</p>
                 <p class="sub in d3">{{ $r['lastShow']['title'] }}</p>
             @endif
+            </div>
         </section>
 
         {{-- 3. アーティスト・会場 --}}
@@ -85,7 +88,11 @@
 
         @if ($firstCount)
         {{-- 6. 最初の出会い・最後の出会い --}}
-        <section class="slide bg-5">
+        {{-- 上半分に最初の出会いの公演の写真、下半分に最後の出会いの公演の写真（写真のない公演は出さない）。写真があるときは背景を暗い色に（写真と文字を見やすく） --}}
+        <section class="slide {{ !empty($r['firstCover']) || ($firstCount > 1 && !empty($r['lastCover'])) ? 'bg-7' : 'bg-5' }}">
+            @if (!empty($r['firstCover']))<div class="half-photo is-top" aria-hidden="true" style="background-image: url('{{ $r['firstCover'] }}');"></div>@endif
+            @if ($firstCount > 1 && !empty($r['lastCover']))<div class="half-photo is-bottom" aria-hidden="true" style="background-image: url('{{ $r['lastCover'] }}');"></div>@endif
+            <div class="front">
             <p class="label in">今年最初の出会い</p>
             <p class="title in d1">{{ $firstOne['title'] }}</p>
             <p class="sub in d1">{{ $firstOne['artist'] }} ・ {{ $fmt($firstOne['date']) }}</p>
@@ -96,6 +103,7 @@
                 <p class="sub in d3">{{ $lastOne['artist'] }} ・ {{ $fmt($lastOne['date']) }}</p>
                 <p class="sub in d3">{{ $lastOne['show'] }}</p>
             @endif
+            </div>
         </section>
 
         @if (count($r['firstsByArtist']) > 1)

@@ -45,13 +45,19 @@ class StatsController extends Controller
         return $setlist->artist_id ? [(int) $setlist->artist_id] : [];
     }
 
+    // ステージのラベルのうち、アーティスト名の書き方が違うだけのもの（ラベル => アーティストの id）。このラベルのステージは、そのアーティストの出演に数える（2027-01-02 に決定）
+    private const NAME_ONLY_LABELS = ['櫻井和寿' => 17];
+
     // フェスに出演したアーティスト（ステージ・曲の歌った人）。公演数に数えるときに使う。
-    // ラベルのあるステージ（「櫻井和寿 × 小林武史」など、アーティスト名とは別の名前で出たステージ）は、そのアーティストの出演に数えない（聴いた曲は数える）
+    // ラベルのあるステージ（「櫻井和寿 × 小林武史」など、アーティスト名とは別の名前で出たステージ）は、そのアーティストの出演に数えない（聴いた曲は数える）。
+    // ただしラベルがアーティスト名の書き方が違うだけのもの（NAME_ONLY_LABELS）は数える
     public function fesPerformerIds($setlist): array
     {
         $ids = [];
         foreach (array_merge($setlist->fes_setlist ?? [], $setlist->fes_encore ?? []) as $item) {
-            if (($item['type'] ?? 'song') === 'block' && filled($item['label'] ?? null)) {
+            $label = trim((string) ($item['label'] ?? ''));
+            if (($item['type'] ?? 'song') === 'block' && $label !== ''
+                && !in_array(self::NAME_ONLY_LABELS[$label] ?? null, \App\Support\Performers::ids($item), true)) {
                 continue;
             }
             foreach (\App\Support\Performers::ids($item) as $id) {
@@ -1082,7 +1088,9 @@ class StatsController extends Controller
             ? isset(\App\Support\BatchMemo::remember('yukiHeard:dbSongArtists', fn () => DbSong::query()->whereNotNull('artist_id')->distinct()->pluck('artist_id')->mapWithKeys(fn ($id) => [(int) $id => true])->all())[(int) $artist->id])
             : DbSong::where('artist_id', (int) $artist->id)->exists();
         $topicUserArtist = $hasDbSongs ? null : \App\Support\ArtistLink::userArtistFor($artist);
-        $useSetlistSongs = $setlistSongs && !$hasDbSongs && !$topicUserArtist;
+        // 組になっているアーティスト（桜井和寿と Mr.Children など）に Database の曲があれば、今までどおり（組のアーティストの曲で数える）
+        $useSetlistSongs = $setlistSongs && !$hasDbSongs && !$topicUserArtist
+            && !DbSong::whereIn('artist_id', Artist::songArtistIds((int) $artist->id))->exists();
         if ($useSetlistSongs) {
             // Yuki's Setlists の曲の ID をそのまま曲の ID にする
             $slToDbSong = SlSong::sungBy($artist->id)->pluck('id', 'id');
@@ -1178,7 +1186,7 @@ class StatsController extends Controller
     {
         $artist = Artist::findOrFail($artistId);
         $version = (string) SlSetlist::max('updated_at');
-        $playback = \Illuminate\Support\Facades\Cache::remember('playback:yuki:' . $artist->id . ':' . md5($version . now()->toDateString()), 86400, function () use ($artist) {
+        $playback = \Illuminate\Support\Facades\Cache::remember('playback2:yuki:' . $artist->id . ':' . md5($version . now()->toDateString()), 86400, function () use ($artist) {
             $setlists = SlSetlist::where('date', '<=', now()->toDateString())->get();
             ['heard' => $heard, 'topics' => $topics] = $this->yukiHeard($artist, $setlists, true);
             // よく訪れた会場：アーティストの Stats の Top Venues と同じ（単独ライブとフェスの出演。改称前の名前などは同じ会場）
@@ -1198,7 +1206,13 @@ class StatsController extends Controller
                 }
             }
 
-            return $topics->playback($heard, $artistSetlists->map(fn ($setlist) => ['date' => (string) $setlist->date, 'title' => $setlist->title])->values()->all(), $otherHeard) + ['venues' => $venues];
+            // 写真：公演の写真（公演日の順・重複なし。ライブに行きましたの1枚でフィルムのように流す）と、最後に行ったライブの写真
+            $sorted = $artistSetlists->sortBy(fn ($setlist) => substr((string) $setlist->date, 0, 10) . sprintf('%010d', $setlist->id))->values();
+            $covers = $sorted->map(fn ($setlist) => \App\Support\YukiSetlistRows::coverFor($setlist->id))->filter()->unique()->values()->all();
+            $lastCover = $sorted->isNotEmpty() ? \App\Support\YukiSetlistRows::coverFor($sorted->last()->id) : null;
+
+            return $topics->playback($heard, $artistSetlists->map(fn ($setlist) => ['date' => (string) $setlist->date, 'title' => $setlist->title])->values()->all(), $otherHeard)
+                + ['venues' => $venues, 'covers' => $covers, 'lastCover' => $lastCover];
         });
 
         return view('playback.show', [

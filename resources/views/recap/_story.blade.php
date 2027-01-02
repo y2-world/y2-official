@@ -55,6 +55,18 @@
         .float-row:nth-child(even) { animation-direction: reverse; animation-duration: 55s; }
         @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
         .front { position: relative; }
+        /* 公演の写真を上半分・下半分の背景に（Playback の最後に行ったライブ、Recap の今年最初の出会い・最後の出会い） */
+        .half-photo { position: absolute; left: 0; right: 0; height: 50%; background: center / cover no-repeat; filter: brightness(.45); pointer-events: none; }
+        .half-photo.is-top { top: 0; -webkit-mask-image: linear-gradient(to top, transparent, #000 40%); mask-image: linear-gradient(to top, transparent, #000 40%); }
+        .half-photo.is-bottom { bottom: 0; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%); mask-image: linear-gradient(to bottom, transparent, #000 40%); }
+        /* 公演の写真を背景に流す（recap._film） */
+        .film-bg { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; overflow: hidden; pointer-events: none; }
+        .film-bg::after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+        .film-track { display: flex; gap: 8px; width: max-content; animation: film-roll var(--film-time, 40s) linear infinite; }
+        .film-track:nth-child(even) { animation-direction: reverse; }
+        .film-track img { flex-shrink: 0; height: 150px; width: auto; border-radius: 4px; background: #333; }
+        @keyframes film-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        @media (prefers-reduced-motion: reduce) { .film-track { animation: none; } }
         /* 棒 */
         .rows { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; }
         .row-line { display: flex; align-items: center; gap: 10px; font-size: .95rem; }

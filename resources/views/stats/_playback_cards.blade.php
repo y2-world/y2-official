@@ -1,6 +1,6 @@
 {{-- Playback：アーティストごとのカード（Recap のカードと同じ形。写真はそのアーティストのライブの写真のミックス（幅で枚数を変える））。参加公演の多い順、4枚目から下は Show More。
      $playbackCards：[['name' => アーティスト名, 'count' => 参加公演数, 'covers' => [写真, …], 'url' => Playback のページ], …] --}}
-{{-- 1公演だけのアーティストは出さない（Stats と Recap & Playback のページ） --}}
+{{-- 1公演だけのアーティストは出さない --}}
 @php $playbackCards = array_values(array_filter($playbackCards ?? [], fn ($card) => $card['count'] > 1)); @endphp
 <div class="stats-section visible stats-playback-cards">
     <h2 class="section-title">
