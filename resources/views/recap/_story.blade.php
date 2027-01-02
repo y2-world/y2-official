@@ -65,6 +65,7 @@
         .half-photo { position: absolute; left: 0; right: 0; height: 50%; background: center / cover no-repeat; filter: brightness(.45); pointer-events: none; }
         .half-photo.is-top { top: 0; -webkit-mask-image: linear-gradient(to top, transparent, #000 40%); mask-image: linear-gradient(to top, transparent, #000 40%); }
         .half-photo.is-bottom { bottom: 0; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 40%); mask-image: linear-gradient(to bottom, transparent, #000 40%); }
+        .half-photo.is-middle { top: 25%; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); }
         /* 公演の写真を背景に流す（recap._film） */
         .film-bg { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; overflow: hidden; pointer-events: none; }
         .film-bg::after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.55); }

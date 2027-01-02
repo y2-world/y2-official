@@ -95,8 +95,13 @@
         {{-- 6. 最初の出会い・最後の出会い --}}
         {{-- 上半分に最初の出会いの公演の写真、下半分に最後の出会いの公演の写真（写真のない公演は出さない）。写真があるときは背景を暗い色に（写真と文字を見やすく） --}}
         <section class="slide {{ !empty($r['firstCover']) || ($firstCount > 1 && !empty($r['lastCover'])) ? 'bg-7' : 'bg-5' }}">
-            @if (!empty($r['firstCover']))<div class="half-photo is-top" aria-hidden="true" style="background-image: url('{{ $r['firstCover'] }}');"></div>@endif
-            @if ($firstCount > 1 && !empty($r['lastCover']))<div class="half-photo is-bottom" aria-hidden="true" style="background-image: url('{{ $r['lastCover'] }}');"></div>@endif
+            {{-- 1公演の年は、写真を1枚だけ真ん中に（公演数の1枚と同じ） --}}
+            @if ($r['shows'] === 1)
+                @if (!empty($r['firstCover']))<div class="half-photo is-middle" aria-hidden="true" style="background-image: url('{{ $r['firstCover'] }}');"></div>@endif
+            @else
+                @if (!empty($r['firstCover']))<div class="half-photo is-top" aria-hidden="true" style="background-image: url('{{ $r['firstCover'] }}');"></div>@endif
+                @if ($firstCount > 1 && !empty($r['lastCover']))<div class="half-photo is-bottom" aria-hidden="true" style="background-image: url('{{ $r['lastCover'] }}');"></div>@endif
+            @endif
             <div class="front">
             <p class="label in">今年最初の出会い</p>
             <p class="title in d1">{{ $firstOne['title'] }}</p>
@@ -143,7 +148,7 @@
         @endif
 
         {{-- 9. 初めて聴いた曲の一覧（月ごと。スクロールできる。自動では進まない） --}}
-        <section class="slide bg-1 is-list" data-hold="1">
+        <section class="slide bg-1 is-list is-center" data-hold="1">
             <p class="label in">{{ $y }}年に初めて聴いた {{ $firstCount }}曲</p>
             <div class="list-wrap in d1">
                 @foreach ($firstsByMonth as $month => $rows)
