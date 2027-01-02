@@ -27,6 +27,28 @@ class YearRecap
         return array_map(fn ($i) => $covers[(int) floor($i * $step)], range(0, $n - 1));
     }
 
+    // 後ろを流れる曲名の行分け（recap._story の .float-row）。曲が多いとき（17曲以上）は今までどおり8行に順に分ける。
+    // 曲が少ないとき（16曲以下）は、最大8行に、各行の曲数の差が1以内になるように順に分ける（1曲だけの行は作らない。曲が1曲だけのときを除く）
+    public static function floatChunks(iterable $titles): \Illuminate\Support\Collection
+    {
+        $titles = collect($titles)->values();
+        if ($titles->count() > 16) {
+            return $titles->chunk((int) ceil($titles->count() / 8))->map(fn ($chunk) => $chunk->values())->values();
+        }
+        $rows = max(1, min(8, intdiv($titles->count(), 2)));
+        $size = intdiv($titles->count(), $rows);
+        $extra = $titles->count() % $rows;
+        $chunks = collect();
+        $offset = 0;
+        for ($i = 0; $i < $rows && $offset < $titles->count(); $i++) {
+            $n = $size + ($i < $extra ? 1 : 0);
+            $chunks->push($titles->slice($offset, $n)->values());
+            $offset += $n;
+        }
+
+        return $chunks;
+    }
+
     // カードの写真は小さく読む（Cloudinary の写真だけ、縮小・形式と画質の自動の指定を入れる）
     // $size：縮小の指定（既定は 300×300 に切り抜き。Recap・Playback の背景のフィルムは切り抜かず高さだけ 'h_300,c_scale'）
     public static function thumb(string $url, string $size = 'w_300,h_300,c_fill'): string

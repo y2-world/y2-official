@@ -54,6 +54,10 @@
         .float-row { white-space: nowrap; font-size: 1.3rem; font-weight: 900; line-height: 2.2; animation: drift 40s linear infinite; }
         .float-row:nth-child(even) { animation-direction: reverse; animation-duration: 55s; }
         @keyframes drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        /* 画面の幅より短い行は、画面の中で左右に往復（fitFloatRows） */
+        .float-row.is-short { animation: float-sway 20s ease-in-out infinite alternate; }
+        .float-row.is-short:nth-child(even) { animation-direction: alternate-reverse; animation-duration: 26s; }
+        @keyframes float-sway { from { transform: translateX(0); } to { transform: translateX(var(--float-shift, 0)); } }
         .front { position: relative; }
         /* 公演の写真を上半分・下半分の背景に（Playback の最後に行ったライブ、Recap の今年最初の出会い・最後の出会い） */
         .half-photo { position: absolute; left: 0; right: 0; height: 50%; background: center / cover no-repeat; filter: brightness(.45); pointer-events: none; }
@@ -91,6 +95,9 @@
         .list-wrap::-webkit-scrollbar-track { background: transparent; }
         .list-wrap::-webkit-scrollbar-thumb { background: rgba(0,0,0,.25); border-radius: 2px; }
         .slide.is-list { justify-content: flex-start; }
+        /* 一覧の1枚でも、短いときは上下の中央に（長いときは今までどおり一覧の部分をスクロール） */
+        .slide.is-list.is-center { justify-content: center; }
+        .slide.is-center .list-wrap { flex: 0 1 auto; }
         .rank-list.list-wrap > * { flex-shrink: 0; }
         .month { margin-top: 14px; font-size: .8rem; letter-spacing: .15em; opacity: .7; }
         .song-chip { display: inline-block; margin: 6px 6px 0 0; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.14); font-size: .9rem; }
@@ -240,6 +247,31 @@
             if (overflows(s)) { list.classList.add('list-wrap'); s.classList.add('is-list'); s.dataset.hold = '1'; }
         });
     }
+    // 後ろを流れる曲名（曲が少ないとき＝.is-few だけ）：1行は同じ文を2回つなげて作ってあるが、曲が少ないと行が画面の幅より短く、
+    // 左へ流すと文字が画面の外に出て見えなくなり、同じ曲も並ぶ。そこで、曲名1回分が画面の幅より短い行は、
+    // 曲名を1回だけにして、画面の中で左右にゆっくり往復させる（動く幅は画面の幅から文字の長さを引いた分）。曲が多いときは何もしない
+    function fitFloatRows() {
+        document.querySelectorAll('.float-titles.is-few').forEach(function (box) {
+            if (box.dataset.fitted) return;
+            box.dataset.fitted = '1';
+            box.querySelectorAll('.float-row').forEach(function (row) {
+                var text = row.textContent.trim();
+                var half = text.slice(0, (text.length - 1) / 2);
+                if (text.length % 2 !== 1 || text !== half + '　' + half) return;
+                // 文字の長さは、幅を文字に合わせたときの幅で測る（ふだんの幅は画面の幅なので）
+                var full = row.clientWidth, original = row.textContent;
+                row.textContent = half;
+                row.style.width = 'max-content';
+                var shift = full - row.offsetWidth;
+                row.style.width = '';
+                if (shift <= 0) { row.textContent = original; return; }
+                row.style.setProperty('--float-shift', shift + 'px');
+                row.classList.add('is-short');
+            });
+        });
+    }
+    fitFloatRows();
+    window.addEventListener('load', fitFloatRows);
     fitLists();
     window.addEventListener('load', fitLists);
     show(0);

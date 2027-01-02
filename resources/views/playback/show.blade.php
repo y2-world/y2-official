@@ -44,8 +44,8 @@
         @php $heardTitles = collect($p['heardTitles'] ?? []); @endphp
         <section class="slide bg-6">
             @if ($heardTitles->isNotEmpty())
-                <div class="float-titles" aria-hidden="true">
-                    @foreach ($heardTitles->chunk((int) max(1, ceil($heardTitles->count() / 8))) as $chunk)
+                <div class="float-titles{{ $heardTitles->count() <= 16 ? ' is-few' : '' }}" aria-hidden="true">
+                    @foreach (\App\Support\YearRecap::floatChunks($heardTitles) as $chunk)
                         <div class="float-row">{{ $chunk->implode('　') }}　{{ $chunk->implode('　') }}</div>
                     @endforeach
                 </div>
@@ -118,7 +118,7 @@
         @if (!empty($p['firstsByYear']))
         {{-- 初めて聴いた曲の一覧（新曲を除く。直近5年（今日の5年前の日から）の分を、新しい年から。スクロールできる。自動では進まない。Recap の月ごとの一覧と同じ） --}}
         @php $firstsRecent = array_reverse($p['firstsByYear'], true); @endphp
-        <section class="slide bg-1 is-list" data-hold="1">
+        <section class="slide bg-1 is-list is-center" data-hold="1">
             <p class="label in">直近5年に初めて聴いた {{ array_sum(array_map('count', $firstsRecent)) }}曲</p>
             <div class="list-wrap in d1">
                 @foreach ($firstsRecent as $year => $titles)
@@ -134,8 +134,8 @@
         {{-- 10. 最近（後ろを最近初めて聴いた曲の曲名が流れる。Recap の FIRST LISTENS と同じ） --}}
         <section class="slide bg-7">
             @if ($p['recentFirst'])
-                <div class="float-titles" aria-hidden="true">
-                    @foreach (collect($p['recentFirst'])->chunk((int) max(1, ceil(count($p['recentFirst']) / 8))) as $chunk)
+                <div class="float-titles{{ count($p['recentFirst']) <= 16 ? ' is-few' : '' }}" aria-hidden="true">
+                    @foreach (\App\Support\YearRecap::floatChunks($p['recentFirst']) as $chunk)
                         <div class="float-row">{{ $chunk->implode('　') }}　{{ $chunk->implode('　') }}</div>
                     @endforeach
                 </div>
@@ -160,9 +160,9 @@
         @if ($notYetHeard)
         {{-- Yet to Hear：ライブで演奏されたことがあるのに、まだ聴いていない曲（後ろを曲名が流れる） --}}
         <section class="slide bg-4">
-            <div class="float-titles" aria-hidden="true">
-                @php $notYetTitles = collect(array_slice($notYetHeard, 0, 25))->pluck('title'); @endphp
-                @foreach ($notYetTitles->chunk((int) max(1, ceil($notYetTitles->count() / 8))) as $chunk)
+            @php $notYetTitles = collect(array_slice($notYetHeard, 0, 25))->pluck('title'); @endphp
+            <div class="float-titles{{ $notYetTitles->count() <= 16 ? ' is-few' : '' }}" aria-hidden="true">
+                @foreach (\App\Support\YearRecap::floatChunks($notYetTitles) as $chunk)
                     <div class="float-row">{{ $chunk->implode('　') }}　{{ $chunk->implode('　') }}</div>
                 @endforeach
             </div>

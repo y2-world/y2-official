@@ -1319,8 +1319,9 @@ class ArtistTopics
         $catalog = $this->setlistSongsOnly ? 0 : count(array_filter(array_keys($ownSongs), fn ($id) => $id > 0));
         if ($this->setlistSongsOnly) {
             $notYetHeard = [];
-        } elseif ($this->userArtist) {
-            // 公式の Database がないアーティスト（マイページのデータで数える）は、演奏された曲が登録された公演の分しか分からないので、全曲のうちまだ聴いていない曲
+        } elseif ($this->userArtist || !$this->ownTourIds) {
+            // 公式の Database がないアーティスト（マイページのデータで数える）と、Database にライブ（ツアー）が1つも登録されていないアーティストは、
+            // 演奏された曲が分からない（登録された公演の分しか分からない）ので、全曲のうちまだ聴いていない曲
             $heardIds = array_flip(array_map('intval', array_merge([], ...array_map(fn ($show) => $show['song_ids'], $heard))));
             $notYetHeard = [];
             foreach ($ownSongs as $songId => $title) {

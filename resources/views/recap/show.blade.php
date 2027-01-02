@@ -67,8 +67,8 @@
         {{-- 5. 初めて聴いた曲の数（後ろを曲名が流れる） --}}
         <section class="slide bg-4">
             @if ($firstCount)
-                <div class="float-titles" aria-hidden="true">
-                    @foreach (collect($r['firsts'])->pluck('title')->chunk((int) max(1, ceil($firstCount / 8))) as $chunk)
+                <div class="float-titles{{ count($r['firsts']) <= 16 ? ' is-few' : '' }}" aria-hidden="true">
+                    @foreach (\App\Support\YearRecap::floatChunks(collect($r['firsts'])->pluck('title')) as $chunk)
                         <div class="float-row">{{ $chunk->implode('　') }}　{{ $chunk->implode('　') }}</div>
                     @endforeach
                 </div>
