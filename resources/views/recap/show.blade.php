@@ -161,8 +161,13 @@
         </section>
         @endif
 
-        {{-- 同率があれば3位まで、5組以上同率の順位は2位から出さない（App\Support\RankTies） --}}
-        @php $artistGroups = \App\Support\RankTies::trim(collect($r['topArtists'])->groupBy('shows')); @endphp
+        {{-- 1公演の順位は出さない。同率があれば3位まで（5組以上同率の順位も出す。入りきらない順位は画面で切る） --}}
+        @php
+            $artistGroups = collect($r['topArtists'])->where('shows', '>=', 2)->groupBy('shows')->values();
+            if ($artistGroups->contains(fn ($group) => count($group) > 1)) {
+                $artistGroups = $artistGroups->take(3);
+            }
+        @endphp
         @if ($artistGroups->count() > 1)
         {{-- 10. よく行ったアーティスト（1位しかなければ出さない） --}}
         <section class="slide bg-2">
@@ -185,14 +190,14 @@
         </section>
         @endif
 
-        {{-- 今年の回数と通算の回数が同じ曲を1つの順位にまとめる。同率があれば3位まで、5曲以上同率の順位は2位から出さない（App\Support\RankTies） --}}
-        @php $songGroups = \App\Support\RankTies::trim(collect($r['topSongs'])->groupBy(fn ($row) => $row['count'] . '-' . ($row['total'] ?? $row['count']))); @endphp
+        {{-- 今年の回数と通算の回数が同じ曲を1つの順位にまとめる。3位まで（5曲以上同率の順位も出す。YearRecap で3位までにしてある）。入りきらないときは切らずにスクロール --}}
+        @php $songGroups = collect($r['topSongs'])->groupBy(fn ($row) => $row['count'] . '-' . ($row['total'] ?? $row['count']))->values(); @endphp
         @if ($songGroups->count() > 1)
         {{-- 11. よく聴いた曲（1位しかなければ出さない） --}}
         {{-- 今年の回数が多い順、同じなら通算の回数が多い順。どちらも同じ曲は1つの順位にまとめ、アーティストごとに分けて曲は1曲ずつ改行（順位は飛ばさない：1, 2, 3 …） --}}
         <section class="slide bg-8">
             <p class="label in">今年一番聴いた曲</p>
-            <div class="rank-list">
+            <div class="rank-list" data-scroll="1">
                 @foreach ($songGroups as $i => $group)
                     <div class="rank-item has-group-label in {{ $i ? 'd2' : 'd1' }}">
                         <span class="rank-no">{{ $i + 1 }}</span>
@@ -214,27 +219,44 @@
 
         @php $welcomes = $r['welcomeBacks'] ?? ($r['welcomeBack'] ? [$r['welcomeBack']] : []); @endphp
         @if ($welcomes)
-        {{-- 12. 久し振りの再会（同じ年数の曲は全部。いつ以来・どこでが違うときは曲ごとに出す） --}}
+        {{-- 12. 久し振りの再会（同じ年数の曲は全部。同じ公演（ライブ名と日付）の曲はまとめて、いつ以来・どこでを1回だけ出す） --}}
         @php
-            $welcomeText = fn ($w) => substr($w['from'], 0, 4) . '年以来、' . $fmt($w['date']) . 'の ' . $w['show'] . ' にて';
-            $welcomeOneText = count(array_unique(array_map(fn ($w) => $songShowArtist($w) . '|' . $welcomeText($w), $welcomes))) === 1;
+            $welcomeGroups = collect($welcomes)->groupBy(fn ($w) => ($w['showArtist'] ?? '') . '|' . $w['show'] . '|' . $w['date'])->values();
+            // 日付を並べる（同じ月の2つ目からは日だけ：6月14日・15日）
+            $welcomeDates = function ($group) use ($fmt) {
+                $out = [];
+                $prevMonth = null;
+                foreach ($group->pluck('date')->unique()->sort()->values() as $date) {
+                    $month = substr($date, 0, 7);
+                    $out[] = $month === $prevMonth ? ltrim(substr($date, 8, 2), '0') . '日' : $fmt($date);
+                    $prevMonth = $month;
+                }
+
+                return implode('・', $out);
+            };
+            $welcomeText = fn ($group) => $group->map(fn ($w) => substr($w['from'], 0, 4))->unique()->sort()->implode('・') . '年以来、' . $welcomeDates($group) . 'の ' . $group[0]['show'] . ' にて';
+            // ライブタイトルの上のアーティスト名は、曲のアーティストと違う曲があるときだけ
+            $groupShowArtist = fn ($group) => $group->contains(fn ($w) => $songShowArtist($w) !== '') ? ($group[0]['showArtist'] ?? '') : '';
+            $welcomeOneText = $welcomeGroups->count() === 1;
         @endphp
         <section class="slide bg-9">
             <p class="label in">一番久し振りの再会</p>
             <div class="fit-list">
-                @foreach ($welcomes as $w)
-                    <p class="title in d1" @if (!$loop->first) style="margin-top: 12px;" @endif>{{ $w['title'] }}</p>
-                    <p class="sub in d1">{{ $w['artist'] }}</p>
+                @foreach ($welcomeGroups as $group)
+                    @foreach ($group as $w)
+                        <p class="title in d1" @if (!($loop->parent->first && $loop->first)) style="margin-top: 12px;" @endif>{{ $w['title'] }}</p>
+                        <p class="sub in d1">{{ $w['artist'] }}</p>
+                    @endforeach
                     @if (!$welcomeOneText)
-                        @if ($songShowArtist($w) !== '')<p class="live-artist in d1">{{ $songShowArtist($w) }}</p>@endif
-                        <p class="sub in d1">{{ $welcomeText($w) }}</p>
+                        @if ($groupShowArtist($group) !== '')<p class="live-artist in d1">{{ $groupShowArtist($group) }}</p>@endif
+                        <p class="sub in d1">{{ $welcomeText($group) }}</p>
                     @endif
                 @endforeach
             </div>
             <p class="big pop" style="margin-top: 30px;">{{ number_format($welcomes[0]['years'], 1) }}<small>年振り</small></p>
             @if ($welcomeOneText)
-                @if ($songShowArtist($welcomes[0]) !== '')<p class="live-artist in d3" style="margin-top: 16px;">{{ $songShowArtist($welcomes[0]) }}</p>@endif
-                <p class="sub in d3" @if ($songShowArtist($welcomes[0]) === '') style="margin-top: 16px;" @endif>{{ $welcomeText($welcomes[0]) }}</p>
+                @if ($groupShowArtist($welcomeGroups[0]) !== '')<p class="live-artist in d3" style="margin-top: 16px;">{{ $groupShowArtist($welcomeGroups[0]) }}</p>@endif
+                <p class="sub in d3" @if ($groupShowArtist($welcomeGroups[0]) === '') style="margin-top: 16px;" @endif>{{ $welcomeText($welcomeGroups[0]) }}</p>
             @endif
         </section>
         @endif

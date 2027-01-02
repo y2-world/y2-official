@@ -268,8 +268,9 @@ class YearRecap
             'firsts' => $firsts,
             'firstsByArtist' => array_map(fn ($name, $count) => ['name' => $name, 'count' => $count], array_keys($byArtist), $byArtist),
             'firstsTopShow' => $byShow[0] ?? null,
-            // 上から5組。5組目と同じ公演数のアーティストは全部出す（今年一番聴いた曲と同じ）
-            'topArtists' => array_values(array_filter($topArtists, fn ($row, $i) => $i < 5 || $row['shows'] === ($topArtists[4]['shows'] ?? null), ARRAY_FILTER_USE_BOTH)),
+            // 上から5組。5組目と同じ公演数のアーティストは全部出す（今年一番聴いた曲と同じ）。3位までの公演数のアーティストも全部
+            'topArtists' => array_values(array_filter($topArtists, fn ($row, $i) => $i < 5 || $row['shows'] === ($topArtists[4]['shows'] ?? null)
+                || in_array($row['shows'], array_slice(array_values(array_unique(array_column($topArtists, 'shows'))), 0, 3), true), ARRAY_FILTER_USE_BOTH)),
             'topSongs' => $topSongs,
             'welcomeBack' => $welcomes[0] ?? null,
             'welcomeBacks' => $welcomes,

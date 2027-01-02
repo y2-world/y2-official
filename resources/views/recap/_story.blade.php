@@ -235,7 +235,8 @@
         slides.slice().forEach(function (s) {
             var list = s.querySelector('.rank-list, .fit-list');
             if (!list || list.classList.contains('list-wrap')) return;
-            if (list.classList.contains('rank-list')) {
+            // data-scroll のランキング（Recap の今年一番聴いた曲）は切らずに、入りきらなければスクロール
+            if (list.classList.contains('rank-list') && !list.dataset.scroll) {
                 var items = list.querySelectorAll(':scope > .rank-item');
                 var cut = false;
                 for (var n = items.length - 1; n > 0 && overflows(s); n--) { items[n].remove(); cut = true; }

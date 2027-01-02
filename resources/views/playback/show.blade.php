@@ -68,8 +68,8 @@
         </section>
         @endif
 
-        {{-- 同率があれば3位まで、5曲以上同率の順位は2位から出さない（App\Support\RankTies） --}}
-        @php $songGroups = \App\Support\RankTies::trim(collect($p['topSongs'])->groupBy('count')); @endphp
+        {{-- 5位まで（ArtistTopics で5位までにしてある）。画面に入る順位まで出す（入りきらない順位は画面で切る：recap._story の fitLists） --}}
+        @php $songGroups = collect($p['topSongs'])->groupBy('count')->values(); @endphp
         @if ($songGroups->count() > 1)
         {{-- 5. 一番聴いた曲（1位しかなければ出さない） --}}
         <section class="slide bg-3">
@@ -92,25 +92,44 @@
         </section>
         @endif
 
+        @php
+            // 日付を並べる（同じ月の2つ目からは日だけ：2025年6月14日・15日）
+            $joinDates = function ($dates) use ($fmt) {
+                $out = [];
+                $prevMonth = null;
+                foreach (collect($dates)->unique()->sort()->values() as $date) {
+                    $month = substr($date, 0, 7);
+                    $out[] = $month === $prevMonth ? ltrim(substr($date, 8, 2), '0') . '日' : $fmt($date);
+                    $prevMonth = $month;
+                }
+
+                return implode('・', $out);
+            };
+        @endphp
         @foreach ([
             ['rows' => $p['welcomeBack'] ?? [], 'bg' => 'bg-9', 'label' => '一番久し振りの再会', 'unit' => '年振り',
-                'text' => fn ($r) => substr($r['from'], 0, 4) . '年以来、' . $fmt($r['to']) . 'の ' . $r['show'] . ' にて'],
+                'text' => fn ($g) => $g->map(fn ($r) => substr($r['from'], 0, 4))->unique()->sort()->implode('・') . '年以来、' . $joinDates($g->pluck('to')) . 'の ' . $g[0]['show'] . ' にて'],
             ['rows' => $p['revivals'] ?? [], 'bg' => 'bg-5', 'label' => '一番久し振りの演奏', 'unit' => '年振り',
-                'text' => fn ($r) => substr($r['previousDate'], 0, 4) . '年の ' . $r['previous'] . ' 以来、' . $fmt($r['date']) . 'の ' . $r['show'] . ' にて'],
+                'text' => fn ($g) => $g->map(fn ($r) => substr($r['previousDate'], 0, 4) . '年の ' . $r['previous'])->unique()->implode('・') . ' 以来、' . $joinDates($g->pluck('date')) . 'の ' . $g[0]['show'] . ' にて'],
         ] as $topic)
             @if ($topic['rows'])
-            {{-- Stats のトピックス（Welcome Back・Long-Awaited Returns I Heard）の1位（同じ年数の曲は全部。いつ以来・どこでが違うときは曲ごとに出す）。見た目は Recap の「一番久し振りの再会」と同じ --}}
-            @php $oneText = count(array_unique(array_map($topic['text'], $topic['rows']))) === 1; @endphp
+            {{-- Stats のトピックス（Welcome Back・Long-Awaited Returns I Heard）の1位（同じ年数の曲は全部。同じ公演（ライブ名と日付）の曲はまとめて、いつ以来・どこでを1回だけ出す）。見た目は Recap の「一番久し振りの再会」と同じ --}}
+            @php
+                $topicGroups = collect($topic['rows'])->groupBy(fn ($r) => $r['show'] . '|' . ($r['to'] ?? $r['date'] ?? ''))->values();
+                $oneText = $topicGroups->count() === 1;
+            @endphp
             <section class="slide {{ $topic['bg'] }}">
                 <p class="label in">{{ $topic['label'] }}</p>
                 <div class="fit-list">
-                    @foreach ($topic['rows'] as $row)
-                        <p class="title in d1" @if (!$loop->first) style="margin-top: 12px;" @endif>{{ $row['title'] }}</p>
-                        @if (!$oneText)<p class="sub in d1">{{ $topic['text']($row) }}</p>@endif
+                    @foreach ($topicGroups as $group)
+                        @foreach ($group as $row)
+                            <p class="title in d1" @if (!($loop->parent->first && $loop->first)) style="margin-top: 12px;" @endif>{{ $row['title'] }}</p>
+                        @endforeach
+                        @if (!$oneText)<p class="sub in d1">{{ $topic['text']($group) }}</p>@endif
                     @endforeach
                 </div>
                 <p class="big pop" style="margin-top: 30px;">{{ number_format($topic['rows'][0]['years'], 1) }}<small>{{ $topic['unit'] }}</small></p>
-                @if ($oneText)<p class="sub in d3" style="margin-top: 16px;">{{ $topic['text']($topic['rows'][0]) }}</p>@endif
+                @if ($oneText)<p class="sub in d3" style="margin-top: 16px;">{{ $topic['text']($topicGroups[0]) }}</p>@endif
             </section>
             @endif
         @endforeach

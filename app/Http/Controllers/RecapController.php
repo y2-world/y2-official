@@ -16,7 +16,7 @@ class RecapController extends Controller
         abort_if($year < 1900 || $year > (int) now()->format('Y'), 404);
         // 公演を登録・直したら作り直す（Yuki's Setlists のいちばん新しい更新日時を鍵に入れる）
         $version = (string) SlSetlist::max('updated_at');
-        $recap = Cache::remember('recap3:yuki:' . $year . ':' . md5($version . now()->toDateString()), 86400, function () use ($year) {
+        $recap = Cache::remember('recap4:yuki:' . $year . ':' . md5($version . now()->toDateString()), 86400, function () use ($year) {
             $stats = app(StatsController::class);
             $shows = SlSetlist::with('artist')->where('date', '<=', now()->toDateString())->get()
                 ->map(fn ($s) => ['date' => substr((string) $s->date, 0, 10), 'title' => $s->title, 'venue' => $s->venue, 'url' => route('setlists.show', $s->id),
